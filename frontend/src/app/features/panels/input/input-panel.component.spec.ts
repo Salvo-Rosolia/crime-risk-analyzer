@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ApiService } from '@core/api/api.service';
 import { InputPanelComponent } from './input-panel.component';
+import { SOURCES_CHANGED_DURING_ANALYSIS } from '@core/state/transition';
 
 describe('InputPanelComponent', () => {
   let fixture: ComponentFixture<InputPanelComponent>;
@@ -202,6 +203,14 @@ describe('InputPanelComponent', () => {
     fixture.detectChanges();
     const zoneField: HTMLInputElement = fixture.nativeElement.querySelector('#cra-zone');
     expect(zoneField.classList).toContain('cra-field-error');
+  });
+
+  it('the sources-changed notice does not put the error border on the zone field (#548)', () => {
+    fixture.componentRef.setInput('area', { kind: 'zone', city: 'Roma', zone: 'Colosseo' });
+    fixture.componentRef.setInput('serverError', SOURCES_CHANGED_DURING_ANALYSIS);
+    fixture.detectChanges();
+    const zoneField: HTMLInputElement = fixture.nativeElement.querySelector('#cra-zone');
+    expect(zoneField.classList).not.toContain('cra-field-error');
   });
 
   it('server error with a circle area: no error border on the zone field (the circle geocoding is cosmetic)', () => {

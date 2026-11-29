@@ -135,19 +135,28 @@ describe('StateStore', () => {
       return { promise, resolve, reject };
     };
 
-    it.each(['RESET', 'SOURCE_SET_CHANGED'] as const)(
+    it.each([
+      ['RESET', { type: 'RESET' }, 'INPUT', null],
+      ['a user-made source change', { type: 'SOURCE_SET_CHANGED' }, 'INPUT', null],
+      [
+        'a server-side source change',
+        { type: 'SOURCE_SET_CHANGED', serverSide: true },
+        'ERROR',
+        SOURCES_CHANGED_DURING_ANALYSIS,
+      ],
+    ] as const)(
       'a response arriving after %s is discarded',
-      async (type) => {
+      async (_label, action, screen, error) => {
         const d = deferred<AnalyzeResponse>();
         api.analyze.mockReturnValue(d.promise);
         const run = store.startAnalysis(AREA, null);
-        store.dispatch({ type });
+        store.dispatch(action);
         d.resolve(data);
         await run;
         expect(store.fullData()).toBeNull();
-        // A discarded source-change response is explained to the user (#542); a reset is silent.
-        expect(store.screen()).toBe(type === 'RESET' ? 'INPUT' : 'ERROR');
-        expect(store.error()).toBe(type === 'RESET' ? null : SOURCES_CHANGED_DURING_ANALYSIS);
+        // Only a change the user did not cause is explained (#542, #548); the others are silent.
+        expect(store.screen()).toBe(screen);
+        expect(store.error()).toBe(error);
         expect(api.zoneNarrative).not.toHaveBeenCalled();
       },
     );
@@ -156,7 +165,7 @@ describe('StateStore', () => {
       const d = deferred<AnalyzeResponse>();
       api.analyze.mockReturnValue(d.promise);
       const run = store.startAnalysis(AREA, null);
-      store.dispatch({ type: 'SOURCE_SET_CHANGED' });
+      store.dispatch({ type: 'SOURCE_SET_CHANGED', serverSide: true });
       d.reject(new Error('late'));
       await run;
       expect(store.screen()).toBe('ERROR');
