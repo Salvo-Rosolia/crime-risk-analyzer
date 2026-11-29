@@ -569,7 +569,7 @@ def test_build_context_str_relevance_ranks_no_risk_poi_last() -> None:
 
 
 async def test_generate_analysis_dense_context_trims_within_user_allowance() -> None:
-    # dense context (50 POI x 9 hazards, verificato): the FULL user_content exceeds,
+    # dense context (50 POI x 9 hazards, verified): the FULL user_content exceeds,
     # so the trim must keep it within the allowance computed net of the system
     # prompt + reserved output (no longer within the raw budget alone).
     # #229: it uses the real DEFAULTS (budget DEFAULT_REQUEST_TOKEN_BUDGET, today

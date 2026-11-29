@@ -172,11 +172,18 @@ export function transition(state: AppState, action: Action): AppState {
       // sources, so nothing else is taken from them. A request in flight is dropped by the store
       // (#490, it was computed on the old set), so LOADING goes back to the form of the current
       // mode: nothing would ever leave it otherwise. The mode itself is not touched.
-      // The dropped request must not vanish silently (#542): from LOADING the existing error
-      // channel carries the notice (ERROR screen in Full, the BASE form's own error in Base).
+      // A request dropped by a change the user did not cause must not vanish silently (#542): from
+      // LOADING the existing error channel carries the notice (ERROR screen in Full, the BASE form's
+      // own error in Base). When the user changed the sources the dialog already gave feedback, so
+      // the form comes back without error (#548). Known limit: the screen follows `state.mode`, not
+      // the pipeline of the dropped request (not tracked in the state; they coincide because the UI
+      // blocks mode toggles while LOADING).
       if (state.screen === 'LOADING') {
+        const cleared = transition({ ...state, screen: 'INPUT' }, action);
+        if (!action.serverSide)
+          return { ...cleared, screen: state.mode === 'base' ? 'BASE' : 'INPUT' };
         return {
-          ...transition({ ...state, screen: 'INPUT' }, action),
+          ...cleared,
           screen: state.mode === 'base' ? 'BASE' : 'ERROR',
           error: SOURCES_CHANGED_DURING_ANALYSIS,
         };

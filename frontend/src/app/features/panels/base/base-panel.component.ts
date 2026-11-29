@@ -14,6 +14,7 @@ import {
 import { ApiService } from '@core/api/api.service';
 import { AnalyzeResponse, BaselineParams, PoiType, SearchArea } from '@core/models/models';
 import { SourcesStore } from '@core/state/sources.store';
+import { SOURCES_CHANGED_DURING_ANALYSIS } from '@core/state/transition';
 import { buildBaseRows, validateInputPanel } from '@core/ui-helpers';
 
 /**
@@ -111,6 +112,7 @@ export class BasePanelComponent implements OnInit {
       this.validationField() === 'zone' ||
       (!this.validationError() &&
         !!this.serverError() &&
+        this.serverError() !== SOURCES_CHANGED_DURING_ANALYSIS &&
         this.area()?.kind === 'zone' &&
         this.area() === this.serverErrorArea()),
   );
