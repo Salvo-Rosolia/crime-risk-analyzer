@@ -99,19 +99,19 @@ HAZARD_MAPPING: dict[str, HazardMapping] = {
         voce_istat="CARTHEF",
         corrispondenza="piu_stretta",
         rottura_2016=False,
-        nota="ISTAT conta solo le autovetture: la voce copre una parte del rischio (esclusi moto, ciclomotori, mezzi pesanti).",  # noqa: E501 — nota della bozza non abbreviata
+        nota="ISTAT conta solo le autovetture: la voce copre una parte del rischio (esclusi moto, ciclomotori, mezzi pesanti).",  # noqa: E501 — note kept in full from the draft
     ),
     "Property_damage": HazardMapping(
         voce_istat="DAMAGE",
         corrispondenza="piu_stretta",
         rottura_2016=True,
-        nota="Dal 2016 il danneggiamento semplice non è più reato: ISTAT conta solo quello aggravato.",  # noqa: E501 — nota della bozza non abbreviata
+        nota="Dal 2016 il danneggiamento semplice non è più reato: ISTAT conta solo quello aggravato.",  # noqa: E501 — note kept in full from the draft
     ),
     "Vandalism": HazardMapping(
         voce_istat="DAMAGE",
         corrispondenza="piu_stretta",
         rottura_2016=True,
-        nota="Dal 2016 il danneggiamento semplice non è più reato: ISTAT conta solo quello aggravato.",  # noqa: E501 — nota della bozza non abbreviata
+        nota="Dal 2016 il danneggiamento semplice non è più reato: ISTAT conta solo quello aggravato.",  # noqa: E501 — note kept in full from the draft
     ),
     "Infrastructure_fire": HazardMapping(
         voce_istat="ARSON",
@@ -129,7 +129,7 @@ HAZARD_MAPPING: dict[str, HazardMapping] = {
         voce_istat="ATTACK",
         corrispondenza="piu_larga",
         rottura_2016=False,
-        nota='Esiste anche "omicidi a scopo terroristico", ma solo per gli omicidi consumati.',  # noqa: E501 — nota della bozza non abbreviata
+        nota='Esiste anche "omicidi a scopo terroristico", ma solo per gli omicidi consumati.',  # noqa: E501 — note kept in full from the draft
     ),
     "Harm": HazardMapping(
         voce_istat="CULPINJU",
@@ -441,7 +441,7 @@ HAZARD_MAPPING: dict[str, HazardMapping] = {
         voce_istat="ROBBER",
         corrispondenza="piu_larga",
         rottura_2016=False,
-        nota="Totale rapine: nello SDI le farmacie sono un luogo separato dagli esercizi commerciali.",  # noqa: E501 — nota con la fonte
+        nota="Totale rapine: nello SDI le farmacie sono un luogo separato dagli esercizi commerciali.",  # noqa: E501 — note carries the source
     ),
     "Robbery_at_the_jewelry_store": HazardMapping(
         voce_istat="SHOPROB",
@@ -459,13 +459,13 @@ HAZARD_MAPPING: dict[str, HazardMapping] = {
         voce_istat="ROBBER",
         corrispondenza="piu_larga",
         rottura_2016=False,
-        nota="Totale rapine: nello SDI locali ed esercizi pubblici sono un luogo separato dagli esercizi commerciali.",  # noqa: E501 — nota con la fonte
+        nota="Totale rapine: nello SDI locali ed esercizi pubblici sono un luogo separato dagli esercizi commerciali.",  # noqa: E501 — note carries the source
     ),
     "Tobacconist's_shop_robbery": HazardMapping(
         voce_istat="ROBBER",
         corrispondenza="piu_larga",
         rottura_2016=False,
-        nota="Totale rapine per prudenza: non e' provato che lo SDI conti le tabaccherie fra gli esercizi commerciali.",  # noqa: E501 — nota con la fonte
+        nota="Totale rapine per prudenza: non e' provato che lo SDI conti le tabaccherie fra gli esercizi commerciali.",  # noqa: E501 — note carries the source
     ),
     "Jewelry_theft": HazardMapping(
         voce_istat="SHOPTHEF",
@@ -681,7 +681,7 @@ HAZARD_MAPPING: dict[str, HazardMapping] = {
         voce_istat=None,
         corrispondenza=None,
         rottura_2016=False,
-        nota="Maltrattamenti non pubblicati in 73_67; le voci sui minori sono solo di natura sessuale.",  # noqa: E501 — nota della bozza non abbreviata
+        nota="Maltrattamenti non pubblicati in 73_67; le voci sui minori sono solo di natura sessuale.",  # noqa: E501 — note kept in full from the draft
     ),
     "Citizen_protest_over_the_proximity_of_the_gas_station_to_homes": HazardMapping(
         voce_istat=None,
@@ -705,13 +705,13 @@ HAZARD_MAPPING: dict[str, HazardMapping] = {
         voce_istat=None,
         corrispondenza=None,
         rottura_2016=False,
-        nota="Sovrapposizione solo parziale con la contraffazione di marchi: non mappato.",  # noqa: E501 — nota della bozza non abbreviata
+        nota="Sovrapposizione solo parziale con la contraffazione di marchi: non mappato.",  # noqa: E501 — note kept in full from the draft
     ),
     "Crime_explosion": HazardMapping(
         voce_istat=None,
         corrispondenza=None,
         rottura_2016=False,
-        nota="Rischio generico: il totale dei delitti entra solo come cornice del luogo (D10), non come voce del rischio.",  # noqa: E501 — nota della bozza non abbreviata
+        nota="Rischio generico: il totale dei delitti entra solo come cornice del luogo (D10), non come voce del rischio.",  # noqa: E501 — note kept in full from the draft
     ),
     "Demonstration_in_front_of_the_building": HazardMapping(
         voce_istat=None,
