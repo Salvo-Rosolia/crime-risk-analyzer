@@ -382,8 +382,10 @@ export type Action =
   | { type: 'CLEAR_FILTER' }
   | { type: 'TOGGLE_MODE'; mode: Mode }
   | { type: 'RESET' }
-  /** The server serves another source set than the one the results were computed on (#473). */
-  | { type: 'SOURCE_SET_CHANGED' }
+  /** The active source set changed (#473). `serverSide` marks a change the user did not cause
+   * (restart, silent expiry): only then a request dropped in flight is explained with a notice
+   * (#548); when the user changed the sources the dialog already gave the feedback. */
+  | { type: 'SOURCE_SET_CHANGED'; serverSide?: boolean }
   | { type: 'TOGGLE_POI_PANEL' }
   | { type: 'TOGGLE_NARR' }
   /** Generation of a POI's narrative started (#197): the panel shows the loading state. */

@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { ApiService } from '@core/api/api.service';
 import { AnalyzeRequestPayload, SearchArea } from '@core/models/models';
+import { SOURCES_CHANGED_DURING_ANALYSIS } from '@core/state/transition';
 import { validateInputPanel } from '@core/ui-helpers';
 
 /**
@@ -81,14 +82,16 @@ export class InputPanelComponent implements OnInit {
    * active client error — the server error of the Error State, BUT only if the CURRENT area is the
    * same one for which that error arrived AND it is in city/zone mode (a geocoding error on
    * a circle is cosmetic, see `App.onCircleChange`/`startAnalysis`, and must not light up the
-   * border of unrelated fields; an error born on an area later replaced must not stay
-   * attached to a field that now represents a different area).
+   * border of unrelated fields; the "sources changed" notice (#548) is not about the zone
+   * either; an error born on an area later replaced must not stay attached to a field that
+   * now represents a different area).
    */
   protected readonly zoneHasError = computed(
     () =>
       this.validationField() === 'zone' ||
       (!this.validationError() &&
         !!this.serverError() &&
+        this.serverError() !== SOURCES_CHANGED_DURING_ANALYSIS &&
         this.area()?.kind === 'zone' &&
         this.area() === this.serverErrorArea()),
   );
