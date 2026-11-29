@@ -657,15 +657,28 @@ describe('transition: SOURCE_SET_CHANGED (#473)', () => {
   });
 
   it('drops a request in flight back to a form that explains it, keeping the mode (#490, #542)', () => {
-    const full = transition(loaded('LOADING'), { type: 'SOURCE_SET_CHANGED' });
+    const full = transition(loaded('LOADING'), { type: 'SOURCE_SET_CHANGED', serverSide: true });
     expect(full.screen).toBe('ERROR');
     expect(full.mode).toBe('full');
     expect(full.error).toBe(SOURCES_CHANGED_DURING_ANALYSIS);
     expect(full.fullData).toBeNull();
-    const base = transition({ ...loaded('LOADING'), mode: 'base' }, { type: 'SOURCE_SET_CHANGED' });
+    const base = transition(
+      { ...loaded('LOADING'), mode: 'base' },
+      { type: 'SOURCE_SET_CHANGED', serverSide: true },
+    );
     expect(base.screen).toBe('BASE');
     expect(base.mode).toBe('base');
     expect(base.error).toBe(SOURCES_CHANGED_DURING_ANALYSIS);
+  });
+
+  it('a user-made change drops the request in flight silently (#548)', () => {
+    const full = transition(loaded('LOADING'), { type: 'SOURCE_SET_CHANGED' });
+    expect(full.screen).toBe('INPUT');
+    expect(full.error).toBeNull();
+    expect(full.fullData).toBeNull();
+    const base = transition({ ...loaded('LOADING'), mode: 'base' }, { type: 'SOURCE_SET_CHANGED' });
+    expect(base.screen).toBe('BASE');
+    expect(base.error).toBeNull();
   });
 
   it('shows no notice when no request was in flight (#542)', () => {

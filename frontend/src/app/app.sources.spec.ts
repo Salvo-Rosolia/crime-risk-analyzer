@@ -135,8 +135,9 @@ describe('App shell - sources (#419)', () => {
     await tick();
     f.detectChanges();
     expect(api['resetSources']).toHaveBeenCalled();
-    expect(state.screen()).toBe('ERROR');
-    expect(state.error()).toBe(SOURCES_CHANGED_DURING_ANALYSIS);
+    // The user made the change and the dialog already told them: no notice (#548).
+    expect(state.screen()).toBe('INPUT');
+    expect(state.error()).toBeNull();
   });
 
   it('Torna al default with sources already at default clears NOTHING', async () => {
@@ -176,8 +177,9 @@ describe('App shell - sources (#419)', () => {
     done(EXAMPLE);
     await tick();
     f.detectChanges();
-    expect(state.screen()).toBe('ERROR');
-    expect(state.error()).toBe(SOURCES_CHANGED_DURING_ANALYSIS);
+    // The user made the change and the dialog already told them: no notice (#548).
+    expect(state.screen()).toBe('INPUT');
+    expect(state.error()).toBeNull();
   });
 });
 
@@ -286,6 +288,21 @@ describe('App shell - set identity changed by the server (#473)', () => {
     f.detectChanges();
     expect(state.screen()).toBe('ERROR');
     expect(state.error()).toBe('Zona non trovata');
+  });
+
+  it('a server-side change during an analysis explains the discarded request (#548)', async () => {
+    const { f, state, sources } = await start();
+    state.dispatch({
+      type: 'ANALYZE',
+      area: { kind: 'zone', city: 'Roma', zone: 'X' },
+      pipeline: 'full',
+    });
+    api['sourcesStatus'].mockResolvedValue(LOST);
+    await sources.refresh();
+    await tick();
+    f.detectChanges();
+    expect(state.screen()).toBe('ERROR');
+    expect(state.error()).toBe(SOURCES_CHANGED_DURING_ANALYSIS);
   });
 
   it('a change the user made (Torna al default) clears the results but keeps form and mode (#490)', async () => {

@@ -202,7 +202,8 @@ export class App {
       if (changes === seenServerChanges) return;
       seenServerChanges = changes;
       untracked(() => {
-        this.store.dispatch({ type: 'SOURCE_SET_CHANGED' });
+        // `serverSide`: a request dropped in flight gets an explanatory notice (#548).
+        this.store.dispatch({ type: 'SOURCE_SET_CHANGED', serverSide: true });
       });
     });
     // The sources live in the server session: at startup we re-read which ones are active (a
