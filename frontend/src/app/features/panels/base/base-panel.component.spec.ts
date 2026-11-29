@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ApiService } from '@core/api/api.service';
 import { BasePanelComponent } from './base-panel.component';
 import { SourcesStore } from '@core/state/sources.store';
+import { SOURCES_CHANGED_DURING_ANALYSIS } from '@core/state/transition';
 import type { AnalyzeResponse } from '@core/models/models';
 
 const dataWithRows: AnalyzeResponse = {
@@ -606,6 +607,14 @@ describe('BasePanelComponent', () => {
       const errorEl: HTMLElement = fixture.nativeElement.querySelector('.cra-input-error');
       expect(errorEl.querySelector('b')).toBeNull();
       expect(errorEl.textContent).toContain('<b>Tipo POI</b> non riconosciuto');
+    });
+
+    it('the sources-changed notice does not put the error border on the zone field (#548)', () => {
+      fixture.componentRef.setInput('area', { kind: 'zone', city: 'Roma', zone: 'Colosseo' });
+      fixture.componentRef.setInput('serverError', SOURCES_CHANGED_DURING_ANALYSIS);
+      fixture.detectChanges();
+      const zoneField: HTMLInputElement = fixture.nativeElement.querySelector('#cra-base-zone');
+      expect(zoneField.classList).not.toContain('cra-field-error');
     });
 
     it('server error with area in city/zone mode: the error border goes on the zone field', () => {

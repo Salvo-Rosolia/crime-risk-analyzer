@@ -37,6 +37,22 @@ def test_without_session_put_is_a_noop_and_get_misses() -> None:
     assert cache._STORE == {}  # pyright: ignore[reportPrivateUsage]
 
 
+def test_without_session_get_ignores_a_preexisting_anonymous_slot() -> None:
+    """#541: ``get`` must miss on its own, not only because ``put`` stored nothing.
+
+    A slot seeded under the empty session id (as the old shared-slot behaviour
+    would have written) must never be served to an anonymous request.
+    """
+    try:
+        with bind_session(""):
+            key = cache._key("Roma", "Colosseo")  # pyright: ignore[reportPrivateUsage]
+            cache._STORE[key] = (0.0, _ctx("Colosseo"))  # pyright: ignore[reportPrivateUsage]
+            assert cache.get("Roma", "Colosseo", now=0.0) is None
+    finally:
+        # Do not leave the seeded anonymous slot behind for other tests.
+        cache.clear()
+
+
 @pytest.fixture(autouse=True)
 def _session():  # pyright: ignore[reportUnusedFunction]
     with bind_session(SID):
