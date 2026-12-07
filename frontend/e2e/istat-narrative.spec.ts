@@ -14,52 +14,52 @@ import type {
  * words, the numbers are computed by the app from the POI's data and shown right after the first mention.
  */
 const row = {
-  luogo_codice: '058091',
-  luogo_nome: 'Comune di Roma',
-  luogo_breve: 'Roma',
-  luogo_tipo: 'comune' as const,
-  voce: 'PICKPOCKET',
-  voce_label: 'borseggi',
-  anno: 2024,
-  anno_confronto: 2014,
-  delitti: 5000,
-  delitti_confronto: 4000,
-  tasso: 180.5,
-  tasso_sotto_soglia: false,
-  tasso_italia: 90.2,
-  tasso_italia_sotto_soglia: false,
-  variazione_pct: 25,
-  motivo_senza_variazione: null,
-  rottura_2016: false,
-  collegamenti: [
+  place_code: '058091',
+  place_name: 'Comune di Roma',
+  place_short: 'Roma',
+  place_type: 'municipality' as const,
+  item: 'PICKPOCKET',
+  item_label: 'borseggi',
+  year: 2024,
+  comparison_year: 2014,
+  offences: 5000,
+  comparison_offences: 4000,
+  rate: 180.5,
+  rate_below_threshold: false,
+  italy_rate: 90.2,
+  italy_rate_below_threshold: false,
+  change_pct: 25,
+  no_change_reason: null,
+  break_2016: false,
+  links: [
     {
       hazard: 'borseggioTuristi',
       hazard_label_it: 'Borseggio turisti',
-      corrispondenza: 'esatta' as const,
+      match_kind: 'exact' as const,
     },
   ],
 };
-const istat: IstatPoi = { cornice: { ...row, voce: 'TOT', collegamenti: [] }, righe: [row] };
+const istat: IstatPoi = { frame: { ...row, item: 'TOT', links: [] }, rows: [row] };
 
 const base = analyzeFixture as unknown as AnalyzeResponse;
 const fastAnalyze: AnalyzeResponse = {
   ...base,
   poi: base.poi.map((p) => (p.id === '1' ? { ...p, istat } : p)),
-  narrativa: null,
-  narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+  narrative: null,
+  narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
 };
 const zoneNarrative: ZoneNarrativeResponse = {
-  narrativa: 'x',
-  narrativa_fonti: {
+  narrative: 'x',
+  narrative_sources: {
     overview: 'Sintesi.',
-    ontologia:
+    ontology:
       'Presso il Colosseo pesa il **“borseggio turisti”**, che secondo i dati ISTAT del Comune di Roma ha un tasso più alto di quello italiano.',
-    contesto: 'Contesto.',
-    speculativo: '',
+    context: 'Contesto.',
+    speculative: '',
   },
   tokens_input: 1,
   tokens_output: 1,
-  latenza_ms: 1,
+  latency_ms: 1,
   repro: { temperature: 0, seed: 0, prompt_hash: 'h' },
   fallback: false,
   llm_used: 'test',

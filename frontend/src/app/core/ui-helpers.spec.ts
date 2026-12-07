@@ -1,5 +1,5 @@
 import {
-  ISTAT_MIN_DELITTI,
+  ISTAT_MIN_OFFENCES,
   buildBaseRows,
   buildDetailModel,
   buildSourceTabs,
@@ -544,16 +544,16 @@ describe('ui-helpers', () => {
     }
 
     it('istatWeight: local rate divided by Italian rate', () => {
-      const data = istatPoi(istatRow('THEFT', ['Theft'], { tasso: 300, tasso_italia: 100 }));
+      const data = istatPoi(istatRow('THEFT', ['Theft'], { rate: 300, italy_rate: 100 }));
       expect(istatWeight('Theft', data)).toBe(3);
     });
 
     it('istatWeight: "meno di 0,1" weighs 0 but is a datum (at the O8 threshold limit, 20 crimes)', () => {
       const data = istatPoi(
         istatRow('BANKROB', ['Bank_robbery'], {
-          tasso: null,
-          tasso_sotto_soglia: true,
-          delitti: ISTAT_MIN_DELITTI,
+          rate: null,
+          rate_below_threshold: true,
+          offences: ISTAT_MIN_OFFENCES,
         }),
       );
       expect(istatWeight('Bank_robbery', data)).toBe(0);
@@ -561,9 +561,9 @@ describe('ui-helpers', () => {
 
     it('istatWeight: without item, missing rate or missing/0 Italian rate → no data', () => {
       const data = istatPoi(
-        istatRow('A', ['senza_tasso'], { tasso: null }),
-        istatRow('B', ['senza_italia'], { tasso_italia: null }),
-        istatRow('C', ['italia_zero'], { tasso_italia: 0 }),
+        istatRow('A', ['senza_tasso'], { rate: null }),
+        istatRow('B', ['senza_italia'], { italy_rate: null }),
+        istatRow('C', ['italia_zero'], { italy_rate: 0 }),
       );
       expect(istatWeight('non_collegato', data)).toBeNull();
       expect(istatWeight('senza_tasso', data)).toBeNull();
@@ -572,12 +572,12 @@ describe('ui-helpers', () => {
     });
 
     it('istatWeight (O8): fewer than 20 crimes in the place counts as "no data"; 20 is enough; missing count counts as "no data"', () => {
-      const few = istatPoi(istatRow('X', ['few'], { delitti: 19, tasso: 300, tasso_italia: 100 }));
+      const few = istatPoi(istatRow('X', ['few'], { offences: 19, rate: 300, italy_rate: 100 }));
       const threshold = istatPoi(
-        istatRow('Y', ['threshold'], { delitti: 20, tasso: 300, tasso_italia: 100 }),
+        istatRow('Y', ['threshold'], { offences: 20, rate: 300, italy_rate: 100 }),
       );
       const missing = istatPoi(
-        istatRow('Z', ['missing'], { delitti: null, tasso: 300, tasso_italia: 100 }),
+        istatRow('Z', ['missing'], { offences: null, rate: 300, italy_rate: 100 }),
       );
       expect(istatWeight('few', few)).toBeNull();
       expect(istatWeight('threshold', threshold)).toBe(3);
@@ -586,9 +586,9 @@ describe('ui-helpers', () => {
 
     it('orderRisksByIstat: first the risks with data by decreasing ratio, then the others in arrival order', () => {
       const data = istatPoi(
-        istatRow('LOW', ['basso'], { tasso: 50, tasso_italia: 100 }),
-        istatRow('HIGH', ['alto'], { tasso: 400, tasso_italia: 100 }),
-        istatRow('ZERO', ['soglia'], { tasso: null, tasso_sotto_soglia: true }),
+        istatRow('LOW', ['basso'], { rate: 50, italy_rate: 100 }),
+        istatRow('HIGH', ['alto'], { rate: 400, italy_rate: 100 }),
+        istatRow('ZERO', ['soglia'], { rate: null, rate_below_threshold: true }),
       );
       const input = [risk('x'), risk('basso'), risk('y'), risk('soglia'), risk('alto')];
       const out = orderRisksByIstat(input, data);
@@ -597,7 +597,7 @@ describe('ui-helpers', () => {
     });
 
     it('orderRisksByIstat: at equal ratio (same item) the arrival order is kept', () => {
-      const data = istatPoi(istatRow('DAMAGE', ['b', 'a', 'c'], { tasso: 200, tasso_italia: 100 }));
+      const data = istatPoi(istatRow('DAMAGE', ['b', 'a', 'c'], { rate: 200, italy_rate: 100 }));
       const out = orderRisksByIstat([risk('c'), risk('a'), risk('b')], data);
       expect(out.risks.map((r) => r.hazard)).toEqual(['c', 'a', 'b']);
     });
@@ -612,7 +612,7 @@ describe('ui-helpers', () => {
     });
 
     it('orderRisksByIstat: does not mutate the input array', () => {
-      const data = istatPoi(istatRow('HIGH', ['alto'], { tasso: 400, tasso_italia: 100 }));
+      const data = istatPoi(istatRow('HIGH', ['alto'], { rate: 400, italy_rate: 100 }));
       const input = [risk('x'), risk('alto')];
       orderRisksByIstat(input, data);
       expect(input.map((r) => r.hazard)).toEqual(['x', 'alto']);
@@ -655,12 +655,12 @@ describe('ui-helpers', () => {
     it('full row: broader item, crimes reported, rates of the place and of Italy, decline with the base-year count', () => {
       expect(
         indicatorWith({
-          voce_label: 'furti',
-          delitti: 134169,
-          delitti_confronto: 149077,
-          tasso: 4876.4,
-          tasso_italia: 1673.26,
-          variazione_pct: -10,
+          item_label: 'furti',
+          offences: 134169,
+          comparison_offences: 149077,
+          rate: 4876.4,
+          italy_rate: 1673.26,
+          change_pct: -10,
         }),
       ).toBe(
         'furti (voce ISTAT più ampia del rischio) · 134.169 delitti denunciati nel 2024 · 4.876,4 ogni 100.000 ab. (Italia: 1.673,3) · ▼ in calo (−10% dal 2014, erano 149.077)',
@@ -669,13 +669,13 @@ describe('ui-helpers', () => {
 
     it('exact match: no warning; growth with +; rates to one decimal', () => {
       const row = istatRow('PICKTHEF', ['Theft'], {
-        voce_label: 'scippi',
-        delitti: 3016,
-        delitti_confronto: 22,
-        tasso: 108,
-        tasso_italia: 12.04,
-        variazione_pct: 2114,
-        collegamenti: [{ hazard: 'Theft', hazard_label_it: 'Furto', corrispondenza: 'esatta' }],
+        item_label: 'scippi',
+        offences: 3016,
+        comparison_offences: 22,
+        rate: 108,
+        italy_rate: 12.04,
+        change_pct: 2114,
+        links: [{ hazard: 'Theft', hazard_label_it: 'Furto', match_kind: 'exact' }],
       });
       expect(texts(['Theft'], istatPoi(row))[0]).toBe(
         'scippi · 3.016 delitti denunciati nel 2024 · 108,0 ogni 100.000 ab. (Italia: 12,0) · ▲ in crescita (+2114% dal 2014, erano 22)',
@@ -684,12 +684,12 @@ describe('ui-helpers', () => {
 
     it('narrower item: dedicated warning', () => {
       const row = istatRow('CARTHEF', ['Vehicle_Theft'], {
-        voce_label: 'furti di autovetture',
-        collegamenti: [
+        item_label: 'furti di autovetture',
+        links: [
           {
             hazard: 'Vehicle_Theft',
             hazard_label_it: 'Furto di veicoli',
-            corrispondenza: 'piu_stretta',
+            match_kind: 'narrower',
           },
         ],
       });
@@ -701,10 +701,8 @@ describe('ui-helpers', () => {
     it('unknown match (out of contract or inherited key): generic warning, not no warning', () => {
       for (const match of ['boh', 'constructor', 'toString']) {
         const row = istatRow('THEFT', ['Theft'], {
-          voce_label: 'furti',
-          collegamenti: [
-            { hazard: 'Theft', hazard_label_it: 'Furto', corrispondenza: match as never },
-          ],
+          item_label: 'furti',
+          links: [{ hazard: 'Theft', hazard_label_it: 'Furto', match_kind: match as never }],
         });
         expect(texts(['Theft'], istatPoi(row))[0]).toMatch(
           /^furti \(voce ISTAT non coincidente col rischio\) · /,
@@ -713,31 +711,29 @@ describe('ui-helpers', () => {
     });
 
     it('"meno di 0,1" for the place rate and for the Italian one', () => {
-      expect(indicatorWith({ tasso: null, tasso_sotto_soglia: true })).toContain(
+      expect(indicatorWith({ rate: null, rate_below_threshold: true })).toContain(
         '· meno di 0,1 ogni 100.000 ab. (Italia: 100,0) ·',
       );
       expect(
         indicatorWith({
-          tasso: null,
-          tasso_sotto_soglia: true,
-          tasso_italia: null,
-          tasso_italia_sotto_soglia: true,
+          rate: null,
+          rate_below_threshold: true,
+          italy_rate: null,
+          italy_rate_below_threshold: true,
         }),
       ).toContain('· meno di 0,1 ogni 100.000 ab. (Italia: meno di 0,1) ·');
     });
 
     it('trend: sign of the change, no "stabile" band (like the narrative figures check)', () => {
-      expect(indicatorWith({ variazione_pct: 2 })).toMatch(
+      expect(indicatorWith({ change_pct: 2 })).toMatch(
         /· ▲ in crescita \(\+2% dal 2014, erano 100\)$/,
       );
-      expect(indicatorWith({ variazione_pct: -1 })).toMatch(
-        /· ▼ in calo \(−1% dal 2014, erano 100\)$/,
-      );
-      expect(indicatorWith({ variazione_pct: 0 })).toMatch(/· stabile \(0% dal 2014, erano 100\)$/);
+      expect(indicatorWith({ change_pct: -1 })).toMatch(/· ▼ in calo \(−1% dal 2014, erano 100\)$/);
+      expect(indicatorWith({ change_pct: 0 })).toMatch(/· stabile \(0% dal 2014, erano 100\)$/);
     });
 
     it('missing base-year count: no "erano"', () => {
-      expect(indicatorWith({ variazione_pct: 5, delitti_confronto: null })).toMatch(
+      expect(indicatorWith({ change_pct: 5, comparison_offences: null })).toMatch(
         /· ▲ in crescita \(\+5% dal 2014\)$/,
       );
     });
@@ -745,42 +741,41 @@ describe('ui-helpers', () => {
     it('trend not computable: reports the backend reason', () => {
       expect(
         indicatorWith({
-          variazione_pct: null,
-          motivo_senza_variazione:
-            'serie interrotta dalla depenalizzazione del 2016 (d.lgs. 7/2016)',
+          change_pct: null,
+          no_change_reason: 'serie interrotta dalla depenalizzazione del 2016 (d.lgs. 7/2016)',
         }),
       ).toMatch(
         /· tendenza non calcolabile: serie interrotta dalla depenalizzazione del 2016 \(d\.lgs\. 7\/2016\)$/,
       );
-      expect(indicatorWith({ variazione_pct: null, motivo_senza_variazione: null })).toMatch(
+      expect(indicatorWith({ change_pct: null, no_change_reason: null })).toMatch(
         /· tendenza non calcolabile$/,
       );
     });
 
     it('no indicator where there is no weight: below threshold, no item, no istat', () => {
-      expect(indicatorWith({ delitti: ISTAT_MIN_DELITTI - 1 })).toBeNull();
-      expect(indicatorWith({ tasso_italia: null })).toBeNull();
+      expect(indicatorWith({ offences: ISTAT_MIN_OFFENCES - 1 })).toBeNull();
+      expect(indicatorWith({ italy_rate: null })).toBeNull();
       expect(texts(['Altro'], istatPoi(istatRow('THEFT', ['Theft'])))).toEqual([null]);
       expect(texts(['Theft'], null)).toEqual([null]);
       expect(texts(['Theft'], undefined)).toEqual([null]);
     });
 
     it('indicator present at the boundary: 20 crimes, and rate "meno di 0,1" (weight 0 but ordered)', () => {
-      expect(indicatorWith({ delitti: ISTAT_MIN_DELITTI })).toContain(
+      expect(indicatorWith({ offences: ISTAT_MIN_OFFENCES })).toContain(
         '20 delitti denunciati nel 2024',
       );
-      expect(indicatorWith({ tasso: null, tasso_sotto_soglia: true })).not.toBeNull();
+      expect(indicatorWith({ rate: null, rate_below_threshold: true })).not.toBeNull();
     });
 
     it('same item on several risks: only the first occurrence is full, even if not adjacent', () => {
       const row = istatRow('DAMAGE', ['a', 'c'], {
-        voce_label: 'danneggiamenti',
-        collegamenti: [
-          { hazard: 'a', hazard_label_it: 'A', corrispondenza: 'esatta' },
-          { hazard: 'c', hazard_label_it: 'C', corrispondenza: 'piu_larga' },
+        item_label: 'danneggiamenti',
+        links: [
+          { hazard: 'a', hazard_label_it: 'A', match_kind: 'exact' },
+          { hazard: 'c', hazard_label_it: 'C', match_kind: 'broader' },
         ],
       });
-      const other = istatRow('THEFT', ['b'], { voce_label: 'furti' });
+      const other = istatRow('THEFT', ['b'], { item_label: 'furti' });
       const out = texts(['a', 'b', 'c', 'x'], istatPoi(row, other));
       expect(out[0]).toMatch(/^danneggiamenti · 100 delitti denunciati nel 2024 · /);
       expect(out[1]).toMatch(/^furti \(voce ISTAT più ampia del rischio\) · 100 delitti/);
@@ -790,10 +785,10 @@ describe('ui-helpers', () => {
 
     it('repetition without warning when the match of the repeated one is exact', () => {
       const row = istatRow('DAMAGE', ['a', 'b'], {
-        voce_label: 'danneggiamenti',
-        collegamenti: [
-          { hazard: 'a', hazard_label_it: 'A', corrispondenza: 'piu_larga' },
-          { hazard: 'b', hazard_label_it: 'B', corrispondenza: 'esatta' },
+        item_label: 'danneggiamenti',
+        links: [
+          { hazard: 'a', hazard_label_it: 'A', match_kind: 'broader' },
+          { hazard: 'b', hazard_label_it: 'B', match_kind: 'exact' },
         ],
       });
       expect(texts(['a', 'b'], istatPoi(row))[1]).toBe('stessa voce ISTAT: danneggiamenti');
@@ -802,13 +797,13 @@ describe('ui-helpers', () => {
     it('the arrow is a separate (decorative) part, the trend reads on its own', () => {
       const [up] = withIstatIndicators(
         [risk('Theft')],
-        istatPoi(istatRow('THEFT', ['Theft'], { variazione_pct: 20 })),
+        istatPoi(istatRow('THEFT', ['Theft'], { change_pct: 20 })),
       );
       expect(up.indicator?.arrow).toBe('▲');
       expect(up.indicator?.trend).toBe('in crescita (+20% dal 2014, erano 100)');
       const [steady] = withIstatIndicators(
         [risk('Theft')],
-        istatPoi(istatRow('THEFT', ['Theft'], { variazione_pct: 0 })),
+        istatPoi(istatRow('THEFT', ['Theft'], { change_pct: 0 })),
       );
       expect(steady.indicator?.arrow).toBeNull();
     });
@@ -825,9 +820,9 @@ describe('ui-helpers', () => {
 describe('buildSourceTabs', () => {
   const SOURCES: SourceProse = {
     overview: 'Sintesi zona.',
-    ontologia: 'Prosa onto.',
-    contesto: 'Prosa ctx.',
-    speculativo: '',
+    ontology: 'Prosa onto.',
+    context: 'Prosa ctx.',
+    speculative: '',
   };
 
   it('extracts overview and tabs in ONTOLOGIA→CONTESTO→SPECULATIVO order', () => {
@@ -848,9 +843,9 @@ describe('buildSourceTabs', () => {
   it('#329: a tag with only hazards and no prose no longer produces a tab', () => {
     const sources: SourceProse = {
       overview: '',
-      ontologia: 'Solo prosa onto.',
-      contesto: '',
-      speculativo: '',
+      ontology: 'Solo prosa onto.',
+      context: '',
+      speculative: '',
     };
     const out = buildSourceTabs(sources);
     expect(out.tabs.map((t) => t.tag)).toEqual(['ONTOLOGIA']);
@@ -858,7 +853,7 @@ describe('buildSourceTabs', () => {
   });
 
   it('no prose -> no tab', () => {
-    const out = buildSourceTabs({ overview: '', ontologia: '', contesto: '', speculativo: '' });
+    const out = buildSourceTabs({ overview: '', ontology: '', context: '', speculative: '' });
     expect(out.tabs).toEqual([]);
     expect(out.overview).toBe('');
   });
@@ -872,9 +867,9 @@ describe('buildSourceTabs', () => {
   it('#345: the ISTAT block opens a tab between CONTESTO and SPECULATIVO', () => {
     const out = buildSourceTabs({
       overview: '',
-      ontologia: 'O.',
-      contesto: 'C.',
-      speculativo: 'S.',
+      ontology: 'O.',
+      context: 'C.',
+      speculative: 'S.',
       istat: 'I furti nel 2024 sono 134.169 (fonte ISTAT, Comune di Roma, 2024).',
     });
     expect(out.tabs.map((t) => t.tag)).toEqual(['ONTOLOGIA', 'CONTESTO', 'ISTAT', 'SPECULATIVO']);

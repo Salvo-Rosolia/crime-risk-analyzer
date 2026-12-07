@@ -189,11 +189,11 @@ export class SourcesPageComponent {
     const set = this.store.status()?.set;
     if (!set) return null;
     const parts = [
-      plural(set.classi, 'classe', 'classi'),
-      plural(set.selettori_osm, 'selettore OSM', 'selettori OSM'),
+      plural(set.classes, 'classe', 'classi'),
+      plural(set.osm_selectors, 'selettore OSM', 'selettori OSM'),
     ];
-    if (set.versione_dati) parts.push(`versione dei dati ${set.versione_dati}`);
-    if (set.luoghi.length) parts.push(`luoghi: ${set.luoghi.join(', ')}`);
+    if (set.data_version) parts.push(`versione dei dati ${set.data_version}`);
+    if (set.places.length) parts.push(`luoghi: ${set.places.join(', ')}`);
     return parts.join(' · ');
   });
 
@@ -201,13 +201,13 @@ export class SourcesPageComponent {
   protected readonly vocabularyHint = computed(() => {
     const errors = this.store.report()?.errors ?? [];
     return (
-      errors.some((e) => e.code === 'ontologia_senza_restrizioni') ||
-      errors.filter((e) => e.code === 'classe_assente_dall_ontologia').length >= 3
+      errors.some((e) => e.code === 'ontology_without_restrictions') ||
+      errors.filter((e) => e.code === 'class_missing_from_ontology').length >= 3
     );
   });
 
   protected readonly expiry = computed(() => {
-    const secs = this.store.status()?.scade_tra_secondi;
+    const secs = this.store.status()?.expires_in_seconds;
     if (secs == null) return null;
     return `Scadono tra ${plural(Math.max(1, Math.round(secs / 60)), 'minuto', 'minuti')}.`;
   });

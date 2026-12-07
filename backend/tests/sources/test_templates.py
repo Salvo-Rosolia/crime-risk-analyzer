@@ -60,20 +60,20 @@ def test_template_reread_without_format_errors(name: TemplateName) -> None:
     files = replace(valid_files(), **{name: template_bytes(name)})
     _, report = check_sources(files, VOCABULARY)
     format_codes = {
-        "colonna_mancante",
-        "colonna_in_piu",
-        "separatore_non_valido",
-        "separatore_ambiguo",
-        "codifica_non_valida",
-        "file_vuoto",
-        "file_senza_righe",
-        "riga_malformata",
-        "osm_tag_non_valido",
-        "valore_non_valido",
-        "corrispondenza_non_valida",
-        "codice_non_valido",
-        "testo_non_ammesso",
-        "voce_corrispondenza_incoerenti",
+        "missing_column",
+        "extra_column",
+        "invalid_separator",
+        "ambiguous_separator",
+        "invalid_encoding",
+        "empty_file",
+        "file_without_rows",
+        "malformed_row",
+        "invalid_osm_tag",
+        "invalid_value",
+        "invalid_match_kind",
+        "invalid_code",
+        "text_not_allowed",
+        "inconsistent_item_match",
     }
     problems = [p for p in report.errors + report.warnings if p.code in format_codes]
     assert problems == []
@@ -129,7 +129,7 @@ def test_all_templates_together_pass_the_sources_check() -> None:
     parsed, report = check_sources(files)
     assert report.errors == []
     # Only the expected label fallbacks (the hazard classes have no labels).
-    assert [w.code for w in report.warnings] == ["etichetta_mancante"] * 2
+    assert [w.code for w in report.warnings] == ["missing_label"] * 2
     assert parsed is not None
     assert parsed.classes >= {"Bank", "Hospital"}
     assert parsed.osm_to_class

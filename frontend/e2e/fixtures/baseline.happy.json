@@ -1,6 +1,6 @@
 {
-  "citta": "Milano",
-  "zona_normalizzata": "Duomo",
+  "city": "Milano",
+  "normalized_zone": "Duomo",
   "poi": [
     {
       "id": "b1",
@@ -53,15 +53,15 @@
       ]
     }
   ],
-  "narrativa": "",
-  "narrativa_fonti": { "overview": "", "ontologia": "", "contesto": "", "speculativo": "" },
+  "narrative": "",
+  "narrative_sources": { "overview": "", "ontology": "", "context": "", "speculative": "" },
   "confidence_summary": { "verificato": 0, "da_confermare": 0 },
   "llm_used": "",
-  "latenza_ms": 0,
+  "latency_ms": 0,
   "tokens_input": 0,
   "tokens_output": 0,
   "repro": { "temperature": 0, "seed": 0, "prompt_hash": "" },
   "cache_hit": false,
   "fallback": false,
-  "contesto_hash": "e2e-contesto-baseline"
+  "context_hash": "e2e-contesto-baseline"
 }

@@ -42,7 +42,7 @@ __all__ = [
 PoiSource = Callable[[Bbox, str], Awaitable[list[Poi]]]
 
 #: Injectable geo source (replay in eval, #169). Default (None): live geocode.
-#: The signature is ``(citta, zona) -> GeoResult`` (mirror of :data:`PoiSource`).
+#: The signature is ``(city, zone) -> GeoResult`` (mirror of :data:`PoiSource`).
 GeoSource = Callable[[str, str], Awaitable[GeoResult]]
 
 
@@ -68,8 +68,8 @@ class RetrievalContext(TypedDict):
     The risk of a POI is obtained with ``profiles[poi["ontology_class"]]``.
     """
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
     geo: GeoResult
     pois: list[Poi]
     profiles: dict[str, PoiRiskProfile]
@@ -77,14 +77,14 @@ class RetrievalContext(TypedDict):
 
 
 async def retrieve(
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     *,
     executor: RiskProfiler,
     poi_source: PoiSource | None = None,
     geo_source: GeoSource | None = None,
 ) -> RetrievalContext:
-    """Assembles the raw context_dict for ``zona`` inside ``citta``.
+    """Assembles the raw context_dict for ``zone`` inside ``city``.
 
     It wires geocoding -> Overpass -> SPARQL profile per distinct class. POIs without
     risks (``GenericUrbanPOI`` or empty profile) are included; a zone without POIs ->
@@ -99,23 +99,23 @@ async def retrieve(
     stays irrelevant for grounding/generation/metrics (none of the three reads it;
     ``replay_source`` ignores the bbox). Since #260 it is however NO longer
     dead-downstream in the absolute sense: it comes out verbatim in
-    ``AnalyzeResponse.zona_geo``, so a replay placeholder would appear, unchanged,
+    ``AnalyzeResponse.zone_geo``, so a replay placeholder would appear, unchanged,
     in that field of the response — harmless for the metrics (which do not look at
     it) but no longer a value that "alters no output" in the literal sense.
     """
     if geo_source is not None:
-        geo = await geo_source(citta, zona)
+        geo = await geo_source(city, zone)
     else:
-        geo = await run_in_threadpool(geocode_zone, zona, citta)
+        geo = await run_in_threadpool(geocode_zone, zone, city)
     source = poi_source or fetch_pois
-    pois = await source(geo["bbox"], citta)
+    pois = await source(geo["bbox"], city)
     profiles: dict[str, PoiRiskProfile] = {
         ontology_class: executor.profile(ontology_class)
         for ontology_class in {poi["ontology_class"] for poi in pois}
     }
     return RetrievalContext(
-        citta=citta,
-        zona=zona,
+        city=city,
+        zone=zone,
         geo=geo,
         pois=pois,
         profiles=profiles,

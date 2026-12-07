@@ -99,17 +99,17 @@ def test_no_figure_nor_code_in_the_row(r: IstatRow) -> None:
     (and the legal reference in the reason of the broken series)."""
     text = format_row(r).replace("d.lgs. 7/2016", "")
     assert set(re.findall(r"\d+", text)) <= {"2014", "2016", "2024"}
-    assert r.voce not in text and "[" not in text and "%" not in text
+    assert r.item not in text and "[" not in text and "%" not in text
     assert "POI coinvolti" not in text
 
 
 def test_links_grouped_by_match_kind() -> None:
     r = make_row(
         links=(
-            make_link("Vehicle_Theft", "Furto di veicolo", "piu_stretta"),
-            make_link("Property_theft", "Furto di beni", "piu_larga"),
-            make_link("ATM_removal", "Asportazione del bancomat", "piu_larga"),
-            make_link("Purse_snatching", "Scippo", "esatta"),
+            make_link("Vehicle_Theft", "Furto di veicolo", "narrower"),
+            make_link("Property_theft", "Furto di beni", "broader"),
+            make_link("ATM_removal", "Asportazione del bancomat", "broader"),
+            make_link("Purse_snatching", "Scippo", "exact"),
         )
     )
     expected = (
@@ -132,7 +132,7 @@ def test_real_row_thefts_comune_di_roma() -> None:
     rome = place_of(41.8902, 12.4922, data=data)
     assert rome is not None
     r = istat_row(data, rome, "THEFT", links=(make_link(),))
-    values = (r.delitti, r.delitti_confronto, r.tasso, r.tasso_italia, r.variazione_pct)
+    values = (r.offences, r.comparison_offences, r.rate, r.italy_rate, r.change_pct)
     assert values == (
         134169,
         148910,
@@ -148,13 +148,13 @@ def test_real_row_rate_below_threshold_and_break() -> None:
     rho = place_of(45.5306, 9.0402, data=data)  # Rho, Provincia di Milano
     assert rho is not None and rho.codice == "ITC45"
     fires = istat_row(data, rho, "FOREARS")
-    assert fires.tasso is None and fires.tasso_sotto_soglia
-    assert fires.motivo_senza_variazione == REASON_BELOW_THRESHOLD
+    assert fires.rate is None and fires.rate_below_threshold
+    assert fires.no_change_reason == REASON_BELOW_THRESHOLD
     rome = place_of(41.8902, 12.4922, data=data)
     assert rome is not None
     damages = istat_row(data, rome, "DAMAGE")
-    assert damages.rottura_2016 and damages.variazione_pct is None
-    assert damages.motivo_senza_variazione == REASON_BREAK_2016
+    assert damages.break_2016 and damages.change_pct is None
+    assert damages.no_change_reason == REASON_BREAK_2016
 
 
 def test_rows_of_a_poi_group_the_hazards_by_item() -> None:
@@ -162,15 +162,15 @@ def test_rows_of_a_poi_group_the_hazards_by_item() -> None:
         41.8902, 12.4922, ["Bank_robbery", "Property_theft", "ATM_removal", "Landslide"]
     )
     assert istat is not None
-    assert [r.voce for r in istat.righe] == ["BANKROB", "THEFT"]
-    thefts = istat.righe[1]
-    assert {c.hazard for c in thefts.collegamenti} == {"Property_theft", "ATM_removal"}
-    assert {c.hazard_label_it for c in thefts.collegamenti} == {
+    assert [r.item for r in istat.rows] == ["BANKROB", "THEFT"]
+    thefts = istat.rows[1]
+    assert {c.hazard for c in thefts.links} == {"Property_theft", "ATM_removal"}
+    assert {c.hazard_label_it for c in thefts.links} == {
         "Furto di beni",
         "Asportazione del bancomat",
     }
-    assert (istat.cornice.voce, istat.cornice.luogo_codice) == ("TOT", "058091")
-    assert istat.cornice.collegamenti == ()
+    assert (istat.frame.item, istat.frame.place_code) == ("TOT", "058091")
+    assert istat.frame.links == ()
 
 
 def test_no_row_outside_the_polygons_or_without_items() -> None:
@@ -194,18 +194,18 @@ def test_the_frame_does_not_compute_the_variation_for_the_2016_break() -> None:
     assert milan is not None
     total = istat_row(data, milan, "TOT")
     # The case is not vacuous: without the break the variation would be computable.
-    assert variation(total.delitti, total.delitti_confronto, break_2016=False) == (
+    assert variation(total.offences, total.comparison_offences, break_2016=False) == (
         -13,
         None,
     )
-    assert total.rottura_2016
-    assert total.variazione_pct is None
-    assert total.motivo_senza_variazione == REASON_BREAK_2016
+    assert total.break_2016
+    assert total.change_pct is None
+    assert total.no_change_reason == REASON_BREAK_2016
 
     istat = istat_for_poi(45.4642, 9.19, ["Property_theft"])
     assert istat is not None
-    assert istat.cornice.variazione_pct is None
-    assert istat.cornice.motivo_senza_variazione == REASON_BREAK_2016
+    assert istat.frame.change_pct is None
+    assert istat.frame.no_change_reason == REASON_BREAK_2016
 
 
 @pytest.mark.parametrize(
@@ -234,7 +234,7 @@ def test_comparison_with_the_italian_rate(
 ) -> None:
     """#365 D2: a single classification, reused by the block and by the check."""
     r = make_row(rate=rate, below_threshold=below_threshold, italy=italy).model_copy(
-        update={"tasso_italia_sotto_soglia": italy_below_threshold}
+        update={"italy_rate_below_threshold": italy_below_threshold}
     )
     assert compare_to_italy(r) == expected
 

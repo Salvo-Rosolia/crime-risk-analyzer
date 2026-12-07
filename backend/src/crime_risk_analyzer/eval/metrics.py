@@ -158,7 +158,7 @@ def hazards_cited_in(narrativa: str, mode: Mode) -> str:
     """
     return parse_source_prose(
         narrativa or "", measured_token=_MEASURED_TOKEN_BY_MODE[mode]
-    ).ontologia.lower()
+    ).ontology.lower()
 
 
 def _measured_spans(narrativa: str, mode: Mode) -> list[tuple[int, int]]:
@@ -208,14 +208,14 @@ def _m1_text(resp: AnalyzeResponse) -> str:
     be measured and raises :class:`ValueError` (the orchestrator always writes the
     raw text, so it is an error of whoever built the response).
     """
-    if resp.controllo_istat is None:
-        return resp.narrativa or ""
-    if resp.narrativa_grezza is None:
+    if resp.istat_check is None:
+        return resp.narrative or ""
+    if resp.raw_narrative is None:
         raise ValueError(
-            "risposta con il controllo ISTAT ma senza narrativa_grezza: le frasi "
+            "risposta con il controllo ISTAT ma senza raw_narrative: le frasi "
             "ISTAT di M1 hanno gli offset del grezzo"
         )
-    return resp.narrativa_grezza
+    return resp.raw_narrative
 
 
 def _assertions(
@@ -232,7 +232,7 @@ def _assertions(
     Without an ISTAT check no sentence is excluded.
     """
     text = _m1_text(resp)
-    check = resp.controllo_istat
+    check = resp.istat_check
     istat: set[tuple[int, int]] = (
         set(check.frasi_istat_m1) if check is not None else set()
     )
@@ -268,7 +268,7 @@ def m1_excluded_sentences(
     but not a POI stays in the denominator and, for M1, is always not anchored. It is
     the known cost of not making the exclusion depend on the rule that anchors.
     """
-    if resp.controllo_istat is None:
+    if resp.istat_check is None:
         return None
     if _vacuo(resp):
         return []
@@ -300,7 +300,7 @@ def _grade(resp: AnalyzeResponse, mode: Mode) -> tuple[int, int] | None:
     loses instead of winning. A run that emits the header of the OTHER arm also falls
     here: the expected label is that of its ``mode``, not any one.
 
-    ``resp.narrativa`` is ``str | None`` since #259 (phase 1: narrative not yet
+    ``resp.narrative`` is ``str | None`` since #259 (phase 1: narrative not yet
     generated): a ``None`` narrative is treated as empty, same VACUOUS branch --
     the harness runs only on pipelines that today always produce a string.
 
@@ -489,7 +489,7 @@ def risk_anchoring(
 
 def latency_ms(resp: AnalyzeResponse) -> int:
     """End-to-end latency (passthrough from AnalyzeResponse)."""
-    return resp.latenza_ms
+    return resp.latency_ms
 
 
 def cost_usd_of(resp: AnalyzeResponse) -> float:
@@ -510,7 +510,7 @@ def compute_metrics(
     pronounce (#236). The harness passes it from the ``ExperimentConfig``, the only
     place that knows it.
 
-    With ISTAT data in the prompt (``resp.controllo_istat``, #345, #369) M1 grades the
+    With ISTAT data in the prompt (``resp.istat_check``, #345, #369) M1 grades the
     raw model text without the sentences that speak of the ISTAT datum and name neither
     a POI nor a risk (:func:`m1_excluded_sentences`). Formula, splitter and
     ``METRICS_VERSION`` are the same; the measured text changes, so the ISTAT

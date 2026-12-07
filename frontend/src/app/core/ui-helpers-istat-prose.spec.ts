@@ -1,5 +1,5 @@
 import {
-  ISTAT_MIN_DELITTI,
+  ISTAT_MIN_OFFENCES,
   buildIstatProseCandidates,
   flattenIstatOccurrences,
   withIstatProseIndicators,
@@ -357,13 +357,13 @@ describe('inline ISTAT indicator in the prose (#365)', () => {
 
     it('compact indicator: place and year, item, rates, short trend, warning at the end', () => {
       const row = istatRow('THEFT', ['Theft'], {
-        voce_label: 'furti',
-        luogo_nome: 'Comune di Roma',
-        tasso: 4876.4,
-        tasso_italia: 1788.7,
-        delitti: 134169,
-        delitti_confronto: 148910,
-        variazione_pct: -10,
+        item_label: 'furti',
+        place_name: 'Comune di Roma',
+        rate: 4876.4,
+        italy_rate: 1788.7,
+        offences: 134169,
+        comparison_offences: 148910,
+        change_pct: -10,
       });
       const [c] = buildIstatProseCandidates(
         flattenIstatOccurrences([poi('1', istatPoi(row))], [model('1', risk('Theft'))]),
@@ -378,14 +378,14 @@ describe('inline ISTAT indicator in the prose (#365)', () => {
 
     it('compact: growth with +, trend not computed, exact match without warning, place of the row', () => {
       const exactLinks = [
-        { hazard: 'Theft', hazard_label_it: 'Furto', corrispondenza: 'esatta' as const },
+        { hazard: 'Theft', hazard_label_it: 'Furto', match_kind: 'exact' as const },
       ];
       const up = istatRow('T', ['Theft'], {
-        variazione_pct: 25,
-        collegamenti: exactLinks,
-        luogo_nome: 'Provincia di Roma',
+        change_pct: 25,
+        links: exactLinks,
+        place_name: 'Provincia di Roma',
       });
-      const nd = istatRow('T', ['Theft'], { variazione_pct: null, collegamenti: exactLinks });
+      const nd = istatRow('T', ['Theft'], { change_pct: null, links: exactLinks });
       const ind = (r: ReturnType<typeof istatRow>) =>
         buildIstatProseCandidates(
           flattenIstatOccurrences([poi('1', istatPoi(r))], [model('1', risk('Theft'))]),
@@ -396,7 +396,7 @@ describe('inline ISTAT indicator in the prose (#365)', () => {
     });
 
     it('risk with data: candidate with the same indicator as the Detail', () => {
-      const data = istatPoi(istatRow('THEFT', ['Theft'], { voce_label: 'furti' }));
+      const data = istatPoi(istatRow('THEFT', ['Theft'], { item_label: 'furti' }));
       const out = buildIstatProseCandidates(
         flattenIstatOccurrences([poi('1', data)], [model('1', risk('Theft', 'Furto'))]),
       );
@@ -407,7 +407,7 @@ describe('inline ISTAT indicator in the prose (#365)', () => {
     });
 
     it('below threshold or without data: no candidate, text intact', () => {
-      const below = istatPoi(istatRow('THEFT', ['Theft'], { delitti: ISTAT_MIN_DELITTI - 1 }));
+      const below = istatPoi(istatRow('THEFT', ['Theft'], { offences: ISTAT_MIN_OFFENCES - 1 }));
       for (const istat of [below, null, undefined]) {
         const cands = buildIstatProseCandidates(
           flattenIstatOccurrences([poi('1', istat)], [model('1', risk('Theft', 'Furto'))]),
@@ -420,9 +420,9 @@ describe('inline ISTAT indicator in the prose (#365)', () => {
     });
 
     it('zone: for a risk the first POI that has it WITH data counts', () => {
-      const without = istatPoi(istatRow('THEFT', ['Theft'], { delitti: 1, voce_label: 'primo' }));
-      const good = istatPoi(istatRow('THEFT', ['Theft'], { voce_label: 'secondo' }));
-      const other = istatPoi(istatRow('THEFT', ['Theft'], { voce_label: 'terzo' }));
+      const without = istatPoi(istatRow('THEFT', ['Theft'], { offences: 1, item_label: 'primo' }));
+      const good = istatPoi(istatRow('THEFT', ['Theft'], { item_label: 'secondo' }));
+      const other = istatPoi(istatRow('THEFT', ['Theft'], { item_label: 'terzo' }));
       const out = buildIstatProseCandidates(
         flattenIstatOccurrences(
           [poi('1', without), poi('2', good), poi('3', other)],

@@ -57,7 +57,7 @@ def _zone_ctx(
     *, class_name: str = _CLASS, hazard: str = _HAZARD, vuln: str = _VULN
 ) -> dict[str, Any]:
     return {
-        "zona": "Colosseo",
+        "zone": "Colosseo",
         "validated_risks": [
             {
                 "poi_id": "node/1",
@@ -97,8 +97,8 @@ def _vocab_line(prompt: str) -> str:
 
 def _poi_prompt(*, hazard: str = _HAZARD, vuln: str = _VULN) -> str:
     return build_poi_context_str(
-        citta="Roma",
-        zona="Colosseo",
+        city="Roma",
+        zone="Colosseo",
         poi_name="Banca A",
         poi_label_it="Banca",
         risks=[
@@ -253,8 +253,8 @@ def test_poi_class_label_is_the_one_passed_by_the_caller() -> None:
     sentinel = "etichetta_del_chiamante"
     with bind(_set_with_labels()):
         prompt = build_poi_context_str(
-            citta="Roma",
-            zona="Colosseo",
+            city="Roma",
+            zone="Colosseo",
             poi_name="Banca A",
             poi_label_it=sentinel,
             risks=[],

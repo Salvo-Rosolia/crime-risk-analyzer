@@ -11,8 +11,8 @@ import {
 describe('models (/analyze contract)', () => {
   it('an object conforming to the demo fixture is assignable to AnalyzeResponse', () => {
     const sample: AnalyzeResponse = {
-      citta: 'Roma',
-      zona_normalizzata: 'Colosseo',
+      city: 'Roma',
+      normalized_zone: 'Colosseo',
       poi: [
         {
           id: '1',
@@ -41,17 +41,17 @@ describe('models (/analyze contract)', () => {
           ],
         },
       ],
-      narrativa: "L'area del Colosseo...",
-      narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+      narrative: "L'area del Colosseo...",
+      narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
       confidence_summary: { verificato: 2, da_confermare: 0 },
       llm_used: 'claude-sonnet-4-6',
-      latenza_ms: 2340,
+      latency_ms: 2340,
       tokens_input: 512,
       tokens_output: 128,
       repro: { temperature: 0.2, seed: 42, prompt_hash: 'abc123' },
       cache_hit: true,
       fallback: false,
-      contesto_hash: 'h-ctx',
+      context_hash: 'h-ctx',
     };
     expect(sample.poi[0].confidence).toBe('verificato');
   });
@@ -139,21 +139,21 @@ describe('models (/analyze contract)', () => {
 
   it('ANALYZE/LOAD_SUCCESS/LOAD_ERROR require pipeline (review #67-bis, blocker A: mandatory on purpose, no silent default)', () => {
     const minimalResponse: AnalyzeResponse = {
-      citta: 'Roma',
-      zona_normalizzata: 'Colosseo',
+      city: 'Roma',
+      normalized_zone: 'Colosseo',
       poi: [],
       risk_models: [],
-      narrativa: '',
-      narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+      narrative: '',
+      narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
       confidence_summary: { verificato: 0, da_confermare: 0 },
       llm_used: '',
-      latenza_ms: 0,
+      latency_ms: 0,
       tokens_input: 0,
       tokens_output: 0,
       repro: { temperature: 0, seed: 0, prompt_hash: '' },
       cache_hit: false,
       fallback: false,
-      contesto_hash: 'h-ctx',
+      context_hash: 'h-ctx',
     };
     const analyze: Action = {
       type: 'ANALYZE',

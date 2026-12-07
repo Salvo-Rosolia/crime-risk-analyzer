@@ -75,12 +75,12 @@ class ContextMismatchError(Exception):
 class PoiNarrativeRequest(BaseModel):
     """Body of ``POST /analyze/poi``."""
 
-    citta: str = Field(
+    city: str = Field(
         min_length=1,
         max_length=100,
         description="Citta' dell'analisi di zona in corso (stessa di /analyze).",
     )
-    zona: str = Field(
+    zone: str = Field(
         min_length=1,
         max_length=200,
         description="Zona dell'analisi in corso (stessa di /analyze).",
@@ -93,9 +93,9 @@ class PoiNarrativeRequest(BaseModel):
             "server, cosi' nessun rischio puo' essere iniettato dall'esterno."
         ),
     )
-    contesto_hash: ContextHash
+    context_hash: ContextHash
 
-    @field_validator("citta", "zona", mode="before")
+    @field_validator("city", "zone", mode="before")
     @classmethod
     def _strip_text(cls, v: object) -> object:
         """Edge spaces removed BEFORE ``min_length``/``max_length`` (#497).
@@ -116,12 +116,12 @@ class PoiNarrativeResponse(IstatResponseFields):
     """
 
     poi_id: str
-    narrativa: str
-    narrativa_fonti: SourceProse
+    narrative: str
+    narrative_sources: SourceProse
     risk_models: list[RiskModel]
     tokens_input: int = Field(ge=0)
     tokens_output: int = Field(ge=0)
-    latenza_ms: int = Field(ge=0)
+    latency_ms: int = Field(ge=0)
     repro: Repro
     fallback: bool = Field(
         default=False,
@@ -153,11 +153,11 @@ def _risk_model_of(vr: ValidatedRisk) -> RiskModel:
 
 
 async def run_poi_narrative(
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     poi_id: str,
     *,
-    contesto_hash: str,
+    context_hash: str,
     executor: RiskProfiler,
     llm_client: _LLMClientLike,
     poi_source: PoiSource | None = None,
@@ -166,7 +166,7 @@ async def run_poi_narrative(
 ) -> PoiNarrativeResponse:
     """Generates the narrative of the POI ``poi_id`` in the indicated zone.
 
-    Raises :class:`ContextMismatchError` (-> 409) if ``contesto_hash`` does not
+    Raises :class:`ContextMismatchError` (-> 409) if ``context_hash`` does not
     identify the context that would be used: the invariant is that the prose arises
     on the SHOWN context, and it holds both with a warm cache (zone re-analysed from
     another tab: the cache is no longer that of the current analysis) and with a
@@ -179,7 +179,7 @@ async def run_poi_narrative(
     only the structured data with ``fallback=True``, like the zone path.
 
     On a cold cache without ``geo_source`` (the real case of the route: the client
-    sends back only ``citta``/``zona``, never the original area) the reconstruction
+    sends back only ``city``/``zone``, never the original area) the reconstruction
     goes through a FORWARD geocode
     (:func:`~crime_risk_analyzer.geocoding.geocode_zone`) of the labels. In the
     city + zone mode they are the typed text (``area_search.resolve_zone``), so
@@ -189,7 +189,7 @@ async def run_poi_narrative(
     fallback case (``"area lat,lon"``/``"zona non identificata"``, D9 of the
     design doc). The resulting
     :class:`~crime_risk_analyzer.geocoding.ZoneNotFoundError` becomes here the
-    same :class:`ContextMismatchError` as the ``contesto_hash`` branch -> 409, not
+    same :class:`ContextMismatchError` as the ``context_hash`` branch -> 409, not
     a 422 "zone not geocodable": the context is not badly written, it has simply
     expired/been evicted, and the way out is the same, re-run the zone analysis
     (which goes through ``resolve_circle``/``resolve_zone`` again). A generic
@@ -198,20 +198,20 @@ async def run_poi_narrative(
     failure, not an unsearchable label, and re-running the analysis would not
     fix it.
     """
-    cached = zone_context_cache.get(citta, zona)
+    cached = zone_context_cache.get(city, zone)
     rebuilt = cached is None
     if cached is None:
         try:
             retrieval_ctx = await retrieve(
-                citta,
-                zona,
+                city,
+                zone,
                 executor=executor,
                 poi_source=poi_source,
                 geo_source=geo_source,
             )
         except ZoneNotFoundError as exc:
             raise ContextMismatchError(
-                f"il contesto di {citta}/{zona} non e' piu' ricostruibile: rilancia "
+                f"il contesto di {city}/{zone} non e' piu' ricostruibile: rilancia "
                 "l'analisi di zona"
             ) from exc
         grounded = ground(retrieval_ctx)
@@ -228,10 +228,10 @@ async def run_poi_narrative(
             istat_version=istat_version_for(istat_context_enabled),
             sources_id=active_sources_id(),
         )
-        != contesto_hash
+        != context_hash
     ):
         raise ContextMismatchError(
-            f"il contesto di {citta}/{zona} non e' quello dell'analisi che hai "
+            f"il contesto di {city}/{zone} non e' quello dell'analisi che hai "
             "davanti: rilancia l'analisi di zona"
         )
     # Writing to the cache happens AFTER the comparison: a rebuilt and rejected
@@ -239,7 +239,7 @@ async def run_poi_narrative(
     # one of the MAX_ZONES slots, evicting, with a full cache, the valid context of
     # another zone (backend review M1).
     if rebuilt:
-        zone_context_cache.put(citta, zona, cached)
+        zone_context_cache.put(city, zone, cached)
     # NB: from here to the building of the prompt there is no ``await``, and ``pois``
     # is a local reference to a list that nobody mutates. A concurrent ``/analyze``
     # that overwrites the cache entry therefore cannot make the prose be generated
@@ -249,7 +249,7 @@ async def run_poi_narrative(
     if index is None:
         raise PoiNotFoundError(
             f"il POI {poi_id!r} non fa parte dell'analisi corrente di "
-            f"{citta}/{zona}: rilancia l'analisi di zona"
+            f"{city}/{zone}: rilancia l'analisi di zona"
         )
 
     poi = pois[index]
@@ -260,8 +260,8 @@ async def run_poi_narrative(
 
     try:
         generated = await generate_poi_narrative(
-            citta=citta,
-            zona=zona,
+            city=city,
+            zone=zone,
             poi_name=poi["name"],
             poi_label_it=label_it(poi["ontology_class"]),
             risks=vr["risks"],
@@ -278,34 +278,34 @@ async def run_poi_narrative(
         logger.warning(
             "POI narrative generation failed for %s/%s poi=%s: structured "
             "fallback (empty narrative). Cause: %s",
-            citta,
-            zona,
+            city,
+            zone,
             poi_id,
             exc,
         )
         return PoiNarrativeResponse(
             poi_id=poi_id,
-            narrativa="",
-            narrativa_fonti=SourceProse(),
+            narrative="",
+            narrative_sources=SourceProse(),
             risk_models=risk_models,
             tokens_input=0,
             tokens_output=0,
-            latenza_ms=0,
+            latency_ms=0,
             repro=Repro(temperature=0.0, seed=0, prompt_hash=""),
             fallback=True,
         )
 
     return PoiNarrativeResponse(
         poi_id=poi_id,
-        narrativa=generated.narrativa,
-        narrativa_fonti=generated.narrativa_fonti,
+        narrative=generated.narrative,
+        narrative_sources=generated.narrative_sources,
         risk_models=risk_models,
         tokens_input=generated.tokens_input,
         tokens_output=generated.tokens_output,
-        latenza_ms=generated.latenza_ms,
+        latency_ms=generated.latency_ms,
         repro=generated.repro,
         fallback=False,
-        istat_attivo=generated.istat_attivo,
-        istat_versione_dati=generated.istat_versione_dati,
-        istat_frasi_scartate=generated.istat_frasi_scartate,
+        istat_enabled=generated.istat_enabled,
+        istat_data_version=generated.istat_data_version,
+        istat_discarded_sentences=generated.istat_discarded_sentences,
     )

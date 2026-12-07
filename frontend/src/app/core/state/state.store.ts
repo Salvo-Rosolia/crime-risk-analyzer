@@ -12,13 +12,13 @@ import {
  * backend error, instead of duplicating the same logic here in two files. */
 export function errorMessage(err: unknown, fallback: string): string {
   // Angular HttpErrorResponse is NOT instanceof Error at runtime (angular#22762):
-  // the backend message lives in err.error.detail.messaggio ({"detail":{...}}).
+  // the backend message lives in err.error.detail.message ({"detail":{...}}).
   if (err && typeof err === 'object') {
     const body = (err as { error?: unknown }).error;
     if (body && typeof body === 'object') {
       const detail = (body as { detail?: unknown }).detail;
       if (detail && typeof detail === 'object') {
-        const msg = (detail as { messaggio?: unknown }).messaggio;
+        const msg = (detail as { message?: unknown }).message;
         if (typeof msg === 'string' && msg) return msg;
       }
     }
@@ -39,7 +39,7 @@ export class StateStore {
   private generation = 0;
   /**
    * Like `generation`, but also bumped by every FULL `ANALYZE` (#490): it identifies one
-   * analysis and the narratives requested on it. The `contesto_hash` guard alone cannot tell a
+   * analysis and the narratives requested on it. The `context_hash` guard alone cannot tell a
    * late narrative of the previous run from the one of a new run on the same zone (same hash,
    * e.g. after a reset or "Rigenera"), so late zone/POI narratives are dropped when it differs.
    */
@@ -63,7 +63,7 @@ export class StateStore {
   readonly mode = computed(() => this._state().mode);
   /** Last full query (center+radiusM+question from the action, city+zone RESOLVED from the
    * response, #318): survives in RESULTS/DETAIL/FILTER, source of "Rigenera" and of the context
-   * for /analyze/poi and /analyze/narrativa. */
+   * for /analyze/poi and /analyze/narrative. */
   readonly lastQuery = computed(() => this._state().lastQuery);
   /** Open/closed state of the narrative bottom sheet (State B, collapsible). */
   readonly narrOpen = computed(() => this._state().narrOpen);
@@ -98,10 +98,10 @@ export class StateStore {
    * right-hand panel reads from here and knows nothing about the selection.
    */
   readonly currentNarrative = computed(
-    () => this.currentPoiNarrative()?.narrative ?? this._state().fullData?.narrativa ?? '',
+    () => this.currentPoiNarrative()?.narrative ?? this._state().fullData?.narrative ?? '',
   );
   readonly currentNarrativeSources = computed(
-    () => this.currentPoiNarrative()?.sources ?? this._state().fullData?.narrativa_fonti ?? null,
+    () => this.currentPoiNarrative()?.sources ?? this._state().fullData?.narrative_sources ?? null,
   );
   /**
    * Risks of the displayed SCOPE with the ISTAT datum of their POI (#365), for the inline
@@ -208,14 +208,14 @@ export class StateStore {
    * never read from `state.mode` — so a `TOGGLE_MODE` dispatched while this request is still in
    * flight cannot hijack its response onto `baselineData` (review #67-bis, blocker A).
    *
-   * Phase 1/2 (#259, #292): `/analyze` answers IMMEDIATELY with `narrativa: null` (map, POIs,
+   * Phase 1/2 (#259, #292): `/analyze` answers IMMEDIATELY with `narrative: null` (map, POIs,
    * risks, Copertura badge are already complete) and the FSM moves to RESULTS; the ZONE narrative
    * then arrives in the background (`loadZoneNarrative`, not awaited here) and updates only the
    * narrative field of the state already in RESULTS — never an extra FSM round.
    *
    * `area` is one of the two modes that coexist (#335): the drawn circle (center+radius) or
    * typed city/zone. In both cases `loadZoneNarrative` (and with it `lastQuery`, populated by
-   * `transition()` on `LOAD_SUCCESS`) uses the `citta`/`zona_normalizzata` labels of the
+   * `transition()` on `LOAD_SUCCESS`) uses the `city`/`normalized_zone` labels of the
    * RESPONSE, never those of the request: a drawn circle has no textual equivalent before the
    * response arrives (the backend resolves it itself, reverse geocode), and even in city/zone
    * mode it is simpler to always read from the same place (the response) than to branch the
@@ -237,15 +237,15 @@ export class StateStore {
         area,
         question: question ?? null,
       });
-      // city/zone here are the labels of the RESPONSE (result.citta/zona_normalizzata), not
+      // city/zone here are the labels of the RESPONSE (result.city/normalized_zone), not
       // those possibly present in the request (#335: in circle mode they do not exist at all;
       // in city/zone mode the backend already reports them equal to what was typed, after the
       // strip) — same value that `transition()` has just written into `lastQuery`, used by
-      // /analyze/poi and /analyze/narrativa.
+      // /analyze/poi and /analyze/narrative.
       void this.loadZoneNarrative(
-        result.contesto_hash,
-        result.citta,
-        result.zona_normalizzata,
+        result.context_hash,
+        result.city,
+        result.normalized_zone,
         question ?? null,
         epoch,
       );
@@ -299,7 +299,7 @@ export class StateStore {
     const query = this._state().lastQuery;
     if (!query) return;
     // Without a fingerprint there is no request the backend could verify: no call is made.
-    const contextHash = this._state().fullData?.contesto_hash;
+    const contextHash = this._state().fullData?.context_hash;
     if (!contextHash) return;
     if (!options?.force && this._state().poiNarratives[poiId]) return;
     // A request for this POI is already in flight: a second one would be a duplicate LLM call, so
@@ -314,8 +314,8 @@ export class StateStore {
         type: 'POI_NARRATIVE_SUCCESS',
         poiId,
         data: {
-          narrative: res.narrativa,
-          sources: res.narrativa_fonti,
+          narrative: res.narrative,
+          sources: res.narrative_sources,
           riskModels: res.risk_models,
           fallback: res.fallback,
         },
@@ -357,8 +357,8 @@ export class StateStore {
       if (this.contextChanged(contextHash, epoch)) return;
       this.dispatch({
         type: 'ZONE_NARRATIVE_SUCCESS',
-        narrative: res.narrativa,
-        narrativeSources: res.narrativa_fonti,
+        narrative: res.narrative,
+        narrativeSources: res.narrative_sources,
         fallback: res.fallback,
         llmUsed: res.llm_used,
       });
@@ -386,6 +386,6 @@ export class StateStore {
    * context on screen is still the same.
    */
   private contextChanged(contextHash: string, epoch: number): boolean {
-    return this.epoch !== epoch || this._state().fullData?.contesto_hash !== contextHash;
+    return this.epoch !== epoch || this._state().fullData?.context_hash !== contextHash;
   }
 }

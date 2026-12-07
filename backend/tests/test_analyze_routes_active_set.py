@@ -30,17 +30,17 @@ _ROUTES: list[tuple[str, dict[str, Any], str]] = [
     ("/analyze", _CENTER, "run_analysis_fast"),
     ("/analyze/baseline", _CENTER, "run_baseline"),
     (
-        "/analyze/narrativa",
-        {"citta": "Roma", "zona": "Monti", "contesto_hash": _HASH},
+        "/analyze/narrative",
+        {"city": "Roma", "zone": "Monti", "context_hash": _HASH},
         "run_zone_narrative",
     ),
     (
         "/analyze/poi",
         {
-            "citta": "Roma",
-            "zona": "Monti",
+            "city": "Roma",
+            "zone": "Monti",
             "poi_id": "node/1",
-            "contesto_hash": _HASH,
+            "context_hash": _HASH,
         },
         "run_poi_narrative",
     ),

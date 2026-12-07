@@ -1787,9 +1787,9 @@ async def test_capture_does_not_write_a_snapshot_from_a_truncated_response(
         return_value=httpx.Response(200, json=_truncated())
     )
 
-    async def inner(bbox: Bbox, citta: str) -> tuple[list[Poi], OsmCut | None]:
+    async def inner(bbox: Bbox, city: str) -> tuple[list[Poi], OsmCut | None]:
         return await fetch_pois_with_cut(
-            bbox, citta, retry=OFFLINE_RETRY, sleep=_recording_sleep([])
+            bbox, city, retry=OFFLINE_RETRY, sleep=_recording_sleep([])
         )
 
     path = tmp_path / "snap.json"

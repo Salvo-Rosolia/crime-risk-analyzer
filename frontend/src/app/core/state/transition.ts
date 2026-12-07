@@ -60,7 +60,7 @@ export function transition(state: AppState, action: Action): AppState {
         zoneNarrativeError: isBase ? state.zoneNarrativeError : null,
         // lastQuery is NOT touched here: even when the chosen area already carries a city/zone
         // (#335, text mode) the definitive labels are those of the RESPONSE
-        // (citta/zona_normalizzata — in circle mode a reverse geocode, in city/zone mode the
+        // (city/normalized_zone — in circle mode a reverse geocode, in city/zone mode the
         // user's text after the strip) and they do not exist until it arrives. It is
         // LOAD_SUCCESS (non-base) that populates lastQuery, combining the action's area and
         // question with the labels of action.data.
@@ -87,8 +87,8 @@ export function transition(state: AppState, action: Action): AppState {
         // lastQuery is born HERE, not in ANALYZE: it needs the combination of (a) the ORIGINAL
         // area and question passed through the action chain from the request
         // (needed by "Rigenera", which re-invokes /analyze) and (b) the city/zone labels of the
-        // RESPONSE (needed by /analyze/poi and /analyze/narrativa, which send them back as
-        // context — same treatment as contesto_hash; in circle mode they are a reverse
+        // RESPONSE (needed by /analyze/poi and /analyze/narrative, which send them back as
+        // context — same treatment as context_hash; in circle mode they are a reverse
         // geocode, in city/zone mode they coincide with `action.area.city`/`.zone`, #335). The
         // base pipeline has no "Rigenera" and never touches lastQuery (blocker B review
         // #67-bis); a full LOAD_SUCCESS without an area in the action (defensive, it should not
@@ -99,8 +99,8 @@ export function transition(state: AppState, action: Action): AppState {
             ? state.lastQuery
             : {
                 area: action.area,
-                city: action.data.citta,
-                zone: action.data.zona_normalizzata,
+                city: action.data.city,
+                zone: action.data.normalized_zone,
                 question: action.question ?? null,
               },
       };
@@ -237,7 +237,7 @@ export function transition(state: AppState, action: Action): AppState {
     case 'ZONE_NARRATIVE_START':
       return { ...state, zoneNarrativeLoading: true, zoneNarrativeError: null };
     case 'ZONE_NARRATIVE_SUCCESS':
-      // Updates ONLY narrativa/narrativa_fonti/fallback/llm_used of fullData (no new FSM
+      // Updates ONLY narrative/narrative_sources/fallback/llm_used of fullData (no new FSM
       // state, #292): the map/risks/Copertura badge remain those already shown by phase 1.
       // Phase 1's `llm_used` is a placeholder (it did not call the LLM): this is the real value,
       // of whoever wrote the narrative.
@@ -246,8 +246,8 @@ export function transition(state: AppState, action: Action): AppState {
         fullData: state.fullData
           ? {
               ...state.fullData,
-              narrativa: action.narrative,
-              narrativa_fonti: action.narrativeSources,
+              narrative: action.narrative,
+              narrative_sources: action.narrativeSources,
               fallback: action.fallback,
               llm_used: action.llmUsed,
             }

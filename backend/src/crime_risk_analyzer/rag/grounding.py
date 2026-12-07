@@ -148,7 +148,7 @@ class ValidatedRisk(TypedDict):
 class GroundedContext(TypedDict):
     """Validated context: input of ``generate_analysis`` (#23)."""
 
-    zona: str
+    zone: str
     validated_risks: list[ValidatedRisk]
     confidence_summary: dict[str, int]
 
@@ -236,7 +236,7 @@ def ground(context: RetrievalContext) -> GroundedContext:
             }
         )
     return {
-        "zona": context["zona"],
+        "zone": context["zone"],
         "validated_risks": validated,
         "confidence_summary": {
             "verificato": n_verified,

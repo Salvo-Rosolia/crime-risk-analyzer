@@ -39,7 +39,7 @@ function toNodes(segments: ProseSegment[]): ProseNode[] {
  * "Narrativa generata" (State B): on a wide layout it is a full-height RIGHT-HAND PANEL (#218),
  * below 1100px it goes back to a full-width bottom sheet (positioning in `narrative-sheet.component.css`).
  * Content: discursive overview + one tab per source (ONTOLOGIA → CONTESTO → ISTAT → SPECULATIVO,
- * via `buildSourceTabs`) with the prose alone (`narrativa_fonti`), anti-hallucination banner ALWAYS
+ * via `buildSourceTabs`) with the prose alone (`narrative_sources`), anti-hallucination banner ALWAYS
  * visible (even when collapsed — it lives in the header, not in the collapsible body) and
  * "Rigenera" button (re-POST `/analyze`, no new endpoint). "Thin" component: no direct
  * store/http call, only outputs towards the shell; the collapse is driven by `open()` (host class

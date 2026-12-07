@@ -206,11 +206,11 @@ export class MapComponent implements OnDestroy {
   private readonly pois = computed<Poi[]>(() => this.data()?.poi ?? []);
   private readonly zeroPoiZone = computed<GeoZone | null>(() => {
     const r = this.activeResponse();
-    return r && r.poi.length === 0 ? (r.zona_geo ?? null) : null;
+    return r && r.poi.length === 0 ? (r.zone_geo ?? null) : null;
   });
   protected readonly zeroPoiMessage = computed<string | null>(() => {
     const r = this.activeResponse();
-    return r && r.poi.length === 0 ? (r.messaggio ?? null) : null;
+    return r && r.poi.length === 0 ? (r.message ?? null) : null;
   });
 
   protected readonly drawState = signal<DrawState>('idle');

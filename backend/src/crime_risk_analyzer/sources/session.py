@@ -17,7 +17,7 @@ default: the next read raises :class:`SourcesExpiredError` (410),
 because an analysis on the wrong set, if the user believes they are using their own,
 would be a silent error. The "expired" state is PERSISTENT: every read raises
 :class:`SourcesExpiredError` (so even two parallel requests, for example
-``/analyze`` and ``/analyze/narrativa``, receive the same warning) until the user
+``/analyze`` and ``/analyze/narrative``, receive the same warning) until the user
 chooses: a new valid upload or the return to the default (DELETE).
 
 Memory: the expiry flags are at most ``_MAX_EXPIRED`` (the most recent, LRU by

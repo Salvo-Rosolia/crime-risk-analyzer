@@ -211,7 +211,7 @@ __all__ = [
 ]
 
 Block = Literal[
-    "overview", "intestazione", "ontologia", "contesto", "speculativo", "istat"
+    "overview", "intestazione", "ontology", "context", "speculative", "istat"
 ]
 Reason = Literal[
     "numero_non_ammesso",
@@ -226,7 +226,7 @@ Direction = Literal["su", "giu", "stabile", ""]
 Comparison = ItalyComparison | Literal["", "misto"]
 
 _SOURCE_BLOCKS: frozenset[str] = frozenset(
-    {"ontologia", "contesto", "speculativo", "istat"}
+    {"ontology", "context", "speculative", "istat"}
 )
 
 
@@ -536,10 +536,10 @@ def split_sentences_m1(
 def measured_block(blocks: Sequence[BlockSpan]) -> BlockSpan | None:
     """The block that M1 measures, or ``None`` if the narrative does not have it.
 
-    It is the ``ontologia`` field: the slot of the first block, with the label of the
+    It is the ``ontology`` field: the slot of the first block, with the label of the
     arm (``[ONTOLOGIA]``, or ``[SINTESI-LLM]`` in the ablated arm, #236).
     """
-    return next((b for b in blocks if b.field == "ontologia"), None)
+    return next((b for b in blocks if b.field == "ontology"), None)
 
 
 def _block_of(pos: int, blocks: Sequence[BlockSpan]) -> Block:
@@ -563,7 +563,7 @@ def _istat_figures(rows: Sequence[IstatRow], excluded: set[Decimal]) -> set[Deci
     return {
         d
         for r in rows
-        for v in (r.delitti, r.delitti_confronto, r.tasso, r.tasso_italia)
+        for v in (r.offences, r.comparison_offences, r.rate, r.italy_rate)
         if v is not None
         for d in (Decimal(str(v)),)
         if d not in excluded
@@ -577,8 +577,8 @@ def _variations(rows: Sequence[IstatRow], excluded: set[Decimal]) -> set[Decimal
     return {
         d
         for r in rows
-        if r.variazione_pct is not None
-        for d in (Decimal(str(abs(r.variazione_pct))),)
+        if r.change_pct is not None
+        for d in (Decimal(str(abs(r.change_pct))),)
         if d not in excluded
     }
 
@@ -586,26 +586,26 @@ def _variations(rows: Sequence[IstatRow], excluded: set[Decimal]) -> set[Decimal
 def _trends(rows: Sequence[IstatRow]) -> dict[_Key, set[int]]:
     trends: dict[_Key, set[int]] = {}
     for r in rows:
-        if r.variazione_pct is not None:
-            trends.setdefault((r.luogo_codice, r.voce), set()).add(r.variazione_pct)
+        if r.change_pct is not None:
+            trends.setdefault((r.place_code, r.item), set()).add(r.change_pct)
     return trends
 
 
 def _classes(rows: Sequence[IstatRow]) -> dict[_Key, ItalyComparison | None]:
     """Comparison with the Italian rate of each (place, item), as in the block."""
-    return {(r.luogo_codice, r.voce): compare_to_italy(r) for r in rows}
+    return {(r.place_code, r.item): compare_to_italy(r) for r in rows}
 
 
 def _places(rows: Sequence[IstatRow]) -> list[tuple[str, str, str]]:
     """``(code, name, short name)`` in lowercase of the places of the rows."""
     return sorted(
-        {(r.luogo_codice, r.luogo_nome.lower(), r.luogo_breve.lower()) for r in rows}
+        {(r.place_code, r.place_name.lower(), r.place_short.lower()) for r in rows}
     )
 
 
 def _labels(rows: Sequence[IstatRow]) -> list[tuple[str, str]]:
     pairs = {
-        (r.voce, _TOTAL_LABEL if r.voce == TOTAL_ITEM else r.voce_label.lower())
+        (r.item, _TOTAL_LABEL if r.item == TOTAL_ITEM else r.item_label.lower())
         for r in rows
     }
     # Longest first: "furti con strappo" must be recognised before "furti".
@@ -615,9 +615,7 @@ def _labels(rows: Sequence[IstatRow]) -> list[tuple[str, str]]:
 def _risks(rows: Sequence[IstatRow]) -> list[tuple[str, str]]:
     """``(item, Italian label of the linked risk)`` to resolve the item of a
     sentence that names the risk instead of the item (C1)."""
-    pairs = {
-        (r.voce, _normalize(c.hazard_label_it)) for r in rows for c in r.collegamenti
-    }
+    pairs = {(r.item, _normalize(c.hazard_label_it)) for r in rows for c in r.links}
     return sorted(pairs, key=lambda c: (-len(c[1]), c[0]))
 
 
@@ -851,13 +849,13 @@ def _is_istat_figure(n: Number, rules: _Rules) -> bool:
 
 
 def _markers(rows: Sequence[IstatRow]) -> re.Pattern[str]:
-    years = "|".join(sorted({str(r.anno_confronto) for r in rows})) or r"\d{4}"
+    years = "|".join(sorted({str(r.comparison_year) for r in rows})) or r"\d{4}"
     # "tasso" in the ISTAT sense (fix 4): followed shortly by a comparison ("un tasso
     # piu' alto") or "tasso di/dei <item>". "Area ad alto tasso di criminalita'"
     # (a vulnerability of the ontology) is not.
     rate = rf"{_RATE_BEFORE}(?:{_ALL_COMPARISONS})\b"
     labels = sorted(
-        {_normalize(r.voce_label) for r in rows if r.voce != TOTAL_ITEM},
+        {_normalize(r.item_label) for r in rows if r.item != TOTAL_ITEM},
         key=lambda e: (-len(e), e),
     )
     if labels:
@@ -1335,8 +1333,10 @@ def check_figures(
 ) -> CheckOutcome:
     """Verify the figures of ``narrative`` against the context sent to the model."""
     fixed = {Decimal(100000), Decimal("0.1")}
-    fixed |= {Decimal(r.anno) for r in rows} | {Decimal(r.anno_confronto) for r in rows}
-    intervals = {Decimal(r.anno - r.anno_confronto) for r in rows}
+    fixed |= {Decimal(r.year) for r in rows} | {
+        Decimal(r.comparison_year) for r in rows
+    }
+    intervals = {Decimal(r.year - r.comparison_year) for r in rows}
     # The user's question is untrusted input: its numbers are neither
     # allowed nor excluded from the ISTAT figures (R2, review 2).
     in_context = values_of_text(_USER_QUESTION.sub(" ", context_without_istat))
@@ -1381,7 +1381,7 @@ def check_figures(
         righe=tuple(rows),
         codici_voce=sum(
             len(re.findall(rf"\b{re.escape(code)}\b", narrative))
-            for code in {r.voce for r in rows}
+            for code in {r.item for r in rows}
         ),
     )
 
@@ -1402,7 +1402,7 @@ def apply_check(
     logic (controller ruling P4: no inline if-ISTAT in ``generate_analysis``).
 
     ``block`` is the one that ACTUALLY ended up in the prompt: it may be ``None``
-    (the caller did not even try to turn ISTAT on) or have empty ``testo`` (ISTAT
+    (the caller did not even try to turn ISTAT on) or have empty ``text`` (ISTAT
     rows requested but none for the included POIs, #345 D-no-righe). In both cases
     the prompt did not carry the block and the check does not apply: ``text`` comes
     back unchanged and the outcome is ``None`` -- the same branch as "ISTAT off".
@@ -1410,13 +1410,13 @@ def apply_check(
     operator sees) together with the full :class:`CheckOutcome`, which the caller
     keeps in memory for the evaluation harness.
     """
-    if block is None or not block.testo:
+    if block is None or not block.text:
         return text, None
     outcome = check_figures(
         text,
         blocks=spans,
-        istat_block=block.testo,
+        istat_block=block.text,
         context_without_istat=context,
-        rows=block.righe,
+        rows=block.rows,
     )
     return outcome.testo_filtrato, outcome

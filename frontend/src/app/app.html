@@ -79,8 +79,8 @@
       knows nothing about the selection.
     -->
     <cra-narrative-sheet
-      [city]="store.fullData()?.citta ?? null"
-      [zone]="store.fullData()?.zona_normalizzata ?? null"
+      [city]="store.fullData()?.city ?? null"
+      [zone]="store.fullData()?.normalized_zone ?? null"
       [narrative]="store.currentNarrative()"
       [narrativeSources]="store.currentNarrativeSources()"
       [istatOccurrences]="store.currentNarrativeIstatOccurrences()"

@@ -24,7 +24,7 @@ def _stub_labels(monkeypatch: pytest.MonkeyPatch) -> None:  # pyright: ignore[re
 
 def _context() -> dict[str, Any]:
     return {
-        "zona": "Centro",
+        "zone": "Centro",
         "validated_risks": [
             {
                 "poi": "Banca X",

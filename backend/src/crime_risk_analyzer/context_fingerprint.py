@@ -44,8 +44,8 @@ __all__ = ["ContextHash", "fingerprint", "active_sources_id", "istat_version_for
 #: algorithm change cannot leave the requests' bound behind.
 _FINGERPRINT_LENGTH = 64
 
-#: Type of the ``contesto_hash`` field in the bodies that send a fingerprint back
-#: to the server (``POST /analyze/narrativa`` and ``POST /analyze/poi``). A shared
+#: Type of the ``context_hash`` field in the bodies that send a fingerprint back
+#: to the server (``POST /analyze/narrative`` and ``POST /analyze/poi``). A shared
 #: alias and not two twin ``Field``s: the constraint and its rationale are the
 #: same for both routes, and as two copies they could diverge — one correct and
 #: the other rejecting valid fingerprints (or, worse, accepting malformed ones).

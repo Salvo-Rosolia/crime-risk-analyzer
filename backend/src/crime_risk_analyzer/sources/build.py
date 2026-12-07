@@ -68,7 +68,7 @@ def build_source_set(
 
     Raises:
         SourceValidationError: two classes of the OSM binding have the same
-            ``tipo_poi`` alias (same IT label, or a label equal to the name of
+            ``poi_type`` alias (same IT label, or a label equal to the name of
             another class): the filter would not know which to choose.
     """
     config = OntologyConfig(
@@ -116,10 +116,10 @@ def _new_id() -> str:
 
 
 def _check_poi_type_aliases(source_set: SourceSet) -> None:
-    """Rejects the set if two of its classes share a ``tipo_poi`` alias.
+    """Rejects the set if two of its classes share a ``poi_type`` alias.
 
     Same computation as the runtime lookup (:func:`alias_table`), executed here once
-    only: without this check every ``tipo_poi`` would give a 500.
+    only: without this check every ``poi_type`` would give a 500.
     """
     with bind(source_set):
         _, conflicts = alias_table(poi_types())
@@ -128,7 +128,7 @@ def _check_poi_type_aliases(source_set: SourceSet) -> None:
     report = ValidationReport()
     for c in conflicts:
         report.error(
-            "alias_tipo_poi_ambiguo",
+            "poi_type_alias_ambiguous",
             "osm_table",
             f"{c.message()}: dai a una delle due classi un'etichetta diversa",
         )

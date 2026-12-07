@@ -30,17 +30,17 @@ test.describe('Mode toggle guard during LOADING', () => {
       await route.fulfill({ json: analyze });
     });
     // `/analyze` here is mocked by hand (not via `mockApi({ analyze })`), so the auto-mock of
-    // phase 2 does not fire: without this explicit route, the fire-and-forget `POST /analyze/narrativa`
+    // phase 2 does not fire: without this explicit route, the fire-and-forget `POST /analyze/narrative`
     // that starts as soon as RESULTS arrives would hit the real network (#292). Minimal response, the
     // content is not relevant for this test.
-    await page.route('**/analyze/narrativa', (route) =>
+    await page.route('**/analyze/narrative', (route) =>
       route.fulfill({
         json: {
-          narrativa: '',
-          narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+          narrative: '',
+          narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
           tokens_input: 0,
           tokens_output: 0,
-          latenza_ms: 0,
+          latency_ms: 0,
           repro: { temperature: 0, seed: 0, prompt_hash: '' },
           fallback: true,
           llm_used: '',
@@ -85,22 +85,22 @@ test.describe('Retry: the circle and the question stay valid after ERROR (no res
     // repopulates the form from `pendingQuestion` that survived LOAD_ERROR (transition.ts); the circle
     // (#318) lives OUTSIDE the FSM (`circle` signal in app.ts, cleared only by RESET), so the
     // button stays enabled without having to redraw anything.
-    await expect(S.inputError(page)).toHaveText(error422.detail.messaggio);
+    await expect(S.inputError(page)).toHaveText(error422.detail.message);
     await expect(S.questionField(page)).toHaveValue('Quali rischi di sera?');
     await expect(S.submitButton(page)).toBeEnabled();
 
     // Retry without redrawing the circle: same submit, this time the route answers 200.
     await page.unroute('**/analyze');
     await page.route('**/analyze', (route) => route.fulfill({ json: analyze }));
-    await page.unroute('**/analyze/narrativa');
-    await page.route('**/analyze/narrativa', (route) =>
+    await page.unroute('**/analyze/narrative');
+    await page.route('**/analyze/narrative', (route) =>
       route.fulfill({
         json: {
-          narrativa: analyze.narrativa ?? '',
-          narrativa_fonti: analyze.narrativa_fonti,
+          narrative: analyze.narrative ?? '',
+          narrative_sources: analyze.narrative_sources,
           tokens_input: analyze.tokens_input,
           tokens_output: analyze.tokens_output,
-          latenza_ms: analyze.latenza_ms,
+          latency_ms: analyze.latency_ms,
           repro: analyze.repro,
           fallback: analyze.fallback,
           llm_used: analyze.llm_used,
@@ -137,7 +137,7 @@ test.describe('Error in BASE stays on BASE (not the shared ERROR State)', () => 
     // would wrongly retry on /analyze instead of /analyze/baseline — transition.ts).
     await expect(S.basePanel(page)).toBeVisible();
     await expect(S.inputPanel(page)).toHaveCount(0);
-    await expect(S.baseServerError(page)).toHaveText(error422.detail.messaggio);
+    await expect(S.baseServerError(page)).toHaveText(error422.detail.message);
 
     // The circle (#318, outside the FSM) stays valid for the retry: the button stays enabled
     // without having to redraw anything (same repopulation guarantee as the full system above).

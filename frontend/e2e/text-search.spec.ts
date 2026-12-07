@@ -13,7 +13,7 @@ import { S } from './support/selectors';
  * below covers it at e2e level too).
  */
 test.describe('the two area-selection modes (circle, city/zone) coexist', () => {
-  test('filling in city and zone enables the analysis and travels as {citta, zona}, not as a circle', async ({
+  test('filling in city and zone enables the analysis and travels as {city, zone}, not as a circle', async ({
     page,
   }) => {
     await mockApi(page, { analyze });
@@ -34,7 +34,7 @@ test.describe('the two area-selection modes (circle, city/zone) coexist', () => 
     await expect(S.panelDock(page)).toBeVisible();
 
     expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toEqual({ citta: 'Roma', zona: 'Colosseo' });
+    expect(bodies[0]).toEqual({ city: 'Roma', zone: 'Colosseo' });
   });
 
   test('without city filled the submit shows the inline error and does not call /analyze', async ({
@@ -81,7 +81,7 @@ test.describe('the two area-selection modes (circle, city/zone) coexist', () => 
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toHaveProperty('center');
     expect(bodies[0]).toHaveProperty('radius_m');
-    expect(bodies[0]).not.toHaveProperty('citta');
+    expect(bodies[0]).not.toHaveProperty('city');
   });
 
   test('typing city/zone again after a drawn circle removes the circle (even from the map)', async ({
@@ -107,7 +107,7 @@ test.describe('the two area-selection modes (circle, city/zone) coexist', () => 
     await expect(S.panelDock(page)).toBeVisible();
 
     expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toEqual({ citta: 'Milano', zona: 'Duomo' });
+    expect(bodies[0]).toEqual({ city: 'Milano', zone: 'Duomo' });
   });
 
   test('"go to a place" in the header moves the map (geocode called) but does NOT become the area: city/zone stay empty and the submit still shows the client error', async ({

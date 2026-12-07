@@ -42,42 +42,40 @@ def _fresh_state() -> None:  # pyright: ignore[reportUnusedFunction]
 
 
 def test_zone_narrative_request_strips_city_and_zone() -> None:
-    req = ZoneNarrativeRequest(
-        citta="  Roma ", zona="\tColosseo\n", contesto_hash=_HASH
-    )
-    assert (req.citta, req.zona) == ("Roma", "Colosseo")
+    req = ZoneNarrativeRequest(city="  Roma ", zone="\tColosseo\n", context_hash=_HASH)
+    assert (req.city, req.zone) == ("Roma", "Colosseo")
 
 
 @pytest.mark.parametrize("blank", ["", "   ", "\n\t"])
 def test_zone_narrative_request_rejects_blank_city_or_zone(blank: str) -> None:
     with pytest.raises(ValidationError):
-        ZoneNarrativeRequest(citta=blank, zona="Colosseo", contesto_hash=_HASH)
+        ZoneNarrativeRequest(city=blank, zone="Colosseo", context_hash=_HASH)
     with pytest.raises(ValidationError):
-        ZoneNarrativeRequest(citta="Roma", zona=blank, contesto_hash=_HASH)
+        ZoneNarrativeRequest(city="Roma", zone=blank, context_hash=_HASH)
 
 
 def test_zone_narrative_request_cap_is_measured_after_strip() -> None:
     req = ZoneNarrativeRequest(
-        citta=" " * 50 + "Roma", zona="z" * 200, contesto_hash=_HASH
+        city=" " * 50 + "Roma", zone="z" * 200, context_hash=_HASH
     )
-    assert req.citta == "Roma"
+    assert req.city == "Roma"
     with pytest.raises(ValidationError):
-        ZoneNarrativeRequest(citta="c" * 101, zona="z", contesto_hash=_HASH)
+        ZoneNarrativeRequest(city="c" * 101, zone="z", context_hash=_HASH)
 
 
 def test_poi_narrative_request_strips_and_rejects_blank() -> None:
     req = PoiNarrativeRequest(
-        citta=" Roma ", zona=" Colosseo ", poi_id="node/1", contesto_hash=_HASH
+        city=" Roma ", zone=" Colosseo ", poi_id="node/1", context_hash=_HASH
     )
-    assert (req.citta, req.zona) == ("Roma", "Colosseo")
-    for field in ("citta", "zona"):
-        data = {"citta": "Roma", "zona": "Colosseo", "poi_id": "node/1"}
+    assert (req.city, req.zone) == ("Roma", "Colosseo")
+    for field in ("city", "zone"):
+        data = {"city": "Roma", "zone": "Colosseo", "poi_id": "node/1"}
         data[field] = "   "
         with pytest.raises(ValidationError):
-            PoiNarrativeRequest(**data, contesto_hash=_HASH)
+            PoiNarrativeRequest(**data, context_hash=_HASH)
 
 
-@pytest.mark.parametrize("route", ["/analyze/narrativa", "/analyze/poi"])
+@pytest.mark.parametrize("route", ["/analyze/narrative", "/analyze/poi"])
 def test_blank_city_is_422_before_any_geocoding(
     monkeypatch: pytest.MonkeyPatch, route: str
 ) -> None:
@@ -88,7 +86,7 @@ def test_blank_city_is_422_before_any_geocoding(
     from crime_risk_analyzer.rag import retrieval
 
     monkeypatch.setattr(retrieval, "geocode_zone", _forbidden)
-    body: dict[str, str] = {"citta": "  ", "zona": "Colosseo", "contesto_hash": _HASH}
+    body: dict[str, str] = {"city": "  ", "zone": "Colosseo", "context_hash": _HASH}
     if route == "/analyze/poi":
         body["poi_id"] = "node/1"
     client = TestClient(create_app(), raise_server_exceptions=False)
@@ -171,7 +169,7 @@ def test_area_too_large_is_422_with_its_own_code() -> None:
         TestClient(app, raise_server_exceptions=False).get("/boom"),  # pyright: ignore[reportUnknownMemberType]
     )
     assert response.status_code == 422
-    assert response.json()["detail"]["errore"] == "area_troppo_estesa"
+    assert response.json()["detail"]["error_code"] == "area_too_large"
 
 
 def test_analyze_zone_mode_too_large_is_422(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -179,10 +177,10 @@ def test_analyze_zone_mode_too_large_is_422(monkeypatch: pytest.MonkeyPatch) -> 
     client = TestClient(create_app(), raise_server_exceptions=False)
     response = cast(
         httpx.Response,
-        client.post("/analyze", json={"citta": "Roma", "zona": "Roma"}),  # pyright: ignore[reportUnknownMemberType]
+        client.post("/analyze", json={"city": "Roma", "zone": "Roma"}),  # pyright: ignore[reportUnknownMemberType]
     )
     assert response.status_code == 422
-    assert response.json()["detail"]["errore"] == "area_troppo_estesa"
+    assert response.json()["detail"]["error_code"] == "area_too_large"
 
 
 async def test_capped_geo_source_applies_the_same_cap(
@@ -193,7 +191,7 @@ async def test_capped_geo_source_applies_the_same_cap(
         await area_search.capped_zone_geo_source("Roma", "Roma")
 
 
-@pytest.mark.parametrize("route", ["/analyze/narrativa", "/analyze/poi"])
+@pytest.mark.parametrize("route", ["/analyze/narrative", "/analyze/poi"])
 def test_cold_cache_rebuild_on_a_huge_area_is_409_without_overpass(
     monkeypatch: pytest.MonkeyPatch, route: str
 ) -> None:
@@ -206,7 +204,7 @@ def test_cold_cache_rebuild_on_a_huge_area_is_409_without_overpass(
     monkeypatch.setattr(retrieval, "fetch_pois", _forbidden)
     zone_context_cache.clear()
     _huge_city(monkeypatch)
-    body: dict[str, str] = {"citta": "Roma", "zona": "Roma", "contesto_hash": _HASH}
+    body: dict[str, str] = {"city": "Roma", "zone": "Roma", "context_hash": _HASH}
     if route == "/analyze/poi":
         body["poi_id"] = "node/1"
     client = TestClient(create_app(), raise_server_exceptions=False)

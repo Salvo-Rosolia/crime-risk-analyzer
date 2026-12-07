@@ -38,7 +38,7 @@ def test_osm_table_at_the_selector_cap_is_accepted() -> None:
     _, report = check_sources(
         with_fields(osm_table=_osm_csv(MAX_OSM_SELECTORS)), VOCABULARY
     )
-    assert "troppe_righe" not in [p.code for p in report.errors]
+    assert "too_many_rows" not in [p.code for p in report.errors]
 
 
 def test_osm_table_above_the_selector_cap_is_rejected() -> None:
@@ -46,7 +46,7 @@ def test_osm_table_above_the_selector_cap_is_rejected() -> None:
         with_fields(osm_table=_osm_csv(MAX_OSM_SELECTORS + 1)), VOCABULARY
     )
     assert parsed is None
-    assert "troppe_righe" in [p.code for p in report.errors]
+    assert "too_many_rows" in [p.code for p in report.errors]
 
 
 def test_overpass_query_refuses_more_selectors_than_the_cap() -> None:

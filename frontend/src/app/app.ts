@@ -35,14 +35,14 @@ import {
  * Error message for "go to a place" (review finding fix): unlike all the other
  * points of this app that use `errorMessage(err, fallback)` with a fixed fallback, here the
  * literal "Luogo non trovato." is correct ONLY when the backend really answers 404 (no
- * result for the query — `/geocode` sends it as a STRING `detail`, not `{messaggio}`, see
+ * result for the query — `/geocode` sends it as a STRING `detail`, not `{message}`, see
  * `main.py:geocode`). Showing it for ANY other error — backend down (Vite proxy → 500 with an empty
  * body), Starlette 500, `status 0` (network unreachable), pydantic 422 with a LIST `detail` (e.g.
  * query over 200 characters), non-JSON response from the proxy (200 with parse error) — would hide
  * the real failure behind a message implying "the place does not exist" instead of "the service
  * did not answer": it is exactly the bug that hid, under `ng serve`, the absence of `/geocode` in
  * `proxy.config.json`. Outside the 404, it reuses `errorMessage` for the same unpacking of
- * `error.error.detail.messaggio` (e.g. the 503 "Servizio di geocoding non raggiungibile."), with a
+ * `error.error.detail.message` (e.g. the 503 "Servizio di geocoding non raggiungibile."), with a
  * generic fallback when the backend provides no unpackable message.
  */
 function placeSearchErrorMessage(err: unknown): string {
@@ -265,10 +265,10 @@ export class App {
    *
    * Error message (review finding fix): `placeSearchErrorMessage` (above) shows "Luogo non
    * trovato." ONLY for a real 404 (no result); for any other error — backend down, 500,
-   * status 0, 422 with list `detail`, non-JSON response from the proxy — it shows the backend's `detail.messaggio`
+   * status 0, 422 with list `detail`, non-JSON response from the proxy — it shows the backend's `detail.message`
    * when there is one (e.g. 503 "Servizio di geocoding non raggiungibile.") or a generic message
    * otherwise. Before this fix the literal "Luogo non trovato." appeared for ANY
-   * error without `detail.messaggio`, hiding real failures (that is how the absence of `/geocode`
+   * error without `detail.message`, hiding real failures (that is how the absence of `/geocode`
    * in `proxy.config.json` went unnoticed).
    *
    * No redundant requests (#344): the sequence guard discards stale responses but does not

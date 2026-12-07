@@ -1,6 +1,6 @@
 {
   "detail": {
-    "errore": "ZoneNotFoundError",
-    "messaggio": "La zona indicata non corrisponde ad alcuna area nell'ontologia."
+    "error_code": "zone_not_geocodable",
+    "message": "La zona indicata non corrisponde ad alcuna area nell'ontologia."
   }
 }

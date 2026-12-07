@@ -5,7 +5,7 @@ import { SourcesStore } from '@core/state/sources.store';
 import { isSourcesExpired, isUnknownPoiType } from './backend-errors';
 import { SESSION_HEADER, sessionId } from './session-id';
 
-/** The only route that answers 422 `tipo_poi_non_riconosciuto`; the re-read it triggers must not loop on itself. */
+/** The only route that answers 422 `poi_type_unrecognized`; the re-read it triggers must not loop on itself. */
 const BASELINE_URL = '/analyze/baseline';
 
 /** The routes whose results depend on the session's source set and that do not carry its identity (#473). */
@@ -19,9 +19,9 @@ function isBackendUrl(url: string): boolean {
 /**
  * Adds the session token to every request towards the backend: the analysis routes work on the
  * session's source set, and without the header they would use the default even after an
- * upload. Other hosts do not receive it. It also intercepts the 410 `fonti_scadute` of
+ * upload. Other hosts do not receive it. It also intercepts the 410 `expired_sources` of
  * any route and reports it to the sources store, so the indicator does not stay stale, and the
- * 422 `tipo_poi_non_riconosciuto`, so the cached "Tipo POI" list is reloaded (#467). After a successful
+ * 422 `poi_type_unrecognized`, so the cached "Tipo POI" list is reloaded (#467). After a successful
  * analysis it re-reads `/sources` (#473): the analysis answers do not carry the identity of the set, so
  * this is where a set the server lost with no 410 (restart, silent expiry) is found out.
  */

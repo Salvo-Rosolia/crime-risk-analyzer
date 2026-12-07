@@ -179,8 +179,8 @@ def _record_from_response(
     excluded = m1_excluded_sentences(resp, mode=config.mode)
     # #378: among these, those without an item of the ISTAT rows of the prompt.
     without_item = (
-        excluded_sentences_without_item(excluded, resp.controllo_istat)
-        if excluded is not None and resp.controllo_istat is not None
+        excluded_sentences_without_item(excluded, resp.istat_check)
+        if excluded is not None and resp.istat_check is not None
         else None
     )
     return RunRecord(
@@ -198,30 +198,30 @@ def _record_from_response(
         # sentences that speak of the ISTAT datum and name neither a POI nor a risk: it
         # is decided by ``compute_metrics`` from the check that the response carries.
         metrics=compute_metrics(resp, mode=config.mode),
-        # ``resp.narrativa`` is ``str | None`` since #259 (phase 1: narrative not
+        # ``resp.narrative`` is ``str | None`` since #259 (phase 1: narrative not
         # yet generated); the harness runs only on ``run_analysis``/``run_baseline``,
         # which today always produce a string (never None) -- the coercion is
         # defensive on the type, not a change of behaviour.
-        narrativa=resp.narrativa or "",
+        narrativa=resp.narrative or "",
         n_poi=len(resp.poi),
         risk_models=resp.risk_models,
         # #345: raw text/ISTAT metrics only for the harness (``AnalyzeResponse``
         # excludes them from the HTTP response, ``exclude=True``).
-        narrativa_grezza=resp.narrativa_grezza,
+        narrativa_grezza=resp.raw_narrative,
         # #349: the POIs that entered the prompt, so that the comparison VERIFIES that
         # the two LLM arms saw the same points instead of assuming it. None for
         # the baseline (no prompt) and on fallbacks (no generation).
-        poi_nel_prompt=resp.poi_nel_prompt,
-        istat_frasi_scartate=resp.istat_frasi_scartate,
+        poi_nel_prompt=resp.pois_in_prompt,
+        istat_frasi_scartate=resp.istat_discarded_sentences,
         istat_metrics=(
             compute_istat_metrics(
-                resp.controllo_istat,
+                resp.istat_check,
                 frasi_escluse_m1=len(excluded or []),
                 frasi_escluse_senza_voce=(
                     None if without_item is None else len(without_item)
                 ),
             )
-            if resp.controllo_istat
+            if resp.istat_check
             else None
         ),
         frasi_escluse_m1=excluded,
@@ -239,7 +239,7 @@ def _record_from_response(
             snapshot_catturato_il=snapshot_catturato_il,
             snapshot_configurazione_canonica=snapshot_configurazione_canonica,
             istat=config.istat,
-            istat_versione_dati=resp.istat_versione_dati,
+            istat_versione_dati=resp.istat_data_version,
             request_token_budget=_run_budget(config)[0],
             llm_max_tokens=_run_budget(config)[1],
         ),

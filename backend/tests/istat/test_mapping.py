@@ -32,7 +32,7 @@ def test_pinned_count_forces_a_review() -> None:
     mapped_items = [m for m in HAZARD_MAPPING.values() if m.voce_istat]
     assert len(mapped_items) == 100
     assert Counter(m.corrispondenza for m in mapped_items) == Counter(
-        {"piu_larga": 89, "esatta": 8, "piu_stretta": 3}
+        {"broader": 89, "exact": 8, "narrower": 3}
     )
     assert len({m.voce_istat for m in mapped_items}) == 18
     assert Counter(m.voce_istat for m in mapped_items) == Counter(
@@ -72,10 +72,10 @@ def test_item_and_match_go_together() -> None:
 
 def test_review_fixes_are_in_the_table() -> None:
     assert HAZARD_MAPPING["Vehicle_Theft"].voce_istat == "CARTHEF"
-    assert HAZARD_MAPPING["Vehicle_Theft"].corrispondenza == "piu_stretta"
+    assert HAZARD_MAPPING["Vehicle_Theft"].corrispondenza == "narrower"
     for hazard in ("Vandalism", "Property_damage"):
         assert HAZARD_MAPPING[hazard].voce_istat == "DAMAGE"
-        assert HAZARD_MAPPING[hazard].corrispondenza == "piu_stretta"
+        assert HAZARD_MAPPING[hazard].corrispondenza == "narrower"
     for hazard in (
         "Crime_explosion",
         "Counterfeiting_of_foodstuffs",
@@ -109,7 +109,7 @@ def test_robberies_in_places_separate_from_shops() -> None:
         "Tobacconist's_shop_robbery",
     ):
         assert HAZARD_MAPPING[hazard].voce_istat == "ROBBER", hazard
-        assert HAZARD_MAPPING[hazard].corrispondenza == "piu_larga", hazard
+        assert HAZARD_MAPPING[hazard].corrispondenza == "broader", hazard
         assert "SDI" in HAZARD_MAPPING[hazard].nota, hazard
     for hazard in (
         "Store_robbery",

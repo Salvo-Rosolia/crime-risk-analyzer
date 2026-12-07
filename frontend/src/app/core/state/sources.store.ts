@@ -25,18 +25,18 @@ export type SourcesBusy = 'upload' | 'example' | 'reset';
  * Two equal values give the same analyses.
  */
 function basis(status: SourcesStatus | null, id: string | null): string {
-  return `${status?.stato === 'scaduto' ? 'expired' : 'live'}:${id ?? DEFAULT_SET_ID}`;
+  return `${status?.status === 'expired' ? 'expired' : 'live'}:${id ?? DEFAULT_SET_ID}`;
 }
 
 /** Identity of the set served when nothing else is known (also what an expired session gets). */
 const DEFAULT_SET_ID = 'default';
 
-/** Body of a 422 `fonti_non_valide`, if `err` is one. */
+/** Body of a 422 `invalid_sources`, if `err` is one. */
 function reportFrom(err: unknown): SourcesReport | null {
   const res = (err as { status?: number; error?: { detail?: unknown } } | null) ?? {};
   const detail = res.error?.detail as
-    { errore?: string; errors?: SourceProblem[]; warnings?: SourceProblem[] } | undefined;
-  if (res.status !== 422 || detail?.errore !== 'fonti_non_valide') return null;
+    { error_code?: string; errors?: SourceProblem[]; warnings?: SourceProblem[] } | undefined;
+  if (res.status !== 422 || detail?.error_code !== 'invalid_sources') return null;
   return { errors: detail.errors ?? [], warnings: detail.warnings ?? [] };
 }
 
@@ -88,7 +88,7 @@ export class SourcesStore {
   /**
    * Key of the active set for the caches that depend on it (the "Tipo POI" list, #463): the identity the
    * SERVER declares (#473: `default`, `example`, `custom-<hex>`), plus the counter that forces one reload
-   * after a 422 `tipo_poi_non_riconosciuto` (#467, `markPoiTypesStale`). Until an id is known the server is
+   * after a 422 `poi_type_unrecognized` (#467, `markPoiTypesStale`). Until an id is known the server is
    * assumed to serve the default. It is not a reason to reset the analysis (that is `revision` and
    * `serverChanges`).
    */
@@ -96,8 +96,8 @@ export class SourcesStore {
 
   readonly indicator = computed<SourcesIndicator>(() => {
     const status = this._status();
-    if (status?.stato === 'scaduto') return { label: 'Scadute', kind: 'expired' };
-    if (status?.stato === 'attivo' && status.set) {
+    if (status?.status === 'expired') return { label: 'Scadute', kind: 'expired' };
+    if (status?.status === 'active' && status.set) {
       return status.set.kind === 'example'
         ? { label: 'Esempio', kind: 'example' }
         : { label: 'Personalizzate', kind: 'custom' };
@@ -106,7 +106,7 @@ export class SourcesStore {
   });
 
   /** Non-blocking warnings of the active set, emerged at its loading. */
-  readonly activeWarnings = computed(() => this._status()?.set?.avvisi ?? []);
+  readonly activeWarnings = computed(() => this._status()?.set?.warnings ?? []);
 
   /** Opens the page and re-reads the state: the sources may have expired in the meantime. */
   openPage(): void {
@@ -114,21 +114,21 @@ export class SourcesStore {
     void this.refresh();
   }
 
-  /** A 410 `fonti_scadute` from the analysis routes: the indicator reflects it with no further network. */
+  /** A 410 `expired_sources` from the analysis routes: the indicator reflects it with no further network. */
   markExpired(): void {
     this.seq++;
     // The server keeps `default` as id while expired; the 410 itself is already known to the shell, so it is not a change to signal.
     this._setId.set(DEFAULT_SET_ID);
     this._status.set({
-      stato: 'scaduto',
-      scade_tra_secondi: null,
+      status: 'expired',
+      expires_in_seconds: null,
       set: null,
       source_set_id: DEFAULT_SET_ID,
     });
   }
 
   /**
-   * A 422 `tipo_poi_non_riconosciuto`: the server no longer knows a class the client offered (backend
+   * A 422 `poi_type_unrecognized`: the server no longer knows a class the client offered (backend
    * restarted or session expired with no 410, #467). The status is re-read so the indicator follows the
    * real set; if that does not change the key by itself the stale counter does, so the cached "Tipo POI"
    * list is reloaded exactly once. Calls made while a reload is in flight are ignored.

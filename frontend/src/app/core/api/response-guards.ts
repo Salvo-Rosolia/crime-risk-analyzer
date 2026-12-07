@@ -47,7 +47,9 @@ export function isPoiTypeList(value: unknown): value is PoiType[] {
 export function isSourcesStatus(value: unknown): value is SourcesStatus {
   return (
     isRecord(value) &&
-    (value['stato'] === 'default' || value['stato'] === 'attivo' || value['stato'] === 'scaduto') &&
+    (value['status'] === 'default' ||
+      value['status'] === 'active' ||
+      value['status'] === 'expired') &&
     typeof value['source_set_id'] === 'string'
   );
 }
@@ -55,8 +57,8 @@ export function isSourcesStatus(value: unknown): value is SourcesStatus {
 export function isAnalyzeResponse(value: unknown): value is AnalyzeResponse {
   return (
     isRecord(value) &&
-    typeof value['citta'] === 'string' &&
-    typeof value['zona_normalizzata'] === 'string' &&
+    typeof value['city'] === 'string' &&
+    typeof value['normalized_zone'] === 'string' &&
     Array.isArray(value['poi']) &&
     value['poi'].every(isPoi) &&
     Array.isArray(value['risk_models']) &&

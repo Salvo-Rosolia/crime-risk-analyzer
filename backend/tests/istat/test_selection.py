@@ -26,7 +26,7 @@ Weight = Literal["alto", "medio", "basso"]
 _THEFTS = make_row(
     "THEFT",
     label="furti",
-    links=(make_link("Property_theft", "Furto di beni", "piu_larga"),),
+    links=(make_link("Property_theft", "Furto di beni", "broader"),),
 )
 _ROBBERIES = make_row(
     "ROBBER",
@@ -34,7 +34,7 @@ _ROBBERIES = make_row(
     rate=10.0,
     italy=10.0,
     variation=20,
-    links=(make_link("Robbery", "Rapina", "esatta"),),
+    links=(make_link("Robbery", "Rapina", "exact"),),
 )
 
 
@@ -117,7 +117,7 @@ def test_resolve_anchors_to_the_rows_and_discards_the_rest() -> None:
         )
     )
     selections, discards = resolve_selection(raw, [make_frame(), _THEFTS, _ROBBERIES])
-    assert [(s.riga.voce, s.hazard, s.peso) for s in selections] == [
+    assert [(s.riga.item, s.hazard, s.peso) for s in selections] == [
         ("THEFT", "Property_theft", "alto")
     ]
     assert discards == SelectionDiscards(
@@ -145,7 +145,7 @@ def test_resolve_normalises_typographic_apostrophe_and_accents() -> None:
     row_apos = make_row(
         "CARTHEFT",
         label="furti d'auto più gravi",
-        links=(make_link("Car_theft", "Furto d'auto", "esatta"),),
+        links=(make_link("Car_theft", "Furto d'auto", "exact"),),
     )
     _, raw, _ = extract_selection(
         _text("Furto d’auto | Furti d’auto piu gravi | medio")
@@ -157,7 +157,7 @@ def test_resolve_normalises_typographic_apostrophe_and_accents() -> None:
 
 def test_sentence_composed_by_the_app_without_internal_pieces() -> None:
     selection = IstatSelection(
-        riga=_ROBBERIES.model_copy(update={"variazione_pct": 20}),
+        riga=_ROBBERIES.model_copy(update={"change_pct": 20}),
         hazard="Robbery",
         rischio="Rapina",
         peso="alto",
@@ -179,11 +179,7 @@ def test_sentence_does_not_report_the_match_kind() -> None:
     )
     assert _sentence(wide).endswith("in calo dal 2014.")
     narrow_row = _THEFTS.model_copy(
-        update={
-            "collegamenti": (
-                make_link("Property_theft", "Furto di beni", "piu_stretta"),
-            )
-        }
+        update={"links": (make_link("Property_theft", "Furto di beni", "narrower"),)}
     )
     narrow = IstatSelection(
         riga=narrow_row, hazard="Property_theft", rischio="Furto di beni", peso="alto"
@@ -201,19 +197,17 @@ def test_the_sentence_direction_is_that_of_the_context_row(
     variation: float, direction_word: str
 ) -> None:
     """Direction: a single classification, shared with the indicator row."""
-    r = _ROBBERIES.model_copy(update={"variazione_pct": variation})
+    r = _ROBBERIES.model_copy(update={"change_pct": variation})
     assert variation_direction(r) == direction_word
     selection = IstatSelection(riga=r, hazard="Robbery", rischio="Rapina", peso="alto")
-    assert f"un andamento {direction_word} dal {r.anno_confronto}" in _sentence(
+    assert f"un andamento {direction_word} dal {r.comparison_year}" in _sentence(
         selection
     )
-    assert f"{direction_word} dal {r.anno_confronto}" in format_row(r)
+    assert f"{direction_word} dal {r.comparison_year}" in format_row(r)
 
 
 def test_sentence_omits_uncomputed_trend() -> None:
-    without = _THEFTS.model_copy(
-        update={"variazione_pct": None, "motivo_senza_variazione": "x"}
-    )
+    without = _THEFTS.model_copy(update={"change_pct": None, "no_change_reason": "x"})
     sentence = _sentence(
         IstatSelection(
             riga=without, hazard="Property_theft", rischio="Furto di beni", peso="alto"
@@ -226,7 +220,7 @@ def test_sentence_omits_uncomputed_trend() -> None:
 
 def test_without_comparison_or_trend_no_sentence() -> None:
     empty = _THEFTS.model_copy(
-        update={"variazione_pct": None, "tasso": None, "tasso_italia": None}
+        update={"change_pct": None, "rate": None, "italy_rate": None}
     )
     selection = IstatSelection(
         riga=empty, hazard="Property_theft", rischio="Furto di beni", peso="alto"

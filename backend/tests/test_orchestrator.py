@@ -114,11 +114,11 @@ def _patch_io(monkeypatch: pytest.MonkeyPatch, pois: list[Poi] | None = None) ->
         "bbox": Bbox(41.88, 12.48, 41.90, 12.50),
     }
 
-    def _fake_geocode(zona: str, citta: str) -> dict[str, object]:
+    def _fake_geocode(zone: str, city: str) -> dict[str, object]:
         return geo
 
     async def _fake_fetch(
-        bbox: object, citta: str, *args: object, **kwargs: object
+        bbox: object, city: str, *args: object, **kwargs: object
     ) -> list[Poi]:
         return resolved_pois
 
@@ -126,13 +126,13 @@ def _patch_io(monkeypatch: pytest.MonkeyPatch, pois: list[Poi] | None = None) ->
     monkeypatch.setattr(retrieval, "fetch_pois", _fake_fetch)
 
 
-async def _geo_source(citta: str, zona: str) -> GeoResult:
+async def _geo_source(city: str, zone: str) -> GeoResult:
     """Geocoding double for the ``_structured_response`` tests with a pending
     narrative (#259): avoids Nominatim, as ``_poi_source`` avoids Overpass."""
     return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
 
-async def _poi_source(bbox: Bbox, citta: str) -> list[Poi]:
+async def _poi_source(bbox: Bbox, city: str) -> list[Poi]:
     return [
         make_poi(
             name="Colosseo",
@@ -140,7 +140,7 @@ async def _poi_source(bbox: Bbox, citta: str) -> list[Poi]:
             lon=12.4922,
             osm_tags="historic=monument",
             ontology_class="Historical_monument",
-            citta=citta,
+            citta=city,
         )
     ]
 
@@ -323,7 +323,7 @@ def test_risk_models_from_grounded_propagates_source() -> None:
 
 def test_structured_response_no_llm() -> None:
     grounded = {
-        "zona": "Centro",
+        "zone": "Centro",
         "validated_risks": [_vr("Banca A", "Bank", ["Bank_robbery"], poi_id="1")],
         "confidence_summary": {"verificato": 1, "da_confermare": 0},
     }
@@ -336,31 +336,31 @@ def test_structured_response_no_llm() -> None:
         "Centro",
         poi_out,
         grounded,  # type: ignore[arg-type]
-        latenza_ms=5,
+        latency_ms=5,
         fallback=False,
         # The context fingerprint (#242) comes from the caller: here it is a
         # literal, because the test checks the assembly of the response
         # without LLM, not the computation of the fingerprint.
-        contesto_hash="h-ctx",
+        context_hash="h-ctx",
         geo=GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50)),
     )
-    assert resp.narrativa == ""
-    assert resp.contesto_hash == "h-ctx"
+    assert resp.narrative == ""
+    assert resp.context_hash == "h-ctx"
     assert resp.llm_used == ""
     assert resp.cache_hit is False
     assert resp.fallback is False
     assert resp.repro.prompt_hash == ""
     assert resp.risk_models[0].risks[0].hazard == "Bank_robbery"
     assert resp.confidence_summary.verificato == 1
-    assert (resp.zona_geo.lat, resp.zona_geo.lon) == (41.89, 12.49)
-    assert resp.zona_geo.bbox_min_lat == 41.88
-    assert resp.zona_geo.bbox_max_lon == 12.50
+    assert (resp.zone_geo.lat, resp.zone_geo.lon) == (41.89, 12.49)
+    assert resp.zone_geo.bbox_min_lat == 41.88
+    assert resp.zone_geo.bbox_max_lon == 12.50
     # A POI exists (Banca A): no empty-coverage message.
-    assert resp.messaggio is None
+    assert resp.message is None
 
 
-async def test_structured_response_narrativa_none_when_pending() -> None:
-    """``_structured_response`` with ``narrativa=None`` produces a response with a
+async def test_structured_response_narrative_none_when_pending() -> None:
+    """``_structured_response`` with ``narrative=None`` produces a response with a
     pending narrative (phase 1 of #259): it is not a fallback, ``fallback`` stays
     what the caller passed."""
     from crime_risk_analyzer.rag.grounding import ground
@@ -380,28 +380,28 @@ async def test_structured_response_narrativa_none_when_pending() -> None:
         "Colosseo",
         poi_out,
         grounded,
-        latenza_ms=0,
+        latency_ms=0,
         fallback=False,
-        contesto_hash="h",
-        narrativa=None,
+        context_hash="h",
+        narrative=None,
         geo=ctx["geo"],
     )
-    assert resp.narrativa is None
+    assert resp.narrative is None
     assert resp.fallback is False
-    assert resp.zona_geo.lat == ctx["geo"]["lat"]
-    assert resp.zona_geo.lon == ctx["geo"]["lon"]
-    assert resp.messaggio is None
+    assert resp.zone_geo.lat == ctx["geo"]["lat"]
+    assert resp.zone_geo.lon == ctx["geo"]["lon"]
+    assert resp.message is None
 
 
-def test_structured_response_default_narrativa_is_empty_string() -> None:
-    """Default unchanged: whoever does not pass ``narrativa`` (``run_baseline``, the
+def test_structured_response_default_narrative_is_empty_string() -> None:
+    """Default unchanged: whoever does not pass ``narrative`` (``run_baseline``, the
     fallback of ``run_analysis``) keeps receiving ``""``, not ``None`` — no
     regression."""
     # No await needed: we build a minimal GroundedContext by hand,
     # explicitly annotated (an unannotated literal dict would not pass
     # pyright strict as a GroundedContext-typed argument).
     grounded: GroundedContext = {
-        "zona": "Colosseo",
+        "zone": "Colosseo",
         "validated_risks": [],
         "confidence_summary": {},
     }
@@ -410,21 +410,21 @@ def test_structured_response_default_narrativa_is_empty_string() -> None:
         "Colosseo",
         [],
         grounded,
-        latenza_ms=0,
+        latency_ms=0,
         fallback=False,
-        contesto_hash="h",
+        context_hash="h",
         geo=GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50)),
     )
-    assert resp.narrativa == ""
+    assert resp.narrative == ""
 
 
-def test_structured_response_explicit_messaggio_when_zero_poi() -> None:
+def test_structured_response_explicit_message_when_zero_poi() -> None:
     """#260: with an empty ``poi`` the response explicitly states that the zone was
     geocoded but the OSM/TERMINUS coverage found no points — without this, a wrong
     zone and a zone-without-coverage are indistinguishable on screen (in both
     cases the map does not move)."""
     grounded: GroundedContext = {
-        "zona": "Colosseo",
+        "zone": "Colosseo",
         "validated_risks": [],
         "confidence_summary": {},
     }
@@ -433,24 +433,22 @@ def test_structured_response_explicit_messaggio_when_zero_poi() -> None:
         "Colosseo",
         [],
         grounded,
-        latenza_ms=0,
+        latency_ms=0,
         fallback=False,
-        contesto_hash="h",
+        context_hash="h",
         geo=GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50)),
     )
-    assert resp.messaggio is not None
-    assert "OSM" in resp.messaggio or "TERMINUS" in resp.messaggio
+    assert resp.message is not None
+    assert "OSM" in resp.message or "TERMINUS" in resp.message
 
 
-def test_structured_response_explicit_messaggio_with_whitespace_only_narrativa() -> (
-    None
-):
+def test_structured_response_explicit_message_with_whitespace_only_narrative() -> None:
     """#260 (review finding): a whitespace-only narrative is not real coverage —
     without the strip before the truth check, such a value (falsy only if empty, but
     ``"   "`` is truthy) would suppress the explicit message leaving the user with
     no explanation about an empty zone."""
     grounded: GroundedContext = {
-        "zona": "Colosseo",
+        "zone": "Colosseo",
         "validated_risks": [],
         "confidence_summary": {},
     }
@@ -459,13 +457,13 @@ def test_structured_response_explicit_messaggio_with_whitespace_only_narrativa()
         "Colosseo",
         [],
         grounded,
-        latenza_ms=0,
+        latency_ms=0,
         fallback=False,
-        contesto_hash="h",
+        context_hash="h",
         geo=GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50)),
-        narrativa="   ",
+        narrative="   ",
     )
-    assert resp.messaggio is not None
+    assert resp.message is not None
 
 
 async def test_run_analysis_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -476,16 +474,16 @@ async def test_run_analysis_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
         executor=_FakeProfiler({"Bank": _BANK_PROFILE}),
         llm_client=_FakeLLMClient(_llm_response()),
     )
-    assert resp.citta == "Roma"
-    assert resp.zona_normalizzata == "Centro"
+    assert resp.city == "Roma"
+    assert resp.normalized_zone == "Centro"
     assert resp.fallback is False
-    assert resp.narrativa is not None
-    assert resp.narrativa.startswith("Analisi:")
+    assert resp.narrative is not None
+    assert resp.narrative.startswith("Analisi:")
     assert resp.llm_used == "claude-sonnet-4-6"
     assert [p.confidence for p in resp.poi] == ["verificato"]
-    assert resp.latenza_ms >= 0
-    assert (resp.zona_geo.lat, resp.zona_geo.lon) == (41.89, 12.49)
-    assert resp.messaggio is None
+    assert resp.latency_ms >= 0
+    assert (resp.zone_geo.lat, resp.zone_geo.lon) == (41.89, 12.49)
+    assert resp.message is None
 
 
 async def test_run_analysis_llm_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -497,7 +495,7 @@ async def test_run_analysis_llm_fallback(monkeypatch: pytest.MonkeyPatch) -> Non
         llm_client=_RaisingLLMClient(),
     )
     assert resp.fallback is True
-    assert resp.narrativa == ""
+    assert resp.narrative == ""
     assert resp.llm_used == ""
     assert resp.cache_hit is False
     assert [m.poi for m in resp.risk_models] == ["Banca A"]
@@ -555,7 +553,7 @@ async def test_run_analysis_llm_timeout_triggers_fallback(
     )
 
     assert resp.fallback is True
-    assert resp.narrativa == ""
+    assert resp.narrative == ""
     assert resp.tokens_input == 0
     assert [m.poi for m in resp.risk_models] == ["Banca A"]
 
@@ -626,13 +624,13 @@ async def test_run_analysis_zero_pois(monkeypatch: pytest.MonkeyPatch) -> None:
     assert resp.confidence_summary.da_confermare == 0
     assert resp.fallback is False
     # #260: zero POIs but the zone was geocoded regularly — the frontend map
-    # can re-centre on ``zona_geo`` instead of staying still.
-    assert (resp.zona_geo.lat, resp.zona_geo.lon) == (41.89, 12.49)
+    # can re-centre on ``zone_geo`` instead of staying still.
+    assert (resp.zone_geo.lat, resp.zone_geo.lon) == (41.89, 12.49)
     # The FakeLLMClient writes real prose anyway (it does not know the context is
     # empty): that prose is already the information for the reader, so no
     # redundant message (review finding #260).
-    assert resp.narrativa
-    assert resp.messaggio is None
+    assert resp.narrative
+    assert resp.message is None
 
 
 async def test_run_analysis_zero_pois_llm_fallback_has_explicit_message(
@@ -647,8 +645,8 @@ async def test_run_analysis_zero_pois_llm_fallback_has_explicit_message(
         executor=_FakeProfiler({}),
         llm_client=_RaisingLLMClient(),
     )
-    assert resp.narrativa == ""
-    assert resp.messaggio is not None
+    assert resp.narrative == ""
+    assert resp.message is not None
 
 
 async def test_run_baseline_hash_depends_on_the_active_source_set(
@@ -669,7 +667,7 @@ async def test_run_baseline_hash_depends_on_the_active_source_set(
     with bind(replace(default_set(), id="b", kind="custom")):
         set_b = await run_baseline("Roma", "Centro", executor=executor)
 
-    hashes = {default_resp.contesto_hash, set_a.contesto_hash, set_b.contesto_hash}
+    hashes = {default_resp.context_hash, set_a.context_hash, set_b.context_hash}
     assert None not in hashes
     assert len(hashes) == 3
 
@@ -680,14 +678,14 @@ async def test_run_baseline_no_llm(monkeypatch: pytest.MonkeyPatch) -> None:
         "Roma", "Centro", executor=_FakeProfiler({"Bank": _BANK_PROFILE})
     )
     assert resp.fallback is False
-    assert resp.narrativa == ""
+    assert resp.narrative == ""
     assert resp.llm_used == ""
     assert [m.poi for m in resp.risk_models] == ["Banca A"]
     assert resp.risk_models[0].risks[0].hazard == "Bank_robbery"
     assert resp.confidence_summary.verificato == 1
-    assert resp.latenza_ms >= 0
-    assert (resp.zona_geo.lat, resp.zona_geo.lon) == (41.89, 12.49)
-    assert resp.messaggio is None
+    assert resp.latency_ms >= 0
+    assert (resp.zone_geo.lat, resp.zone_geo.lon) == (41.89, 12.49)
+    assert resp.message is None
 
 
 async def test_run_analysis_exposes_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -720,12 +718,12 @@ async def test_run_analysis_accepts_poi_source(monkeypatch: pytest.MonkeyPatch) 
     from crime_risk_analyzer.models.geo import Bbox
     from crime_risk_analyzer.rag import retrieval
 
-    def _fake_geocode(zona: str, citta: str) -> dict[str, object]:
+    def _fake_geocode(zone: str, city: str) -> dict[str, object]:
         return {"lat": 41.89, "lon": 12.49, "bbox": Bbox(41.88, 12.48, 41.90, 12.50)}
 
     monkeypatch.setattr(retrieval, "geocode_zone", _fake_geocode)
 
-    async def src(bbox: object, citta: str) -> list[Poi]:
+    async def src(bbox: object, city: str) -> list[Poi]:
         return [make_poi(id="1")]
 
     resp = await run_analysis(
@@ -738,10 +736,10 @@ async def test_run_analysis_accepts_poi_source(monkeypatch: pytest.MonkeyPatch) 
     assert [p.name for p in resp.poi] == ["Banca A"]
 
 
-# --- #119: domanda propagated by run_analysis down to the prompt's user_content ---
+# --- #119: question propagated by run_analysis down to the prompt's user_content ---
 
 
-async def test_run_analysis_passes_domanda_to_prompt(
+async def test_run_analysis_passes_question_to_prompt(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _patch_io(monkeypatch)
@@ -751,7 +749,7 @@ async def test_run_analysis_passes_domanda_to_prompt(
         "Centro",
         executor=_FakeProfiler({"Bank": _BANK_PROFILE}),
         llm_client=client,
-        domanda="Rischi per i pedoni?",
+        question="Rischi per i pedoni?",
     )
     assert len(client.calls) == 1
     _system, user = client.calls[0]
@@ -759,7 +757,7 @@ async def test_run_analysis_passes_domanda_to_prompt(
     assert USER_INPUT_FENCE_OPEN in user
 
 
-async def test_run_analysis_without_domanda_omits_section(
+async def test_run_analysis_without_question_omits_section(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _patch_io(monkeypatch)
@@ -774,14 +772,14 @@ async def test_run_analysis_without_domanda_omits_section(
     assert USER_INPUT_FENCE_OPEN not in user
 
 
-# --- #196: narrativa_fonti exposes the prose per source (additive, display) ---
+# --- #196: narrative_sources exposes the prose per source (additive, display) ---
 
 
-async def test_run_analysis_populates_narrativa_fonti(
+async def test_run_analysis_populates_narrative_sources(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The LLM's block prose is exposed per source in ``narrativa_fonti``
-    WITHOUT altering ``narrativa`` (whole string, read by the eval)."""
+    """The LLM's block prose is exposed per source in ``narrative_sources``
+    WITHOUT altering ``narrative`` (whole string, read by the eval)."""
     _patch_io(monkeypatch)
     narrative = (
         "Sintesi.\n\n"
@@ -804,18 +802,18 @@ async def test_run_analysis_populates_narrativa_fonti(
         executor=_FakeProfiler({"Bank": _BANK_PROFILE}),
         llm_client=_FakeLLMClient(response),
     )
-    assert resp.narrativa == narrative  # unchanged
-    assert resp.narrativa_fonti.overview == "Sintesi."
-    assert resp.narrativa_fonti.ontologia == "Furto."
-    assert resp.narrativa_fonti.contesto == "Borseggio."
-    assert resp.narrativa_fonti.speculativo == ""
+    assert resp.narrative == narrative  # unchanged
+    assert resp.narrative_sources.overview == "Sintesi."
+    assert resp.narrative_sources.ontology == "Furto."
+    assert resp.narrative_sources.context == "Borseggio."
+    assert resp.narrative_sources.speculative == ""
 
 
-async def test_run_analysis_llm_fallback_narrativa_fonti_empty(
+async def test_run_analysis_llm_fallback_narrative_sources_empty(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """In the LLM fallback the per-source prose stays empty (default ``SourceProse()``),
-    consistent with ``narrativa == ""``."""
+    consistent with ``narrative == ""``."""
     _patch_io(monkeypatch)
     resp = await run_analysis(
         "Roma",
@@ -824,19 +822,19 @@ async def test_run_analysis_llm_fallback_narrativa_fonti_empty(
         llm_client=_RaisingLLMClient(),
     )
     assert resp.fallback is True
-    assert resp.narrativa == ""
-    assert resp.narrativa_fonti == SourceProse()
+    assert resp.narrative == ""
+    assert resp.narrative_sources == SourceProse()
 
 
-# --- #318: radius filter shared with the tipo_poi one ---
+# --- #318: radius filter shared with the poi_type one ---
 
 
 def _ctx_with_two_pois() -> RetrievalContext:
     near: Poi = make_poi(name="Vicino", lat=41.900, lon=12.500)
     far: Poi = make_poi(id="node/2", name="Lontano", lat=42.100, lon=12.700)
     return RetrievalContext(
-        citta="Roma",
-        zona="Trastevere",
+        city="Roma",
+        zone="Trastevere",
         geo={"lat": 41.900, "lon": 12.500, "bbox": Bbox(41.8, 12.4, 42.0, 12.6)},
         pois=[near, far],
         profiles={"Bank": PoiRiskProfile(ontology_class="Bank")},
@@ -862,7 +860,7 @@ def test_center_validates_the_bounds() -> None:
         Center(lat=95.0, lon=12.0)
 
 
-# --- #119: tipo_poi filters the POIs server-side in the baseline ---
+# --- #119: poi_type filters the POIs server-side in the baseline ---
 
 
 def _two_pois() -> list[Poi]:
@@ -879,7 +877,7 @@ def _two_pois() -> list[Poi]:
     ]
 
 
-async def test_run_baseline_filters_by_tipo_poi(
+async def test_run_baseline_filters_by_poi_type(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _patch_io(monkeypatch, pois=_two_pois())
@@ -887,7 +885,7 @@ async def test_run_baseline_filters_by_tipo_poi(
         "Roma",
         "Centro",
         executor=_FakeProfiler({"Bank": _BANK_PROFILE}),
-        tipo_poi="Bank",
+        poi_type="Bank",
     )
     # only the POIs of TERMINUS class "Bank": the GenericUrbanPOI is excluded
     assert [p.ontology_class for p in resp.poi] == ["Bank"]
@@ -908,7 +906,7 @@ async def test_run_baseline_no_filter_when_none(
     assert [p.ontology_class for p in resp.poi] == ["Bank", "GenericUrbanPOI"]
 
 
-async def test_run_baseline_blank_tipo_poi_is_no_filter(
+async def test_run_baseline_blank_poi_type_is_no_filter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _patch_io(monkeypatch, pois=_two_pois())
@@ -916,13 +914,13 @@ async def test_run_baseline_blank_tipo_poi_is_no_filter(
         "Roma",
         "Centro",
         executor=_FakeProfiler({"Bank": _BANK_PROFILE}),
-        tipo_poi="   ",
+        poi_type="   ",
     )
-    # empty/whitespace tipo_poi = no filter (not an empty set of POIs)
+    # empty/whitespace poi_type = no filter (not an empty set of POIs)
     assert [p.ontology_class for p in resp.poi] == ["Bank", "GenericUrbanPOI"]
 
 
-async def test_run_baseline_tipo_poi_no_match_yields_empty(
+async def test_run_baseline_poi_type_no_match_yields_empty(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _patch_io(monkeypatch, pois=_two_pois())
@@ -930,7 +928,7 @@ async def test_run_baseline_tipo_poi_no_match_yields_empty(
         "Roma",
         "Centro",
         executor=_FakeProfiler({"Bank": _BANK_PROFILE}),
-        tipo_poi="Hospital",
+        poi_type="Hospital",
     )
     # no POI of that class -> empty list, no error
     assert resp.poi == []
@@ -986,7 +984,7 @@ async def test_run_baseline_no_radius_filter_when_none(
     assert [p.name for p in resp.poi] == ["Banca A", "Bar Roma", "Banca Lontana"]
 
 
-async def test_run_baseline_radius_and_tipo_poi_compose(
+async def test_run_baseline_radius_and_poi_type_compose(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The two server-side filters compose (intersection, #318).
@@ -1000,7 +998,7 @@ async def test_run_baseline_radius_and_tipo_poi_compose(
         "Centro",
         executor=_FakeProfiler({"Bank": _BANK_PROFILE}),
         radius_m=500.0,
-        tipo_poi="Bank",
+        poi_type="Bank",
     )
     assert [p.name for p in resp.poi] == ["Banca A"]
 
@@ -1112,11 +1110,11 @@ async def test_the_two_arms_see_the_same_pois(
     assert len(resp.poi) == len(resp.risk_models) == 12
     # The parity is verifiable downstream: both responses carry the ids of the
     # POIs that entered the prompt, in the order of the respective prompt.
-    assert full_resp.poi_nel_prompt is not None
-    assert resp.poi_nel_prompt is not None
-    assert len(resp.poi_nel_prompt) == len(ablated_lines)
-    assert set(resp.poi_nel_prompt) == set(full_resp.poi_nel_prompt)
-    assert resp.poi_nel_prompt == sorted(resp.poi_nel_prompt, key=int)
+    assert full_resp.pois_in_prompt is not None
+    assert resp.pois_in_prompt is not None
+    assert len(resp.pois_in_prompt) == len(ablated_lines)
+    assert set(resp.pois_in_prompt) == set(full_resp.pois_in_prompt)
+    assert resp.pois_in_prompt == sorted(resp.pois_in_prompt, key=int)
     # No "rilevant" in the ablated prompt, with or without the cut (#349).
     assert "rilevant" not in ablated_user.lower()
     if truncate:
@@ -1130,7 +1128,7 @@ async def test_the_two_arms_see_the_same_pois(
         # Neutral note: it says how many points out of how many, not by what criterion.
         note = f"sono analizzati {len(ablated_lines)} POI su 12"
         assert note in ablated_user
-        assert len(resp.poi_nel_prompt) < 12
+        assert len(resp.pois_in_prompt) < 12
     else:
         assert len(full_lines) == 12
         assert "NB:" not in ablated_user
@@ -1161,14 +1159,14 @@ async def test_run_no_ontology_prompt_keeps_the_structured_contract(
     )
 
     assert resp.fallback is False
-    assert resp.narrativa is not None
-    assert resp.narrativa.startswith("Analisi:")
+    assert resp.narrative is not None
+    assert resp.narrative.startswith("Analisi:")
     assert resp.risk_models == reference.risk_models
     assert resp.confidence_summary == reference.confidence_summary
     assert [(p.id, p.confidence, p.sparql_path) for p in resp.poi] == [
         (p.id, p.confidence, p.sparql_path) for p in reference.poi
     ]
-    assert resp.contesto_hash == reference.contesto_hash
+    assert resp.context_hash == reference.context_hash
 
 
 async def test_run_no_ontology_prompt_splits_prose_on_its_own_block_label(
@@ -1205,10 +1203,10 @@ async def test_run_no_ontology_prompt_splits_prose_on_its_own_block_label(
         executor=_FakeProfiler({"Bank": _BANK_PROFILE}),
         llm_client=_FakeLLMClient(response),
     )
-    assert resp.narrativa == narrative  # unchanged, as in the full arm
-    assert resp.narrativa_fonti.overview == "Sintesi."
-    assert resp.narrativa_fonti.ontologia == "Furto."
-    assert resp.narrativa_fonti.contesto == "Borseggio."
+    assert resp.narrative == narrative  # unchanged, as in the full arm
+    assert resp.narrative_sources.overview == "Sintesi."
+    assert resp.narrative_sources.ontology == "Furto."
+    assert resp.narrative_sources.context == "Borseggio."
 
 
 def test_generated_response_has_no_default_measured_token() -> None:
@@ -1238,7 +1236,7 @@ async def test_run_no_ontology_prompt_falls_back_on_llm_error(
         llm_client=_RaisingLLMClient(),
     )
     assert resp.fallback is True
-    assert resp.narrativa == ""
+    assert resp.narrative == ""
     assert resp.risk_models[0].risks[0].hazard == "Bank_robbery"
 
 
@@ -1309,10 +1307,10 @@ async def test_run_analysis_exposes_the_istat_fields_and_hides_the_raw() -> None
         }
     )
 
-    async def _poi_source_rome(bbox: Bbox, citta: str) -> list[Poi]:
-        return [make_poi(lat=41.8902, lon=12.4922, citta=citta)]
+    async def _poi_source_rome(bbox: Bbox, city: str) -> list[Poi]:
+        return [make_poi(lat=41.8902, lon=12.4922, citta=city)]
 
-    async def _geo_source_rome(citta: str, zona: str) -> GeoResult:
+    async def _geo_source_rome(city: str, zone: str) -> GeoResult:
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
     resp = await run_analysis(
@@ -1324,13 +1322,13 @@ async def test_run_analysis_exposes_the_istat_fields_and_hides_the_raw() -> None
         geo_source=_geo_source_rome,
         istat_context_enabled=True,
     )
-    assert resp.istat_attivo is True
-    assert resp.narrativa_grezza is not None
+    assert resp.istat_enabled is True
+    assert resp.raw_narrative is not None
     body = resp.model_dump()
-    assert "narrativa_grezza" not in body and "controllo_istat" not in body
+    assert "raw_narrative" not in body and "istat_check" not in body
     # #349: the prompt's POIs are also for the harness only.
-    assert resp.poi_nel_prompt is not None
-    assert "poi_nel_prompt" not in body
+    assert resp.pois_in_prompt is not None
+    assert "pois_in_prompt" not in body
 
 
 @pytest.mark.parametrize("enabled", [True, False], ids=["istat-on", "istat-off"])
@@ -1364,7 +1362,7 @@ async def test_run_analysis_forwards_the_switch_to_build_poi_list(
     assert (out.poi[0].istat is not None) is enabled
 
 
-# --- area contract: circle (center/radius_m) OR citta + zona ---
+# --- area contract: circle (center/radius_m) OR city + zone ---
 
 
 def test_analyze_request_center_and_radius() -> None:
@@ -1374,31 +1372,31 @@ def test_analyze_request_center_and_radius() -> None:
     assert req.radius_m == 500.0
 
 
-def test_analyze_request_citta_and_zona() -> None:
-    """The second mode is the TWO fields citta + zona, without geometry."""
-    req = AnalyzeRequest(citta="Roma", zona="Colosseo")
+def test_analyze_request_city_and_zone() -> None:
+    """The second mode is the TWO fields city + zone, without geometry."""
+    req = AnalyzeRequest(city="Roma", zone="Colosseo")
     assert req.is_circle is False
-    assert req.citta == "Roma"
-    assert req.zona == "Colosseo"
+    assert req.city == "Roma"
+    assert req.zone == "Colosseo"
     assert req.center is None
     assert req.radius_m is None
 
 
-def test_analyze_request_citta_and_zona_stripped_of_spaces() -> None:
+def test_analyze_request_city_and_zone_stripped_of_spaces() -> None:
     """Edge spaces do not enter the Nominatim query nor the cache."""
-    req = AnalyzeRequest(citta="  Roma ", zona=" Colosseo  ")
-    assert req.citta == "Roma"
-    assert req.zona == "Colosseo"
+    req = AnalyzeRequest(city="  Roma ", zone=" Colosseo  ")
+    assert req.city == "Roma"
+    assert req.zone == "Colosseo"
 
 
 def test_analyze_request_two_modes_together_rejected() -> None:
-    """Circle and citta/zona together: ambiguous about WHICH area -> rejected."""
+    """Circle and city/zone together: ambiguous about WHICH area -> rejected."""
     with pytest.raises(ValidationError):
         AnalyzeRequest(
             center=Center(lat=41.9, lon=12.5),
             radius_m=500.0,
-            citta="Roma",
-            zona="Colosseo",
+            city="Roma",
+            zone="Colosseo",
         )
 
 
@@ -1412,31 +1410,31 @@ def test_analyze_request_circle_with_empty_text_fields_is_a_circle(
     mode: the body stays a valid circle.
     """
     req = AnalyzeRequest(
-        center=Center(lat=41.9, lon=12.5), radius_m=500.0, citta=empty, zona=empty
+        center=Center(lat=41.9, lon=12.5), radius_m=500.0, city=empty, zone=empty
     )
     assert req.is_circle is True
-    assert req.citta is None
-    assert req.zona is None
+    assert req.city is None
+    assert req.zone is None
 
 
 def test_analyze_request_all_text_fields_empty_without_circle_rejected() -> None:
     """Empty = absent: without a circle no mode is left -> rejected."""
     with pytest.raises(ValidationError):
-        AnalyzeRequest(citta="  ", zona="")
+        AnalyzeRequest(city="  ", zone="")
 
 
 def test_analyze_request_circle_and_a_single_text_field_rejected() -> None:
     """Even a single text field next to the circle is a second mode."""
     with pytest.raises(ValidationError):
-        AnalyzeRequest(center=Center(lat=41.9, lon=12.5), radius_m=500.0, citta="Roma")
+        AnalyzeRequest(center=Center(lat=41.9, lon=12.5), radius_m=500.0, city="Roma")
 
 
 @pytest.mark.parametrize(
-    ("citta", "zona"),
+    ("city", "zone"),
     [("Roma", None), (None, "Colosseo"), ("Roma", "   "), ("  ", "Colosseo")],
 )
-def test_analyze_request_citta_or_zona_missing_rejected(
-    citta: str | None, zona: str | None
+def test_analyze_request_city_or_zone_missing_rejected(
+    city: str | None, zone: str | None
 ) -> None:
     """BOTH fields are needed: a zone without a city (or vice versa) is not an area.
 
@@ -1445,22 +1443,22 @@ def test_analyze_request_citta_or_zona_missing_rejected(
     the one the user believes they asked for.
     """
     with pytest.raises(ValidationError):
-        AnalyzeRequest(citta=citta, zona=zona)
+        AnalyzeRequest(city=city, zone=zone)
 
 
-def test_analyze_request_citta_outside_the_suggestions_accepted() -> None:
+def test_analyze_request_city_outside_the_suggestions_accepted() -> None:
     """No allowlist (#191): ``supported_cities`` suggests, does not constrain."""
-    citta = "Matera"
-    assert citta not in get_settings().supported_cities
-    req = AnalyzeRequest(citta=citta, zona="Sassi")
-    assert req.citta == citta
+    city = "Matera"
+    assert city not in get_settings().supported_cities
+    req = AnalyzeRequest(city=city, zone="Sassi")
+    assert req.city == city
 
 
-def test_analyze_request_citta_too_long_rejected() -> None:
-    """max_length=100 on citta: a municipality name fits comfortably (#170)."""
-    AnalyzeRequest(citta="x" * 100, zona="Centro")
+def test_analyze_request_city_too_long_rejected() -> None:
+    """max_length=100 on city: a municipality name fits comfortably (#170)."""
+    AnalyzeRequest(city="x" * 100, zone="Centro")
     with pytest.raises(ValidationError):
-        AnalyzeRequest(citta="x" * 101, zona="Centro")
+        AnalyzeRequest(city="x" * 101, zone="Centro")
 
 
 def test_analyze_request_strip_before_the_length_cap() -> None:
@@ -1469,20 +1467,20 @@ def test_analyze_request_strip_before_the_length_cap() -> None:
     ``"Roma"`` followed by 100 spaces is "Roma"; and a whitespace-only box, however
     long, stays an empty box next to the circle, not a 422.
     """
-    req = AnalyzeRequest(citta="Roma" + " " * 100, zona="Colosseo" + " " * 200)
-    assert (req.citta, req.zona) == ("Roma", "Colosseo")
+    req = AnalyzeRequest(city="Roma" + " " * 100, zone="Colosseo" + " " * 200)
+    assert (req.city, req.zone) == ("Roma", "Colosseo")
 
     circle = AnalyzeRequest(
-        center=Center(lat=41.9, lon=12.5), radius_m=500.0, citta=" " * 101
+        center=Center(lat=41.9, lon=12.5), radius_m=500.0, city=" " * 101
     )
     assert circle.is_circle is True
-    assert circle.citta is None
+    assert circle.city is None
 
 
-def test_analyze_request_zona_too_long_rejected() -> None:
+def test_analyze_request_zone_too_long_rejected() -> None:
     """max_length closes the free-text surface towards Nominatim and _CACHE (#170)."""
     with pytest.raises(ValidationError):
-        AnalyzeRequest(citta="Roma", zona="x" * 201)
+        AnalyzeRequest(city="Roma", zone="x" * 201)
 
 
 def test_analyze_request_no_mode_rejected() -> None:
@@ -1507,47 +1505,47 @@ def test_analyze_request_radius_above_the_maximum_rejected() -> None:
         AnalyzeRequest(center=Center(lat=41.9, lon=12.5), radius_m=50_000.0)
 
 
-def test_baseline_request_center_radius_and_tipo_poi() -> None:
+def test_baseline_request_center_radius_and_poi_type() -> None:
     req = BaselineRequest(
-        center=Center(lat=41.9, lon=12.5), radius_m=500.0, tipo_poi="Bank"
+        center=Center(lat=41.9, lon=12.5), radius_m=500.0, poi_type="Bank"
     )
-    assert req.tipo_poi == "Bank"
+    assert req.poi_type == "Bank"
 
 
-def test_analyze_request_surface_is_circle_or_citta_zona() -> None:
+def test_analyze_request_surface_is_circle_or_city_zone() -> None:
     """Phase 1 asks WHERE (the area), not what to tell (#292/#318).
 
     The area arrives in one of the TWO modes that coexist — ``center``+``radius_m``
-    (drawn circle) or ``citta``+``zona`` (the two text fields) — and the validator of
+    (drawn circle) or ``city``+``zone`` (the two text fields) — and the validator of
     ``_AreaRequest`` requires the body to carry exactly one.
 
-    ``domanda`` stays out: without an LLM call on this route there is no prompt in
+    ``question`` stays out: without an LLM call on this route there is no prompt in
     which to inject it, and keeping it in the contract meant declaring an input that
     the server accepted and ignored — the kind of field a client fills in believing
     to get something. It lives in ``ZoneNarrativeRequest``, the request that really
     carries the text to the model. The exact set also keeps out the return of a
-    ``tipo_poi``/``score`` by way of the «after all it's optional»."""
-    assert set(AnalyzeRequest.model_fields) == {"center", "radius_m", "citta", "zona"}
+    ``poi_type``/``score`` by way of the «after all it's optional»."""
+    assert set(AnalyzeRequest.model_fields) == {"center", "radius_m", "city", "zone"}
 
 
-def test_baseline_request_surface_is_circle_or_citta_zona_tipo_poi() -> None:
+def test_baseline_request_surface_is_circle_or_city_zone_poi_type() -> None:
     """Guard on the iso-input asymmetry between the two arms (#263).
 
-    ``BaselineRequest`` carries ``tipo_poi`` but not ``domanda``;
+    ``BaselineRequest`` carries ``poi_type`` but not ``question``;
     ``ZoneNarrativeRequest`` (phase 2 of the full system, in
-    ``analyze_narrative.py``) carries ``domanda`` but not ``tipo_poi``. For a truly
+    ``analyze_narrative.py``) carries ``question`` but not ``poi_type``. For a truly
     iso-input ablation comparison the two arms should accept the same
     parameters — today they do not: an accepted and documented asymmetry (#263,
     closed). This test makes the gap verifiable instead of merely described: if
-    one day ``domanda`` appears here (or ``tipo_poi`` disappears), it must be
+    one day ``question`` appears here (or ``poi_type`` disappears), it must be
     updated together with the docstrings of
     ``BaselineRequest``/``ZoneNarrativeRequest``."""
     assert set(BaselineRequest.model_fields) == {
         "center",
         "radius_m",
-        "citta",
-        "zona",
-        "tipo_poi",
+        "city",
+        "zone",
+        "poi_type",
     }
 
 
@@ -1561,40 +1559,40 @@ def test_baseline_request_surface_is_circle_or_citta_zona_tipo_poi() -> None:
 def test_analyze_response_has_no_numeric_danger_scoring_field() -> None:
     """``/analyze`` response contract: no numeric danger scoring
     (_project.md §Vincoli). The numeric fields present
-    (``latenza_ms``/``tokens_input``/``tokens_output``) measure the cost and
+    (``latency_ms``/``tokens_input``/``tokens_output``) measure the cost and
     performance of the run, NOT the magnitude of danger: they are legitimate. A
     rating field added here would break the exact set.
 
-    ``contesto_hash`` (#242) is an opaque IDENTITY digest of the context, not a
+    ``context_hash`` (#242) is an opaque IDENTITY digest of the context, not a
     measure: it grades nothing and is not comparable by order.
 
-    ``zona_geo`` (#260) carries the coordinates of the geocoded zone (centre +
-    bbox), not a score: it only serves to re-centre the map. ``messaggio``
+    ``zone_geo`` (#260) carries the coordinates of the geocoded zone (centre +
+    bbox), not a score: it only serves to re-centre the map. ``message``
     is explanatory text, not a quantitative datum."""
     assert set(AnalyzeResponse.model_fields) == {
-        "citta",
-        "zona_normalizzata",
+        "city",
+        "normalized_zone",
         "poi",
         "risk_models",
-        "narrativa",
-        "narrativa_fonti",
+        "narrative",
+        "narrative_sources",
         "confidence_summary",
         "llm_used",
-        "latenza_ms",
+        "latency_ms",
         "tokens_input",
         "tokens_output",
         "repro",
         "cache_hit",
         "fallback",
-        "contesto_hash",
-        "zona_geo",
-        "messaggio",
-        "istat_attivo",
-        "istat_versione_dati",
-        "istat_frasi_scartate",
-        "narrativa_grezza",
-        "controllo_istat",
-        "poi_nel_prompt",
+        "context_hash",
+        "zone_geo",
+        "message",
+        "istat_enabled",
+        "istat_data_version",
+        "istat_discarded_sentences",
+        "raw_narrative",
+        "istat_check",
+        "pois_in_prompt",
     }
 
 
@@ -1637,33 +1635,33 @@ def test_istat_subtree_has_no_numeric_danger_scoring_field() -> None:
     published rates (O10), never serialized here. Empty ``model_computed_fields``:
     no ``@computed_field`` could bypass the exact set on the declared
     ``model_fields``."""
-    assert set(IstatPoi.model_fields) == {"cornice", "righe"}
+    assert set(IstatPoi.model_fields) == {"frame", "rows"}
     assert IstatPoi.model_computed_fields == {}
     assert set(IstatRow.model_fields) == {
-        "luogo_codice",
-        "luogo_nome",
-        "luogo_breve",
-        "luogo_tipo",
-        "voce",
-        "voce_label",
-        "anno",
-        "anno_confronto",
-        "delitti",
-        "delitti_confronto",
-        "tasso",
-        "tasso_sotto_soglia",
-        "tasso_italia",
-        "tasso_italia_sotto_soglia",
-        "variazione_pct",
-        "motivo_senza_variazione",
-        "rottura_2016",
-        "collegamenti",
+        "place_code",
+        "place_name",
+        "place_short",
+        "place_type",
+        "item",
+        "item_label",
+        "year",
+        "comparison_year",
+        "offences",
+        "comparison_offences",
+        "rate",
+        "rate_below_threshold",
+        "italy_rate",
+        "italy_rate_below_threshold",
+        "change_pct",
+        "no_change_reason",
+        "break_2016",
+        "links",
     }
     assert IstatRow.model_computed_fields == {}
     assert set(Link.model_fields) == {
         "hazard",
         "hazard_label_it",
-        "corrispondenza",
+        "match_kind",
     }
     assert Link.model_computed_fields == {}
 

@@ -14,8 +14,8 @@ from crime_risk_analyzer.zone_context_cache import MAX_ZONES, TTL_SECONDS, ZoneC
 def _ctx(zone: str) -> ZoneContext:
     """Minimal ZoneContext: the cache does not inspect the content."""
     return ZoneContext(
-        retrieval=cast(Any, {"citta": "Roma", "zona": zone, "pois": []}),
-        grounded=cast(Any, {"zona": zone, "validated_risks": []}),
+        retrieval=cast(Any, {"city": "Roma", "zone": zone, "pois": []}),
+        grounded=cast(Any, {"zone": zone, "validated_risks": []}),
     )
 
 
@@ -63,7 +63,7 @@ def test_get_returns_what_put_stored() -> None:
     cache.put("Roma", "Colosseo", _ctx("Colosseo"), now=0.0)
     got = cache.get("Roma", "Colosseo", now=1.0)
     assert got is not None
-    assert got["grounded"]["zona"] == "Colosseo"
+    assert got["grounded"]["zone"] == "Colosseo"
 
 
 def test_get_is_case_and_whitespace_insensitive() -> None:

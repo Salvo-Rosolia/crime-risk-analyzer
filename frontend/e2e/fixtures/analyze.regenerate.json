@@ -1,6 +1,6 @@
 {
-  "citta": "Roma",
-  "zona_normalizzata": "Colosseo",
+  "city": "Roma",
+  "normalized_zone": "Colosseo",
   "poi": [
     {
       "id": "r1",
@@ -53,20 +53,20 @@
       ]
     }
   ],
-  "narrativa": "Rigenerazione: la nuova generazione mostra un quadro più contenuto, con un solo rischio ancorato all'ontologia presso il Colosseo e uno di contesto presso l'Arco di Costantino.",
-  "narrativa_fonti": {
+  "narrative": "Rigenerazione: la nuova generazione mostra un quadro più contenuto, con un solo rischio ancorato all'ontologia presso il Colosseo e uno di contesto presso l'Arco di Costantino.",
+  "narrative_sources": {
     "overview": "Rigenerazione: quadro più contenuto, un solo rischio ancorato all'ontologia presso il Colosseo e un fattore di contesto presso l'Arco di Costantino.",
-    "ontologia": "Borseggio turistico ancora segnalato presso il Colosseo, ancorato all'ontologia.",
-    "contesto": "Scarsa illuminazione osservata presso l'Arco di Costantino, fattore di contesto ambientale.",
-    "speculativo": ""
+    "ontology": "Borseggio turistico ancora segnalato presso il Colosseo, ancorato all'ontologia.",
+    "context": "Scarsa illuminazione osservata presso l'Arco di Costantino, fattore di contesto ambientale.",
+    "speculative": ""
   },
   "confidence_summary": { "verificato": 1, "da_confermare": 1 },
   "llm_used": "claude-sonnet-4-6",
-  "latenza_ms": 1980,
+  "latency_ms": 1980,
   "tokens_input": 640,
   "tokens_output": 198,
   "repro": { "temperature": 0.2, "seed": 43, "prompt_hash": "def456" },
   "cache_hit": false,
   "fallback": false,
-  "contesto_hash": "e2e-contesto-regenerate"
+  "context_hash": "e2e-contesto-regenerate"
 }

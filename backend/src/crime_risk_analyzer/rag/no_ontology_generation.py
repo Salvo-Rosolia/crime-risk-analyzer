@@ -206,7 +206,7 @@ _POI_LIST_TITLE = "POI ELENCATI:"
 
 def _listed_pois(
     context_dict: dict[str, Any],
-    poi_nel_prompt: list[dict[str, Any]] | None,
+    pois_in_prompt: list[dict[str, Any]] | None,
 ) -> list[dict[str, Any]]:
     """The points that the ablated prompt lists, in the original order of the retrieval.
 
@@ -219,16 +219,16 @@ def _listed_pois(
     containers, not the dicts).
     """
     all_pois: list[dict[str, Any]] = list(context_dict.get("validated_risks", []))
-    if poi_nel_prompt is None:
+    if pois_in_prompt is None:
         return all_pois
-    kept = {id(poi) for poi in poi_nel_prompt}
+    kept = {id(poi) for poi in pois_in_prompt}
     return [poi for poi in all_pois if id(poi) in kept]
 
 
 def build_no_ontology_context_str(
     context_dict: dict[str, Any],
     *,
-    poi_nel_prompt: list[dict[str, Any]] | None = None,
+    pois_in_prompt: list[dict[str, Any]] | None = None,
 ) -> str:
     """Assembles the ``user_content`` of the ablated arm: zone + points only.
 
@@ -246,7 +246,7 @@ def build_no_ontology_context_str(
     No OWN truncation by token budget: here a point takes ONE line
     instead of a block of hazards, so the context stays under the allowance. The
     full arm instead on dense zones really truncates (about half of the
-    points in the evaluation zones): with ``poi_nel_prompt`` the caller passes
+    points in the evaluation zones): with ``pois_in_prompt`` the caller passes
     only the points that the full prompt kept (#349,
     :func:`~crime_risk_analyzer.rag.generation.zone_prompt_pois`), and the two
     prompts list the same set. The order stays the original one of the
@@ -256,12 +256,12 @@ def build_no_ontology_context_str(
     full arm (most hazards first) and the word "rilevanti" are ontological
     information, and would pass to the arm that must not have it.
     """
-    # ``zona`` comes from the user's request: same surface and same
+    # ``zone`` comes from the user's request: same surface and same
     # defence as the OSM names (#119), extended here by #244.
-    zona = normalize_untrusted_line(str(context_dict.get("zona", "")))
+    zone = normalize_untrusted_line(str(context_dict.get("zone", "")))
     n_totali = len(context_dict.get("validated_risks", []))
-    validated = _listed_pois(context_dict, poi_nel_prompt)
-    lines: list[str] = [f"ZONA: {zona}", ""]
+    validated = _listed_pois(context_dict, pois_in_prompt)
+    lines: list[str] = [f"ZONA: {zone}", ""]
     if len(validated) < n_totali:
         lines.extend(
             [_truncation_note(len(validated), n_totali, with_criterion=False), ""]
@@ -278,7 +278,7 @@ async def generate_no_ontology_analysis(
     context_dict: dict[str, Any],
     llm_client: _LLMClientLike,
     *,
-    poi_nel_prompt: list[dict[str, Any]] | None = None,
+    pois_in_prompt: list[dict[str, Any]] | None = None,
 ) -> GenerationResult:
     """Generates the narrative of the ablated arm from the validated context.
 
@@ -293,28 +293,28 @@ async def generate_no_ontology_analysis(
     ablated arm is another text, so the provenance distinguishes the two arms even
     downstream of the ``run_id``.
 
-    No user ``domanda``: the evaluation harness passes none and this
+    No user ``question``: the evaluation harness passes none and this
     path is not exposed by any route. Rule 9 stays in the prompt anyway
     (the OSM names are untrusted text that enters the context).
 
-    ``poi_nel_prompt`` (#349): the points to list in the prompt, i.e. those that the
+    ``pois_in_prompt`` (#349): the points to list in the prompt, i.e. those that the
     prompt of the full arm kept after the budget truncation. It changes
     only the ``user_content``: ``risk_models`` stay those of all the points, as
     in the response of the full arm. ``None`` = all the points. The ids of the
-    points actually listed return in ``GenerationResult.poi_nel_prompt``,
+    points actually listed return in ``GenerationResult.pois_in_prompt``,
     so the comparison verifies parity with the POIs of the full arm instead of
     presuming it.
     """
     user_content = build_no_ontology_context_str(
-        context_dict, poi_nel_prompt=poi_nel_prompt
+        context_dict, pois_in_prompt=pois_in_prompt
     )
 
     start = time.perf_counter()
     response = await llm_client.generate(NO_ONTOLOGY_SYSTEM_PROMPT, user_content)
-    latenza_ms = int((time.perf_counter() - start) * 1000)
+    latency_ms = int((time.perf_counter() - start) * 1000)
 
     return GenerationResult(
-        narrativa=response.text,
+        narrative=response.text,
         risk_models=_risk_models_from_context(context_dict),
         confidence_summary=ConfidenceSummary.model_validate(
             context_dict.get("confidence_summary", {})
@@ -322,14 +322,14 @@ async def generate_no_ontology_analysis(
         llm_used=response.llm_used,
         tokens_input=response.tokens_input,
         tokens_output=response.tokens_output,
-        latenza_ms=latenza_ms,
+        latency_ms=latency_ms,
         cache_hit=response.cache_hit,
         repro=Repro(
             temperature=response.temperature,
             seed=response.seed,
             prompt_hash=response.prompt_hash,
         ),
-        poi_nel_prompt=prompt_poi_ids(
-            _listed_pois(context_dict, poi_nel_prompt), context_format="per_poi"
+        pois_in_prompt=prompt_poi_ids(
+            _listed_pois(context_dict, pois_in_prompt), context_format="per_poi"
         ),
     )

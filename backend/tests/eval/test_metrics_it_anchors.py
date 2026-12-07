@@ -8,8 +8,8 @@ from crime_risk_analyzer.rag.generation import Repro, RiskItem, RiskModel
 
 def _response(narrativa: str) -> AnalyzeResponse:
     return AnalyzeResponse(
-        citta="Roma",
-        zona_normalizzata="Centro",
+        city="Roma",
+        normalized_zone="Centro",
         poi=[
             PoiOut(
                 id="1",
@@ -37,14 +37,14 @@ def _response(narrativa: str) -> AnalyzeResponse:
                 ],
             )
         ],
-        narrativa=narrativa,
+        narrative=narrativa,
         confidence_summary=ConfidenceSummary(verificato=1),
         llm_used="claude-x",
-        latenza_ms=10,
+        latency_ms=10,
         repro=Repro(temperature=0.0, seed=0, prompt_hash="h"),
         cache_hit=False,
-        contesto_hash="h-ctx",
-        zona_geo=GeoZone(
+        context_hash="h-ctx",
+        zone_geo=GeoZone(
             lat=41.0,
             lon=12.0,
             bbox_min_lat=40.9,

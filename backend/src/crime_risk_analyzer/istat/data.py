@@ -30,6 +30,8 @@ __all__ = [
     "IstatDataError",
     "OffencesFile",
     "Place",
+    "PLACE_TYPE_FROM_FILE",
+    "FilePlaceType",
     "PlaceType",
     "YearValue",
     "clear_cache",
@@ -51,7 +53,16 @@ ITALY_CODE = "IT"
 #: a risk (D10).
 TOTAL_ITEM = "TOT"
 
-PlaceType = Literal["comune", "provincia"]
+PlaceType = Literal["municipality", "province"]
+
+#: Place types as written in the files (``luoghi.json``, the uploaded boundaries): the
+#: on-disk values stay Italian (renamed by #569), and are translated to
+#: :data:`PlaceType` when read.
+FilePlaceType = Literal["comune", "provincia"]
+PLACE_TYPE_FROM_FILE: dict[FilePlaceType, PlaceType] = {
+    "comune": "municipality",
+    "provincia": "province",
+}
 
 
 class IstatDataError(Exception):
@@ -92,7 +103,7 @@ class OffencesFile(BaseModel):
 
 class _PlaceRecord(BaseModel):
     codice: str
-    tipo: PlaceType
+    tipo: FilePlaceType
     nome: str
     nome_breve: str
     provincia: str | None = None
@@ -154,7 +165,7 @@ def load_data(directory: Path | None = None) -> IstatData:
         places = tuple(
             Place(
                 codice=r.codice,
-                tipo=r.tipo,
+                tipo=PLACE_TYPE_FROM_FILE[r.tipo],
                 nome=r.nome,
                 nome_breve=r.nome_breve,
                 provincia=r.provincia,
@@ -162,7 +173,10 @@ def load_data(directory: Path | None = None) -> IstatData:
                 punto_interno=r.punto_interno,
                 confine=boundary_from_geojson(r.geometria),
             )
-            for r in sorted(places_file.luoghi, key=lambda r: (r.tipo, r.codice))
+            for r in sorted(
+                places_file.luoghi,
+                key=lambda r: (PLACE_TYPE_FROM_FILE[r.tipo], r.codice),
+            )
         )
     except (OSError, ValueError) as exc:
         raise IstatDataError(f"dati ISTAT non caricabili da {base}: {exc}") from exc

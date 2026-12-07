@@ -50,21 +50,21 @@ function emitCircle(f: ComponentFixture<App>, circle: Circle | null): void {
 const nextMacrotask = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const emptyResp: AnalyzeResponse = {
-  citta: 'Roma',
-  zona_normalizzata: 'Centro',
+  city: 'Roma',
+  normalized_zone: 'Centro',
   poi: [],
   risk_models: [],
-  narrativa: '',
-  narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+  narrative: '',
+  narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
   confidence_summary: { verificato: 0, da_confermare: 0 },
   llm_used: '',
-  latenza_ms: 0,
+  latency_ms: 0,
   tokens_input: 0,
   tokens_output: 0,
   repro: { temperature: 0, seed: 0, prompt_hash: '' },
   cache_hit: false,
   fallback: false,
-  contesto_hash: 'h-ctx',
+  context_hash: 'h-ctx',
 };
 
 describe('App shell', () => {
@@ -146,7 +146,7 @@ describe('App shell', () => {
     expect(f.nativeElement.querySelector('cra-poi-panel')).toBeTruthy();
   });
 
-  it('ACCEPTANCE: RESULTS state with narrativa_fonti populated shows overview + one tab per source (≥2) in the narrative-sheet', async () => {
+  it('ACCEPTANCE: RESULTS state with narrative_sources populated shows overview + one tab per source (≥2) in the narrative-sheet', async () => {
     const respWithNarrativeSources: AnalyzeResponse = {
       ...emptyResp,
       risk_models: [
@@ -171,11 +171,11 @@ describe('App shell', () => {
           ],
         },
       ],
-      narrativa_fonti: {
+      narrative_sources: {
         overview: 'Sintesi generale della zona per il test di integrazione.',
-        ontologia: 'Prosa ancorata alla ontologia formale per il Colosseo.',
-        contesto: 'Prosa dal contesto ambientale osservato in zona.',
-        speculativo: '',
+        ontology: 'Prosa ancorata alla ontologia formale per il Colosseo.',
+        context: 'Prosa dal contesto ambientale osservato in zona.',
+        speculative: '',
       },
     };
     const f = TestBed.createComponent(App);
@@ -521,8 +521,8 @@ describe('App shell', () => {
     await store.startAnalysis({ kind: 'circle', center: center, radiusM: 300 }, 'di sera?');
     f.detectChanges();
     expect(store.fullData()?.poi).toHaveLength(1);
-    // #318: city/zone in lastQuery are the labels RESOLVED from the response (emptyResp.citta/
-    // zona_normalizzata), not a typed text — the area and the question are instead those
+    // #318: city/zone in lastQuery are the labels RESOLVED from the response (emptyResp.city/
+    // normalized_zone), not a typed text — the area and the question are instead those
     // of the original action, the pair that "Rigenera" must relaunch identically.
     expect(store.lastQuery()).toEqual({
       area: { kind: 'circle', center, radiusM: 300 },
@@ -896,8 +896,8 @@ describe('App shell', () => {
       const romaCenter = { lat: 41.89, lon: 12.49 };
       api.analyze.mockResolvedValueOnce({
         ...emptyResp,
-        citta: 'Roma',
-        zona_normalizzata: 'Colosseo',
+        city: 'Roma',
+        normalized_zone: 'Colosseo',
       });
       await store.startAnalysis({ kind: 'circle', center: romaCenter, radiusM: 300 }, null);
       f.detectChanges();
@@ -912,8 +912,8 @@ describe('App shell', () => {
       const milanoCenter = { lat: 45.46, lon: 9.19 };
       api.analyzeBaseline.mockResolvedValueOnce({
         ...emptyResp,
-        citta: 'Milano',
-        zona_normalizzata: 'Duomo',
+        city: 'Milano',
+        normalized_zone: 'Duomo',
       });
       await store.startBaselineAnalysis({
         area: { kind: 'circle', center: milanoCenter, radiusM: 500 },
@@ -928,14 +928,14 @@ describe('App shell', () => {
       modeButtonsAfter.find((b) => b.textContent?.trim() === 'Completo')!.click();
       f.detectChanges();
       expect(store.screen()).toBe('RESULTS');
-      expect(store.fullData()?.citta).toBe('Roma');
+      expect(store.fullData()?.city).toBe('Roma');
 
       // 4) Rigenera must relaunch /analyze for the center of Roma, NEVER for that of Milano
       const startAnalysisSpy = jest.spyOn(store, 'startAnalysis');
       api.analyze.mockResolvedValueOnce({
         ...emptyResp,
-        citta: 'Roma',
-        zona_normalizzata: 'Colosseo',
+        city: 'Roma',
+        normalized_zone: 'Colosseo',
       });
       (f.nativeElement.querySelector('.cra-btn-regen') as HTMLElement).click();
 
@@ -1084,15 +1084,15 @@ describe('App shell', () => {
   describe('narrative of the selected POI (#197)', () => {
     const zoneResp: AnalyzeResponse = {
       ...emptyResp,
-      // #318: zona_normalizzata is resolved by the BACKEND from the circle, not typed — here it is a
+      // #318: normalized_zone is resolved by the BACKEND from the circle, not typed — here it is a
       // literal of the response fixture, not an argument of startAnalysis.
-      zona_normalizzata: 'Colosseo',
-      narrativa: 'panoramica di zona',
-      narrativa_fonti: {
+      normalized_zone: 'Colosseo',
+      narrative: 'panoramica di zona',
+      narrative_sources: {
         overview: 'panoramica di zona',
-        ontologia: '',
-        contesto: '',
-        speculativo: '',
+        ontology: '',
+        context: '',
+        speculative: '',
       },
       poi: [
         {
@@ -1111,12 +1111,12 @@ describe('App shell', () => {
 
     const poiResp: PoiNarrativeResponse = {
       poi_id: 'poi-1',
-      narrativa: 'ritratto del punto',
-      narrativa_fonti: {
+      narrative: 'ritratto del punto',
+      narrative_sources: {
         overview: 'ritratto del punto',
-        ontologia: '',
-        contesto: '',
-        speculativo: '',
+        ontology: '',
+        context: '',
+        speculative: '',
       },
       // The BE ALWAYS returns exactly one RiskModel, that of the requested POI
       // (`poi_narrative.run_poi_narrative`): the fixture must respect it.
@@ -1137,7 +1137,7 @@ describe('App shell', () => {
       ],
       tokens_input: 10,
       tokens_output: 20,
-      latenza_ms: 100,
+      latency_ms: 100,
       repro: { temperature: 0, seed: 0, prompt_hash: 'h' },
       fallback: false,
     };
@@ -1149,11 +1149,11 @@ describe('App shell', () => {
      * here the interest is all in the POI narrative, not in the zone one.
      */
     const zoneNarrativeResp: ZoneNarrativeResponse = {
-      narrativa: zoneResp.narrativa ?? '',
-      narrativa_fonti: zoneResp.narrativa_fonti,
+      narrative: zoneResp.narrative ?? '',
+      narrative_sources: zoneResp.narrative_sources,
       tokens_input: 0,
       tokens_output: 0,
-      latenza_ms: 0,
+      latency_ms: 0,
       repro: { temperature: 0, seed: 0, prompt_hash: '' },
       fallback: zoneResp.fallback,
       llm_used: zoneResp.llm_used,
@@ -1202,7 +1202,7 @@ describe('App shell', () => {
         'Roma',
         'Colosseo',
         'poi-1',
-        zoneResp.contesto_hash,
+        zoneResp.context_hash,
       );
       expect(f.nativeElement.textContent).toContain('ritratto del punto');
       expect(f.nativeElement.textContent).not.toContain('panoramica di zona');
@@ -1277,7 +1277,7 @@ describe('App shell', () => {
 
     it('the LLM fallback on the point is declared instead of leaving the panel mute', async () => {
       const f = await analyzed();
-      api.poiNarrative.mockResolvedValue({ ...poiResp, narrativa: '', fallback: true });
+      api.poiNarrative.mockResolvedValue({ ...poiResp, narrative: '', fallback: true });
       (f.nativeElement.querySelector('.cra-poi-card') as HTMLElement).click();
       await f.whenStable();
       f.detectChanges();
@@ -1517,7 +1517,7 @@ describe('App shell', () => {
       const mapDebugEl = f.debugElement.query(By.directive(MapComponent));
       const flyToSpy = jest.spyOn(mapDebugEl.componentInstance, 'flyTo');
       // Same shape as the real backend response for "no result" (main.py:geocode,
-      // HTTPException(404, detail="luogo non trovato") — STRING `detail`, not `{messaggio}`):
+      // HTTPException(404, detail="luogo non trovato") — STRING `detail`, not `{message}`):
       // errorMessage() does not unpack it and falls back to the generic fallback passed by onGoToPlace.
       api.geocodePlace.mockRejectedValue(
         new HttpErrorResponse({ status: 404, error: { detail: 'luogo non trovato' } }),
@@ -1551,8 +1551,8 @@ describe('App shell', () => {
           status: 503,
           error: {
             detail: {
-              errore: 'geocoding_non_disponibile',
-              messaggio: 'Servizio di geocoding non raggiungibile.',
+              error_code: 'geocoding_unavailable',
+              message: 'Servizio di geocoding non raggiungibile.',
             },
           },
         }),
@@ -1635,7 +1635,7 @@ describe('App shell', () => {
       const mapDebugEl = f.debugElement.query(By.directive(MapComponent));
       const flyToSpy = jest.spyOn(mapDebugEl.componentInstance, 'flyTo');
       // Real shape of a pydantic validation error: `detail` is a LIST, not an object with
-      // `messaggio` — `errorMessage` does not unpack it (rightly: it would be a long technical text).
+      // `message` — `errorMessage` does not unpack it (rightly: it would be a long technical text).
       api.geocodePlace.mockRejectedValue(
         new HttpErrorResponse({
           status: 422,
@@ -1675,7 +1675,7 @@ describe('App shell', () => {
       const flyToSpy = jest.spyOn(mapDebugEl.componentInstance, 'flyTo');
       // HttpClient, when the body is not valid JSON (e.g. the `index.html` HTML served by a
       // missing proxy), builds an HttpErrorResponse with status 200 but `ok: false` and
-      // `error` = the parsing error — no unpackable `detail.messaggio`, and the status is not
+      // `error` = the parsing error — no unpackable `detail.message`, and the status is not
       // 404: it must never fall on "Luogo non trovato".
       api.geocodePlace.mockRejectedValue(
         new HttpErrorResponse({

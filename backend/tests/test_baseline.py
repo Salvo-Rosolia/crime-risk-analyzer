@@ -26,9 +26,9 @@ _BANK = PoiRiskProfile(
 )
 
 
-def _pois(citta: str) -> list[Poi]:
+def _pois(city: str) -> list[Poi]:
     return [
-        make_poi(id="1", citta=citta),
+        make_poi(id="1", citta=city),
         make_poi(
             id="2",
             name="Bar Roma",
@@ -36,7 +36,7 @@ def _pois(citta: str) -> list[Poi]:
             lon=12.50,
             osm_tags="amenity=bar",
             ontology_class="GenericUrbanPOI",
-            citta=citta,
+            citta=city,
         ),
     ]
 
@@ -49,17 +49,17 @@ def _patch_io(monkeypatch: pytest.MonkeyPatch) -> None:
     """Patch only the I/O that the circle path (#318) really goes through.
 
     With the circle ``geocode_zone`` is not called (it is only called in the
-    citta + zona mode): ``resolve_circle`` always passes its own ``geo_source``.
-    The citta/zona label comes from ``area_search.reverse_geocode_label`` (reverse
+    city + zone mode): ``resolve_circle`` always passes its own ``geo_source``.
+    The city/zone label comes from ``area_search.reverse_geocode_label`` (reverse
     geocode of the center); the bbox comes from ``bbox_from_circle`` (pure, no
     I/O) -- so only the label has to be simulated here.
     """
     monkeypatch.setattr(area_search, "reverse_geocode_label", _fake_reverse_geocode)
 
     async def _fake_fetch(
-        bbox: object, citta: str, *args: object, **kwargs: object
+        bbox: object, city: str, *args: object, **kwargs: object
     ) -> list[Poi]:
-        return _pois(citta)
+        return _pois(city)
 
     monkeypatch.setattr(retrieval, "fetch_pois", _fake_fetch)
 
@@ -81,7 +81,7 @@ def test_baseline_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["narrativa"] == ""
+    assert body["narrative"] == ""
     assert body["llm_used"] == ""
     assert body["fallback"] is False
     assert [p["confidence"] for p in body["poi"]] == ["verificato", None]
@@ -91,10 +91,10 @@ def test_baseline_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_baseline_reports_reverse_geocoded_city(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """#318: the ``citta`` in the response is the one from the reverse geocode of the
+    """#318: the ``city`` in the response is the one from the reverse geocode of the
     center.
 
-    There is no allowlist anymore (already removed by #191) nor a ``citta`` field
+    There is no allowlist anymore (already removed by #191) nor a ``city`` field
     in the request: it checks that ``center.lat``/``center.lon`` reach
     ``reverse_geocode_label`` and that the returned label ends up in the response.
     """
@@ -105,9 +105,9 @@ def test_baseline_reports_reverse_geocoded_city(
         return ("Acireale", "Centro")
 
     async def _fake_fetch(
-        bbox: object, citta: str, *args: object, **kwargs: object
+        bbox: object, city: str, *args: object, **kwargs: object
     ) -> list[Poi]:
-        return _pois(citta)
+        return _pois(city)
 
     monkeypatch.setattr(area_search, "reverse_geocode_label", _recording_reverse)
     monkeypatch.setattr(retrieval, "fetch_pois", _fake_fetch)
@@ -119,7 +119,7 @@ def test_baseline_reports_reverse_geocoded_city(
         ),
     )
     assert resp.status_code == 200
-    assert resp.json()["citta"] == "Acireale"
+    assert resp.json()["city"] == "Acireale"
     assert seen == [(37.61, 15.16)]
 
 
@@ -129,7 +129,7 @@ def test_baseline_rejects_out_of_range_radius(
     """radius_m outside [search_radius_min_m, search_radius_max_m] -> 422 (#318).
 
     Pydantic validation before any I/O, like the old ``max_length=100`` limit on
-    ``citta`` (removed together with the field): a malformed body must reach
+    ``city`` (removed together with the field): a malformed body must reach
     neither the reverse geocode nor Overpass.
     """
     _patch_io(monkeypatch)
@@ -143,10 +143,10 @@ def test_baseline_rejects_out_of_range_radius(
     assert resp.status_code == 422
 
 
-def _pois_by_radius(citta: str) -> list[Poi]:
+def _pois_by_radius(city: str) -> list[Poi]:
     """One POI at the exact center of the request + one more than a km away (#318)."""
     return [
-        make_poi(id="vicino", citta=citta),
+        make_poi(id="vicino", citta=city),
         make_poi(
             id="lontano",
             name="Bar Roma",
@@ -154,7 +154,7 @@ def _pois_by_radius(citta: str) -> list[Poi]:
             lon=12.50,
             osm_tags="amenity=bar",
             ontology_class="GenericUrbanPOI",
-            citta=citta,
+            citta=city,
         ),
     ]
 
@@ -175,9 +175,9 @@ def test_baseline_radius_m_really_reaches_the_geospatial_filter(
     monkeypatch.setattr(area_search, "reverse_geocode_label", _fake_reverse_geocode)
 
     async def _fake_fetch(
-        bbox: object, citta: str, *args: object, **kwargs: object
+        bbox: object, city: str, *args: object, **kwargs: object
     ) -> list[Poi]:
-        return _pois_by_radius(citta)
+        return _pois_by_radius(city)
 
     monkeypatch.setattr(retrieval, "fetch_pois", _fake_fetch)
     resp = cast(
@@ -213,16 +213,16 @@ def test_baseline_zone_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
     assert resp.status_code == 422
 
 
-def test_baseline_accepts_citta_and_zona(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_baseline_accepts_city_and_zone(monkeypatch: pytest.MonkeyPatch) -> None:
     """The baseline accepts the same second mode as ``/analyze``.
 
     The two arms of the ablation must be able to analyze the same area chosen in
-    the same way: the bbox comes from ``geocode_zone`` on (zona, citta).
+    the same way: the bbox comes from ``geocode_zone`` on (zone, city).
     """
     calls: list[tuple[str, str]] = []
 
-    def _fake_geocode_zone(zona: str, citta: str) -> GeoResult:
-        calls.append((zona, citta))
+    def _fake_geocode_zone(zone: str, city: str) -> GeoResult:
+        calls.append((zone, city))
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
     monkeypatch.setattr(area_search, "geocode_zone", _fake_geocode_zone)
@@ -231,12 +231,12 @@ def test_baseline_accepts_citta_and_zona(monkeypatch: pytest.MonkeyPatch) -> Non
         httpx.Response,
         _client().post(  # pyright: ignore[reportUnknownMemberType]
             "/analyze/baseline",
-            json={"citta": "Roma", "zona": "Colosseo"},
+            json={"city": "Roma", "zone": "Colosseo"},
         ),
     )
     assert resp.status_code == 200
     assert calls == [("Colosseo", "Roma")]
-    assert resp.json()["citta"] == "Roma"
+    assert resp.json()["city"] == "Roma"
 
 
 def test_baseline_overpass_down(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -278,11 +278,11 @@ def test_baseline_zero_pois(monkeypatch: pytest.MonkeyPatch) -> None:
         "verificato": 0,
         "da_confermare": 0,
     }
-    assert body["narrativa"] == ""
+    assert body["narrative"] == ""
     assert body["fallback"] is False
 
 
-def test_baseline_filters_by_tipo_poi(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_baseline_filters_by_poi_type(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_io(monkeypatch)
     client = _client()
     base = cast(
@@ -299,14 +299,14 @@ def test_baseline_filters_by_tipo_poi(monkeypatch: pytest.MonkeyPatch) -> None:
             json={
                 "center": {"lat": 41.89, "lon": 12.49},
                 "radius_m": 2000.0,
-                "tipo_poi": "Bank",
+                "poi_type": "Bank",
             },
         ),
     )
     assert base.status_code == 200
     assert filtered.status_code == 200
-    # tipo_poi is now WIRED server-side (#119): without a filter both classes, with
-    # tipo_poi=Bank only the POIs of TERMINUS class "Bank" (no GenericUrbanPOI).
+    # poi_type is now WIRED server-side (#119): without a filter both classes, with
+    # poi_type=Bank only the POIs of TERMINUS class "Bank" (no GenericUrbanPOI).
     assert [p["ontology_class"] for p in base.json()["poi"]] == [
         "Bank",
         "GenericUrbanPOI",
@@ -316,9 +316,9 @@ def test_baseline_filters_by_tipo_poi(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [m["poi"] for m in filtered.json()["risk_models"]] == ["Banca A"]
 
 
-@pytest.mark.parametrize("tipo_poi", ["bank", "  BANK ", "Banca", "banca"])
-def test_baseline_tipo_poi_is_normalized_to_canonical_class(
-    monkeypatch: pytest.MonkeyPatch, tipo_poi: str
+@pytest.mark.parametrize("poi_type", ["bank", "  BANK ", "Banca", "banca"])
+def test_baseline_poi_type_is_normalized_to_canonical_class(
+    monkeypatch: pytest.MonkeyPatch, poi_type: str
 ) -> None:
     """#143: the free-text field of the UI must not give a silent empty list.
 
@@ -333,7 +333,7 @@ def test_baseline_tipo_poi_is_normalized_to_canonical_class(
             json={
                 "center": {"lat": 41.89, "lon": 12.49},
                 "radius_m": 2000.0,
-                "tipo_poi": tipo_poi,
+                "poi_type": poi_type,
             },
         ),
     )
@@ -341,9 +341,9 @@ def test_baseline_tipo_poi_is_normalized_to_canonical_class(
     assert [p["ontology_class"] for p in resp.json()["poi"]] == ["Bank"]
 
 
-@pytest.mark.parametrize("tipo_poi", ["", "   "])
-def test_baseline_blank_tipo_poi_is_no_filter(
-    monkeypatch: pytest.MonkeyPatch, tipo_poi: str
+@pytest.mark.parametrize("poi_type", ["", "   "])
+def test_baseline_blank_poi_type_is_no_filter(
+    monkeypatch: pytest.MonkeyPatch, poi_type: str
 ) -> None:
     _patch_io(monkeypatch)
     resp = cast(
@@ -353,7 +353,7 @@ def test_baseline_blank_tipo_poi_is_no_filter(
             json={
                 "center": {"lat": 41.89, "lon": 12.49},
                 "radius_m": 2000.0,
-                "tipo_poi": tipo_poi,
+                "poi_type": poi_type,
             },
         ),
     )
@@ -364,7 +364,7 @@ def test_baseline_blank_tipo_poi_is_no_filter(
     ]
 
 
-def test_baseline_unknown_tipo_poi_is_422_before_any_io(
+def test_baseline_unknown_poi_type_is_422_before_any_io(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """#143: unknown type -> 422 in the domain error format, not [].
@@ -374,7 +374,7 @@ def test_baseline_unknown_tipo_poi_is_422_before_any_io(
     """
 
     def _boom(*args: object, **kwargs: object) -> object:
-        raise AssertionError("no I/O expected on an invalid tipo_poi")
+        raise AssertionError("no I/O expected on an invalid poi_type")
 
     monkeypatch.setattr(area_search, "reverse_geocode_label", _boom)
     monkeypatch.setattr(retrieval, "fetch_pois", _boom)
@@ -385,15 +385,15 @@ def test_baseline_unknown_tipo_poi_is_422_before_any_io(
             json={
                 "center": {"lat": 41.89, "lon": 12.49},
                 "radius_m": 2000.0,
-                "tipo_poi": " xyz ",
+                "poi_type": " xyz ",
             },
         ),
     )
     assert resp.status_code == 422
     assert resp.json() == {
         "detail": {
-            "errore": "tipo_poi_non_riconosciuto",
-            "messaggio": "Tipo POI non riconosciuto: 'xyz'",
+            "error_code": "poi_type_unrecognized",
+            "message": "Tipo POI non riconosciuto: 'xyz'",
         }
     }
 
@@ -403,17 +403,17 @@ async def test_run_baseline_threads_geo_source(
 ) -> None:
     """#169: geo_source passed to run_baseline reaches retrieve (no geocode)."""
 
-    def _boom_geocode(zona: str, citta: str) -> GeoResult:
+    def _boom_geocode(zone: str, city: str) -> GeoResult:
         raise AssertionError("geocode_zone must not be called with geo_source")
 
     monkeypatch.setattr(retrieval, "geocode_zone", _boom_geocode)
     seen: list[tuple[str, str]] = []
 
-    async def _geo(citta: str, zona: str) -> GeoResult:
-        seen.append((citta, zona))
+    async def _geo(city: str, zone: str) -> GeoResult:
+        seen.append((city, zone))
         return GeoResult(lat=0.0, lon=0.0, bbox=Bbox(0.0, 0.0, 0.0, 0.0))
 
-    async def _pois(bbox: Bbox, citta: str) -> list[Poi]:
+    async def _pois(bbox: Bbox, city: str) -> list[Poi]:
         return []
 
     await run_baseline(

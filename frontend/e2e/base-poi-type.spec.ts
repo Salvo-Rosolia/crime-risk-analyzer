@@ -11,7 +11,7 @@ import error422PoiType from './fixtures/error-422-tipo-poi.json';
  * Railway_station"), which the backend compared exactly and case-sensitively, giving a silent
  * empty list on an unrecognized value (e.g. "banca" or "railway_station"). The select populates the
  * options from `GET /poi-types` (IT labels, values = canonical ontology_class) and the body of
- * `/analyze/baseline` carries `tipo_poi` ONLY when the user chose something other than
+ * `/analyze/baseline` carries `poi_type` ONLY when the user chose something other than
  * "Tutti i tipi".
  */
 test.describe('BASE state: "Tipo POI" select populated from /poi-types', () => {
@@ -51,12 +51,12 @@ test.describe('BASE state: "Tipo POI" select populated from /poi-types', () => {
     });
     await S.baseSubmitButton(page).click();
     await expect(S.baseTableRows(page)).toHaveCount(2);
-    expect(body).not.toHaveProperty('tipo_poi');
+    expect(body).not.toHaveProperty('poi_type');
   });
 });
 
 test.describe('BASE state: "Tipo POI" select submit', () => {
-  test('with "Tutti i tipi" selected (default) the /analyze/baseline body does not carry tipo_poi', async ({
+  test('with "Tutti i tipi" selected (default) the /analyze/baseline body does not carry poi_type', async ({
     page,
   }) => {
     let body: unknown;
@@ -71,7 +71,7 @@ test.describe('BASE state: "Tipo POI" select submit', () => {
     await S.baseSubmitButton(page).click();
 
     await expect(S.baseTableRows(page)).toHaveCount(2);
-    expect(body).not.toHaveProperty('tipo_poi');
+    expect(body).not.toHaveProperty('poi_type');
   });
 
   test('selecting a type sends the canonical ontology_class (not the Italian label)', async ({
@@ -91,7 +91,7 @@ test.describe('BASE state: "Tipo POI" select submit', () => {
     await S.baseSubmitButton(page).click();
 
     await expect(S.baseTableRows(page)).toHaveCount(2);
-    expect(body).toMatchObject({ tipo_poi: poiTypesFixture[1].ontology_class });
+    expect(body).toMatchObject({ poi_type: poiTypesFixture[1].ontology_class });
   });
 });
 
@@ -105,7 +105,7 @@ test.describe('BASE state: 422 "Tipo POI non riconosciuto" (defensive finding, #
     await S.modeToggleButton(page, 'base').click();
     await S.baseSubmitButton(page).click();
 
-    await expect(S.baseServerError(page)).toHaveText(error422PoiType.detail.messaggio);
+    await expect(S.baseServerError(page)).toHaveText(error422PoiType.detail.message);
 
     // The form stays unchanged and reusable after the error (same guarantee as base-regenerate):
     // a retry after choosing "Tutti i tipi" still calls /analyze/baseline.

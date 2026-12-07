@@ -265,7 +265,7 @@ class Poi(TypedDict):
     #: from collapsing onto the same id (#265).
     #: It is the key by which risks are attributed to the POI (#255) and it enters
     #: ``context_fingerprint.fingerprint()`` — changing its format alters
-    #: every ``contesto_hash`` produced from that moment on.
+    #: every ``context_hash`` produced from that moment on.
     #: Since #371 an id identifies an object of the sample, not each of its mappings:
     #: when a way repeats a homonymous, nearby multipolygon relation only
     #: ``"relation/…"`` comes out, and the way appears in no sample.
@@ -275,6 +275,8 @@ class Poi(TypedDict):
     lon: float
     osm_tags: str
     ontology_class: str
+    #: Name of the city. Kept as ``citta``: it is the key written in the snapshot files
+    #: on disk (on-disk formats are renamed by #569, not by the API contract).
     citta: str
 
 
@@ -445,7 +447,7 @@ def _coords(element: Mapping[str, object]) -> tuple[float, float] | None:
     return float(lat), float(lon)
 
 
-def _to_poi(element: Mapping[str, object], citta: str) -> Poi | None:
+def _to_poi(element: Mapping[str, object], city: str) -> Poi | None:
     """Converts an Overpass element into :class:`Poi`, or ``None`` if unusable.
 
     Discards elements without tags, without coordinates or without ``type``.
@@ -477,11 +479,11 @@ def _to_poi(element: Mapping[str, object], citta: str) -> Poi | None:
         lon=lon,
         osm_tags=osm_tag,
         ontology_class=current_osm().map(osm_tag),
-        citta=citta,
+        citta=city,
     )
 
 
-def _parse_elements(payload: object, citta: str) -> list[Poi]:
+def _parse_elements(payload: object, city: str) -> list[Poi]:
     """Maps ALL the ``elements`` of an Overpass response into POIs.
 
     No cut here (#254): this function produces the candidate pool, and
@@ -519,7 +521,7 @@ def _parse_elements(payload: object, citta: str) -> list[Poi]:
         element_key = (str(element_map.get("type", "")), str(element_map.get("id", "")))
         if element_key in seen:
             continue
-        poi = _to_poi(element_map, citta)
+        poi = _to_poi(element_map, city)
         if poi is not None:
             seen.add(element_key)
             # ``_to_poi`` has already verified that ``tags`` is a Mapping.
@@ -834,7 +836,7 @@ def _wait_before_retry(
 
 async def fetch_pois(
     bbox: Bbox,
-    citta: str,
+    city: str,
     osm_selectors: Iterable[str] | None = None,
     *,
     overpass_url: str = DEFAULT_OVERPASS_URL,
@@ -874,7 +876,7 @@ async def fetch_pois(
     """
     payload, _ = await _fetch_payload(
         bbox,
-        citta,
+        city,
         osm_selectors,
         overpass_url=overpass_url,
         fallback_urls=fallback_urls,
@@ -882,12 +884,12 @@ async def fetch_pois(
         sleep=sleep,
         rand=rand,
     )
-    return select_pois(_parse_elements(payload, citta), bbox.center())
+    return select_pois(_parse_elements(payload, city), bbox.center())
 
 
 async def fetch_pois_with_cut(
     bbox: Bbox,
-    citta: str,
+    city: str,
     osm_selectors: Iterable[str] | None = None,
     *,
     overpass_url: str = DEFAULT_OVERPASS_URL,
@@ -913,7 +915,7 @@ async def fetch_pois_with_cut(
     """
     payload, answered_by = await _fetch_payload(
         bbox,
-        citta,
+        city,
         osm_selectors,
         overpass_url=overpass_url,
         fallback_urls=fallback_urls,
@@ -923,7 +925,7 @@ async def fetch_pois_with_cut(
     )
     # The candidate pool arrives complete; the choice of the MAX_POIS that come out is
     # by proximity to the centre of the queried area, with per-class cap (#254).
-    pois = select_pois(_parse_elements(payload, citta), bbox.center())
+    pois = select_pois(_parse_elements(payload, city), bbox.center())
     return pois, _osm_cut(payload, answered_by)
 
 
@@ -1072,7 +1074,7 @@ async def _run_attempts(
 
 async def _fetch_payload(
     bbox: Bbox,
-    citta: str,
+    city: str,
     osm_selectors: Iterable[str] | None,
     *,
     overpass_url: str,

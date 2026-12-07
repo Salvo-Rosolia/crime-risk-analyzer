@@ -4,9 +4,9 @@ The three HTTP responses that expose a narrative -- ``AnalyzeResponse``
 (:mod:`~crime_risk_analyzer.orchestrator`), ``ZoneNarrativeResponse``
 (:mod:`~crime_risk_analyzer.analyze_narrative`) and ``PoiNarrativeResponse``
 (:mod:`~crime_risk_analyzer.poi_narrative`) -- report the SAME three observables
-about the ISTAT switch: whether the prompt used them (``istat_attivo``), which
-version of the data (``istat_versione_dati``) and how many sentences the figures
-check discarded (``istat_frasi_scartate``).
+about the ISTAT switch: whether the prompt used them (``istat_enabled``), which
+version of the data (``istat_data_version``) and how many sentences the figures
+check discarded (``istat_discarded_sentences``).
 
 Before this module the three ``Field`` definitions were copied identically in
 three different files: a future divergence (description, default or constraint
@@ -22,7 +22,7 @@ response) and is importable from all three without cycles: the ``istat`` package
 depends only on ``models.geo``/``i18n.terminus_labels``, never on
 ``orchestrator``/``analyze_narrative``/``poi_narrative``/``rag.*``.
 
-``narrativa_grezza``/``controllo_istat`` (harness only, ``exclude=True``) are NOT
+``raw_narrative``/``istat_check`` (harness only, ``exclude=True``) are NOT
 part of this base: they stay only on ``AnalyzeResponse``, the only one of the
 three responses that exposes them.
 """
@@ -37,16 +37,16 @@ __all__ = ["IstatResponseFields"]
 class IstatResponseFields(BaseModel):
     """Common base of the three ISTAT fields exposed by responses with a narrative."""
 
-    istat_attivo: bool = Field(
+    istat_enabled: bool = Field(
         default=False,
         description=(
             "True se la narrativa e' stata scritta coi dati ISTAT nel prompt (#345)."
         ),
     )
-    istat_versione_dati: str | None = Field(
+    istat_data_version: str | None = Field(
         default=None, description="Data di estrazione dei dati ISTAT usati (#345)."
     )
-    istat_frasi_scartate: int = Field(
+    istat_discarded_sentences: int = Field(
         default=0,
         ge=0,
         description=(

@@ -198,7 +198,7 @@ def resolve_selection(
         with_item = [
             r
             for r in rows
-            if r.voce != TOTAL_ITEM and _key(r.voce_label) == _key(g.voce)
+            if r.item != TOTAL_ITEM and _key(r.item_label) == _key(g.voce)
         ]
         if not with_item:
             item_not_in_block += 1
@@ -206,7 +206,7 @@ def resolve_selection(
         linked = [
             (r, c)
             for r in with_item
-            for c in r.collegamenti
+            for c in r.links
             if _key(c.hazard_label_it) == _key(g.rischio)
         ]
         if not linked:
@@ -214,7 +214,7 @@ def resolve_selection(
             continue
         new = 0
         for row, c in linked:
-            key = (row.luogo_codice, row.voce, c.hazard)
+            key = (row.place_code, row.item, c.hazard)
             if key in seen:
                 continue
             seen.add(key)
@@ -251,12 +251,12 @@ def compose_sentence(selection: IstatSelection) -> str | None:
         parts.append(f"un {COMPARISON_WORDING[kind]}")
     direction = variation_direction(row)
     if direction is not None:
-        parts.append(f"un andamento {direction} dal {row.anno_confronto}")
+        parts.append(f"un andamento {direction} dal {row.comparison_year}")
     if not parts:
         return None
     return (
-        f"Secondo i dati ISTAT del {row.luogo_nome} ({row.anno}), la voce "
-        f"«{row.voce_label}» (rischio: {selection.rischio}) ha {' e '.join(parts)}."
+        f"Secondo i dati ISTAT del {row.place_name} ({row.year}), la voce "
+        f"«{row.item_label}» (rischio: {selection.rischio}) ha {' e '.join(parts)}."
     )
 
 
@@ -267,7 +267,7 @@ def compose_sentences(selections: Sequence[IstatSelection]) -> list[str]:
     order decided by the model would read like a ranking (D9).
     """
     ordered = sorted(
-        selections, key=lambda s: (s.riga.luogo_codice, s.riga.voce, s.hazard)
+        selections, key=lambda s: (s.riga.place_code, s.riga.item, s.hazard)
     )
     sentences = (compose_sentence(s) for s in ordered)
     return [s for s in sentences if s is not None]
@@ -281,7 +281,7 @@ def insert_sentences(
     if not sentences:
         return text
     prose = " ".join(sentences)
-    ontology = next((s for s in spans if s.field == "ontologia"), None)
+    ontology = next((s for s in spans if s.field == "ontology"), None)
     if ontology is None:
         return f"{text.rstrip()}\n\nRischi da ontologia [ONTOLOGIA]\n{prose}"
     body = text[ontology.start : ontology.end]

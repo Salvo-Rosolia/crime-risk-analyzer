@@ -2,7 +2,7 @@
 
 With the switch on the prompt depends on the ISTAT data too: if the data is
 updated between phase 1 and the click, ``/analyze/poi`` and
-``/analyze/narrativa`` must refuse (409) as for a change of the POIs. Off, the
+``/analyze/narrative`` must refuse (409) as for a change of the POIs. Off, the
 fingerprint stays the previous one. The "updated" data is simulated by replacing
 the version read from :mod:`~crime_risk_analyzer.context_fingerprint`, the only
 point from which computation and comparison take it.
@@ -47,9 +47,9 @@ class _LLM:
         )
 
 
-def _pois(citta: str) -> list[Poi]:
+def _pois(city: str) -> list[Poi]:
     return [
-        make_poi(id=_POI_ID, lat=41.8900, lon=12.4920, citta=citta),
+        make_poi(id=_POI_ID, lat=41.8900, lon=12.4920, citta=city),
         make_poi(
             id="node/2",
             name="Liceo Cavour",
@@ -57,17 +57,17 @@ def _pois(citta: str) -> list[Poi]:
             lon=12.4921,
             osm_tags="amenity=school",
             ontology_class="School",
-            citta=citta,
+            citta=city,
         ),
     ]
 
 
-async def _geo_source(citta: str, zona: str) -> GeoResult:
+async def _geo_source(city: str, zone: str) -> GeoResult:
     return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
 
-async def _poi_source(bbox: Bbox, citta: str) -> list[Poi]:
-    return _pois(citta)
+async def _poi_source(bbox: Bbox, city: str) -> list[Poi]:
+    return _pois(city)
 
 
 def _client(monkeypatch: pytest.MonkeyPatch, *, enabled: bool) -> TestClient:
@@ -78,8 +78,8 @@ def _client(monkeypatch: pytest.MonkeyPatch, *, enabled: bool) -> TestClient:
 
     monkeypatch.setattr(area_search, "reverse_geocode_label", _fake_label)
 
-    async def _fetch(bbox: object, citta: str, *a: object, **k: object) -> list[Poi]:
-        return _pois(citta)
+    async def _fetch(bbox: object, city: str, *a: object, **k: object) -> list[Poi]:
+        return _pois(city)
 
     monkeypatch.setattr(retrieval, "fetch_pois", _fetch)
     custom_settings = Settings(istat_context_enabled=enabled)
@@ -99,14 +99,14 @@ def _phase_1(client: TestClient) -> str:
         ),
     )
     assert resp.status_code == 200
-    return str(resp.json()["contesto_hash"])
+    return str(resp.json()["context_hash"])
 
 
 def _click(client: TestClient, route: str, context_hash: str) -> httpx.Response:
     body: dict[str, str] = {
-        "citta": "Roma",
-        "zona": "Colosseo",
-        "contesto_hash": context_hash,
+        "city": "Roma",
+        "zone": "Colosseo",
+        "context_hash": context_hash,
     }
     if route == "/analyze/poi":
         body["poi_id"] = _POI_ID
@@ -150,7 +150,7 @@ def test_phase_1_on_carries_the_data_version(
     assert context_hash != fingerprint(_pois("Roma"))
 
 
-@pytest.mark.parametrize("route", ["/analyze/poi", "/analyze/narrativa"])
+@pytest.mark.parametrize("route", ["/analyze/poi", "/analyze/narrative"])
 def test_data_updated_between_phase_1_and_click_gives_409(
     route: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -159,10 +159,10 @@ def test_data_updated_between_phase_1_and_click_gives_409(
     _updated_data(monkeypatch)
     resp = _click(client, route, context_hash)
     assert resp.status_code == 409
-    assert resp.json()["detail"]["errore"] == "contesto_disallineato"
+    assert resp.json()["detail"]["error_code"] == "context_mismatch"
 
 
-@pytest.mark.parametrize("route", ["/analyze/poi", "/analyze/narrativa"])
+@pytest.mark.parametrize("route", ["/analyze/poi", "/analyze/narrative"])
 @pytest.mark.parametrize("enabled", [True, False], ids=["istat-on", "istat-off"])
 def test_same_version_no_409(
     route: str, enabled: bool, monkeypatch: pytest.MonkeyPatch
@@ -172,7 +172,7 @@ def test_same_version_no_409(
     assert resp.status_code == 200
 
 
-@pytest.mark.parametrize("route", ["/analyze/poi", "/analyze/narrativa"])
+@pytest.mark.parametrize("route", ["/analyze/poi", "/analyze/narrative"])
 def test_switch_off_ignores_the_data_version(
     route: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -199,7 +199,7 @@ async def test_run_analysis_uses_the_run_switch(enabled: bool) -> None:
         istat_context_enabled=enabled,
     )
     expected = data_version() if enabled else None
-    assert resp.contesto_hash == fingerprint(_pois("Roma"), istat_version=expected)
+    assert resp.context_hash == fingerprint(_pois("Roma"), istat_version=expected)
 
 
 @pytest.mark.parametrize("enabled", [True, False], ids=["istat-on", "istat-off"])
@@ -216,4 +216,4 @@ async def test_no_ontology_arm_uses_the_run_switch(
         istat_context_enabled=enabled,
     )
     expected = data_version() if enabled else None
-    assert resp.contesto_hash == fingerprint(_pois("Roma"), istat_version=expected)
+    assert resp.context_hash == fingerprint(_pois("Roma"), istat_version=expected)

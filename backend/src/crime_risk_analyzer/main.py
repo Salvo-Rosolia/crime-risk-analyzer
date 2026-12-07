@@ -4,7 +4,7 @@ Exposes the :func:`create_app` factory and an ``app`` instance ready for Uvicorn
 (``uvicorn crime_risk_analyzer.main:app``). Registers the domain endpoints —
 ``GET /health``, ``GET /cities``, ``GET /poi-types`` (#143), ``GET /geocode``
 (#318), ``POST /analyze`` + ``POST
-/analyze/narrativa`` (the two phases of the zone analysis, #259/#292), ``POST
+/analyze/narrative`` (the two phases of the zone analysis, #259/#292), ``POST
 /analyze/baseline`` and ``POST /analyze/poi`` (#197) — and configures CORS (#106)
 and the resource warm-up in the ``lifespan``.
 """
@@ -78,12 +78,12 @@ async def _resolve_area(
 
     The two search modes coexist and the body carries exactly one of them
     (invariant guaranteed by the validator of ``_AreaRequest``): here we only pick
-    the resolver. Both return ``(citta, zona, geo_source)``, so from here
+    the resolver. Both return ``(city, zone, geo_source)``, so from here
     downward the pipeline does not know which mode the user used.
 
     The ``cast`` relies on the validator's invariant, not on a local check:
     ``is_circle`` implies ``center``/``radius_m`` are set, and it is the same
-    reason why the text branch can pass ``citta``/``zona`` without
+    reason why the text branch can pass ``city``/``zone`` without
     re-verifying them.
     """
     if request.is_circle:
@@ -91,7 +91,7 @@ async def _resolve_area(
         return await resolve_circle(
             center.lat, center.lon, cast(float, request.radius_m)
         )
-    return await resolve_zone(cast(str, request.citta), cast(str, request.zona))
+    return await resolve_zone(cast(str, request.city), cast(str, request.zone))
 
 
 router = APIRouter()
@@ -130,13 +130,13 @@ async def cities(settings: Annotated[Settings, Depends(get_settings)]) -> list[s
     ],
 )
 async def list_poi_types() -> list[PoiTypeEntry]:
-    """Catalogue of the POI types accepted as ``tipo_poi`` (#143).
+    """Catalogue of the POI types accepted as ``poi_type`` (#143).
 
     The TERMINUS classes that the OSM mapping can produce, with the IT label of
     the controlled vocabulary, sorted by label. It serves the catalogue of the
-    session's active set (#463), the same one ``tipo_poi`` is validated against;
+    session's active set (#463), the same one ``poi_type`` is validated against;
     without a header, with a malformed one, without a set or with an expired set it
-    serves the default (cached) one. It never answers 410 ``fonti_scadute`` nor 422
+    serves the default (cached) one. It never answers 410 ``expired_sources`` nor 422
     (#438): the list must not break the panel. It reads the session with ``peek``,
     so it neither renews the TTL nor raises the expiry warning, which stays for the
     analysis routes. No network. Every entry carries ``source_set_id`` (#473), the
@@ -193,31 +193,31 @@ async def analyze(
     """Phase 1 (#259/#292): area -> OSM -> SPARQL -> grounding -> JSON.
 
     **No LLM call here.** The route answers with the structured data and
-    ``narrativa=None`` — not a fallback (``fallback`` stays ``False``), but
+    ``narrative=None`` — not a fallback (``fallback`` stays ``False``), but
     "text on the way": the client renders map and list right away, then asks for
-    the prose from ``POST /analyze/narrativa`` sending back the ``contesto_hash``
+    the prose from ``POST /analyze/narrative`` sending back the ``context_hash``
     of this response. Before, the map appeared only after the generation, i.e.
     after the whole latency of the provider.
 
     The body carries the area in ONE of the two modes (:func:`_resolve_area`): the
     circle drawn on the map (#318), from which ``resolve_circle`` derives a
     best-effort city/zone label via reverse geocode (never blocking), or the
-    two fields ``citta``/``zona``, which ``resolve_zone`` geocodes into a bbox —
+    two fields ``city``/``zone``, which ``resolve_zone`` geocodes into a bbox —
     a zone not found is ``ZoneNotFoundError`` -> 422. No city allowlist
     (#191): ``GET /cities`` suggests, does not constrain. Domain errors
     (Overpass down, etc.) propagate to the central handlers (#21).
 
-    The free ``domanda`` (#119) stays with phase 2, which is the only one
+    The free ``question`` (#119) stays with phase 2, which is the only one
     building a prompt. For the same reason this route depends neither on the LLM
     client nor on the token caps: they are arguments of phase 2. From ``Settings``
     it reads only the ISTAT switch (#346), which decides whether ``poi[].istat``
     reaches the client and whether the ISTAT data version enters
-    ``contesto_hash`` (#354).
+    ``context_hash`` (#354).
     """
-    citta, zona, geo_source = await _resolve_area(request)
+    city, zone, geo_source = await _resolve_area(request)
     return await run_analysis_fast(
-        citta,
-        zona,
+        city,
+        zone,
         executor=executor,
         geo_source=geo_source,
         radius_m=request.radius_m,
@@ -225,7 +225,7 @@ async def analyze(
     )
 
 
-@router.post("/analyze/narrativa", dependencies=_SESSION)
+@router.post("/analyze/narrative", dependencies=_SESSION)
 async def analyze_narrative(
     request: ZoneNarrativeRequest,
     executor: Annotated[RiskQueryExecutor, Depends(current_executor)],
@@ -235,7 +235,7 @@ async def analyze_narrative(
     """Phase 2 (#259/#292): the zone narrative, generated separately.
 
     It reuses the context warmed by phase 1 (cache with TTL); on a cold cache it
-    rebuilds it, at the cost of an Overpass call. ``contesto_hash`` (#242) is
+    rebuilds it, at the cost of an Overpass call. ``context_hash`` (#242) is
     the fingerprint of the context the client is showing: if it does not identify
     the context the endpoint would use -> ``ContextMismatchError`` -> 409
     (central handler in :mod:`errors`, the same registry as ``/analyze/poi``),
@@ -245,7 +245,7 @@ async def analyze_narrative(
     fallback (200 with empty narrative and ``fallback=True``): the structured data
     is already on screen from phase 1.
 
-    ``request.domanda`` (optional, #119) is propagated down to the prompt's
+    ``request.question`` (optional, #119) is propagated down to the prompt's
     ``user_content``. The total token cap of the request and the output
     ``max_tokens`` (#210) come from ``Settings`` (DI): the generation layer
     derives from them the allowance for user_content and limits the POIs passed
@@ -253,7 +253,7 @@ async def analyze_narrative(
     provider's TPM. This is now the only call to ``generate_analysis`` in the
     product, so it is here that the cap must be respected.
 
-    ``citta`` and ``zona`` remain client strings: on a cold cache the
+    ``city`` and ``zone`` remain client strings: on a cold cache the
     reconstruction passes them to ``retrieve`` and the zone ends up in the
     ``user_content``, normalised as untrusted data (``build_context_str``),
     as in the per-POI path. The fingerprint does not verify their PROVENANCE:
@@ -261,13 +261,13 @@ async def analyze_narrative(
     the ones phase 1 returned.
     """
     return await run_zone_narrative(
-        request.citta,
-        request.zona,
-        contesto_hash=request.contesto_hash,
+        request.city,
+        request.zone,
+        context_hash=request.context_hash,
         executor=executor,
         llm_client=llm_client,
         geo_source=capped_zone_geo_source,
-        domanda=request.domanda,
+        question=request.question,
         request_token_budget=settings.llm_request_token_budget,
         max_tokens=settings.llm_max_tokens,
         istat_context_enabled=settings.istat_context_enabled,
@@ -285,7 +285,7 @@ async def analyze_baseline(
     Same two modes as ``/analyze`` (circle or city + zone), via the same
     :func:`_resolve_area`: the two arms of the ablation analyse the same area
     chosen in the same way. No city allowlist (#191).
-    ``request.tipo_poi`` (optional, #119) filters the POIs server-side by TERMINUS
+    ``request.poi_type`` (optional, #119) filters the POIs server-side by TERMINUS
     class, applied after the radius filter; ``None``/empty = no filter.
     It arrives from a free text field: :func:`resolve_poi_type` normalises it
     to the canonical class of the ``GET /poi-types`` catalogue (case, spaces and
@@ -293,15 +293,15 @@ async def analyze_baseline(
     is a 422 (``UnknownPoiTypeError``, central handler) that costs no network
     calls, instead of a silent empty list.
     """
-    tipo_poi = resolve_poi_type(request.tipo_poi)
-    citta, zona, geo_source = await _resolve_area(request)
+    poi_type = resolve_poi_type(request.poi_type)
+    city, zone, geo_source = await _resolve_area(request)
     return await run_baseline(
-        citta,
-        zona,
+        city,
+        zone,
         executor=executor,
         geo_source=geo_source,
         radius_m=request.radius_m,
-        tipo_poi=tipo_poi,
+        poi_type=poi_type,
     )
 
 
@@ -315,22 +315,22 @@ async def analyze_poi(
     """Narrative of the single selected POI (#197).
 
     It reuses the zone context computed by ``/analyze`` (cache with TTL); on a
-    cold cache it rebuilds it, at the cost of an Overpass call. ``contesto_hash``
+    cold cache it rebuilds it, at the cost of an Overpass call. ``context_hash``
     (#242) is the fingerprint of the context the client is showing: if it does
     not identify the context the endpoint would use -> ``ContextMismatchError``
     -> 409, so the narrative cannot arise on a neighbourhood different from the
     one on screen. ``poi_id`` outside the context -> ``PoiNotFoundError`` -> 404
     (central handler). The RISK data is all re-derived by the server: of the
-    point the client supplies only the id and an opaque fingerprint. ``citta`` and
-    ``zona`` instead remain client strings: they reach the prompt normalised as
+    point the client supplies only the id and an opaque fingerprint. ``city`` and
+    ``zone`` instead remain client strings: they reach the prompt normalised as
     untrusted data (#119), as in the zone path, but the fingerprint does not
     verify their provenance.
     """
     return await run_poi_narrative(
-        request.citta,
-        request.zona,
+        request.city,
+        request.zone,
         request.poi_id,
-        contesto_hash=request.contesto_hash,
+        context_hash=request.context_hash,
         executor=executor,
         llm_client=llm_client,
         geo_source=capped_zone_geo_source,

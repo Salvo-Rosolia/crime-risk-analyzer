@@ -128,10 +128,10 @@ class AreaTooLargeError(ZoneNotFoundError):
 #: Normalised key (strip+lower) so case/whitespace variants are not duplicated.
 _CACHE: dict[tuple[str, str], GeoResult] = {}
 
-#: Cache cap (#170): with a user-controlled ``zona`` in the key, an unbounded dict
+#: Cache cap (#170): with a user-controlled ``zone`` in the key, an unbounded dict
 #: would grow without limit in a long-lived process. When full, the oldest entry
 #: is evicted (FIFO: ``dict`` in 3.7+ preserves insertion order). 1024 keys
-#: (zona, citta) are ample for real use and keep memory negligible. The cap
+#: (zone, city) are ample for real use and keep memory negligible. The cap
 #: applies to EACH of the stores (``_CACHE``, ``_FREEFORM_CACHE`` since #344,
 #: ``_FREEFORM_NEGATIVE_CACHE`` since #376): in total up to 3 x 1024 entries.
 _CACHE_MAXSIZE = 1024
@@ -204,8 +204,8 @@ def _negative_cache_hit(key: str) -> bool:
         return False
 
 
-def _cache_key(zona: str, citta: str) -> tuple[str, str]:
-    return (zona.strip().lower(), citta.strip().lower())
+def _cache_key(zone: str, city: str) -> tuple[str, str]:
+    return (zone.strip().lower(), city.strip().lower())
 
 
 def _freeform_key(query: str) -> str:
@@ -383,10 +383,10 @@ def check_area_size(result: GeoResult, label: str) -> GeoResult:
     return result
 
 
-def geocode_zone(zona: str, citta: str) -> GeoResult:
-    """Geocodes ``zona`` inside ``citta`` -> ``{lat, lon, bbox}``.
+def geocode_zone(zone: str, city: str) -> GeoResult:
+    """Geocodes ``zone`` inside ``city`` -> ``{lat, lon, bbox}``.
 
-    Composes the query as "zona, citta". It is the text -> area path of both
+    Composes the query as "zone, city". It is the text -> area path of both
     two-field consumers: the product's city + zone mode (alternative to the
     drawn circle, :func:`~crime_risk_analyzer.area_search.resolve_zone`) and
     the evaluation harness (``eval/``), which works on fixed pairs for
@@ -401,13 +401,13 @@ def geocode_zone(zona: str, citta: str) -> GeoResult:
     raise before reaching the store, so they are not cached.
     """
     settings = get_settings()
-    key = _cache_key(zona, citta)
+    key = _cache_key(zone, city)
     if settings.cache_enabled:
         cached = _cache_get(_CACHE, key)
         if cached is not None:
             return _copy_result(cached)
 
-    query = f"{zona}, {citta}"
+    query = f"{zone}, {city}"
     try:
         location = _get_rate_limited_call()("geocode", query)
     except GeocoderServiceError as exc:
@@ -416,14 +416,14 @@ def geocode_zone(zona: str, citta: str) -> GeoResult:
         ) from exc
 
     if location is None:
-        raise ZoneNotFoundError(f"Zona non trovata: {zona!r} in {citta!r}")
+        raise ZoneNotFoundError(f"Zona non trovata: {zone!r} in {city!r}")
 
     raw = location.raw
     try:
         bbox = _parse_bbox(raw.get("boundingbox"))
     except (ValueError, TypeError) as exc:
         raise ZoneNotFoundError(
-            f"Zona priva di bounding box: {zona!r} in {citta!r}"
+            f"Zona priva di bounding box: {zone!r} in {city!r}"
         ) from exc
 
     # Minimum floor (#204): guarantees a usable Overpass search area even when
@@ -441,7 +441,7 @@ def geocode_zone(zona: str, citta: str) -> GeoResult:
 
 
 def reverse_geocode_label(lat: float, lon: float) -> tuple[str, str]:
-    """Best-effort (citta, zona) label for a point, via reverse geocode (#318).
+    """Best-effort (city, zone) label for a point, via reverse geocode (#318).
 
     Never raises: a Nominatim failure (service error, no result, missing
     address) returns a fallback on formatted coordinates, because the label is
@@ -458,28 +458,28 @@ def reverse_geocode_label(lat: float, lon: float) -> tuple[str, str]:
     if not isinstance(address_raw, dict):
         return fallback
     # ``isinstance(x, dict)`` narrows only to ``dict[Unknown, Unknown]`` (no
-    # check on the type args): the explicit cast keeps ``citta``/``zona``
+    # check on the type args): the explicit cast keeps ``city``/``zone``
     # verifiable by pyright strict, as in _parse_bbox above.
     address = cast("dict[str, object]", address_raw)
-    citta = (
+    city = (
         address.get("city")
         or address.get("town")
         or address.get("village")
         or fallback[0]
     )
-    zona = (
+    zone = (
         address.get("suburb")
         or address.get("neighbourhood")
         or address.get("quarter")
         or fallback[1]
     )
-    return (str(citta), str(zona))
+    return (str(city), str(zone))
 
 
 def geocode_freeform(query: str) -> tuple[float, float] | None:
     """Forward geocode of a free query (#318, "go to a place" box).
 
-    Unlike :func:`geocode_zone`: no "zona, citta" concatenation, no bbox floor
+    Unlike :func:`geocode_zone`: no "zone, city" concatenation, no bbox floor
     (here only a point is needed to centre the map).
 
     With ``Settings.cache_enabled`` successes are stored by normalised key

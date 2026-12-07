@@ -101,7 +101,7 @@ def test_version_is_the_hash_of_the_data_file() -> None:
 def test_places_with_loaded_boundaries() -> None:
     parsed, _ = read_sources(valid_files(), VOCABULARY)
     (place,) = parsed.istat.luoghi
-    assert (place.codice, place.tipo) == ("001", "comune")
+    assert (place.codice, place.tipo) == ("001", "municipality")
     assert place.nome == "Comune di Esempio"
     assert place.nome_breve == "Esempio"
     assert place.provincia is None
@@ -140,10 +140,10 @@ def test_hazard_item_mapping() -> None:
     parsed, _ = read_sources(valid_files(), VOCABULARY)
     robbery = parsed.mappatura["Rapina"]
     assert robbery.voce_istat == "ROB"
-    assert robbery.corrispondenza == "esatta"
+    assert robbery.corrispondenza == "exact"
     assert robbery.rottura_2016 is False
     theft = parsed.mappatura["Furto"]
-    assert (theft.voce_istat, theft.corrispondenza) == ("THEFT", "piu_larga")
+    assert (theft.voce_istat, theft.corrispondenza) == ("THEFT", "broader")
     assert theft.rottura_2016 is True
     assert theft.nota == "Serie interrotta nel 2016"
     assert parsed.voci_rottura == frozenset({"THEFT"})
@@ -246,7 +246,7 @@ def test_read_sources_raises_with_the_report() -> None:
 
 def test_malformed_turtle() -> None:
     report = _report(with_fields(ontology=b"questo non e' turtle @@@"))
-    assert _codes(report.errors) == ["ontologia_illeggibile"]
+    assert _codes(report.errors) == ["unreadable_ontology"]
     assert report.errors[0].file == "ontology"
 
 
@@ -309,17 +309,17 @@ def test_malformed_xml_short_message_without_content() -> None:
 
 def test_empty_ontology() -> None:
     report = _report(with_fields(ontology=b"# solo un commento\n"))
-    assert "ontologia_vuota" in _codes(report.errors)
+    assert "empty_ontology" in _codes(report.errors)
 
 
 def test_unsupported_ontology_extension() -> None:
     report = _report(with_fields(ontology_name="mini.docx"))
-    assert "ontologia_formato_non_supportato" in _codes(report.errors)
+    assert "unsupported_ontology_format" in _codes(report.errors)
 
 
 def test_non_utf8_turtle_ontology() -> None:
     report = _report(with_fields(ontology=b"\xff\xfe\x00bad"))
-    assert "ontologia_illeggibile" in _codes(report.errors)
+    assert "unreadable_ontology" in _codes(report.errors)
 
 
 def test_invalid_vocabulary_namespace_and_properties() -> None:
@@ -332,7 +332,7 @@ def test_invalid_vocabulary_namespace_and_properties() -> None:
     )
     parsed, report = check_sources(valid_files(), bad_vocabulary)
     assert parsed is None
-    assert _codes(report.errors).count("vocabolario_non_valido") == 3
+    assert _codes(report.errors).count("invalid_vocabulary") == 3
     assert {p.file for p in report.errors} == {"ontology"}
 
 
@@ -346,14 +346,14 @@ def test_ontology_without_restrictions_on_the_configured_properties() -> None:
     )
     parsed, report = check_sources(valid_files(), other)
     assert parsed is None
-    assert "ontologia_senza_restrizioni" in _codes(report.errors)
+    assert "ontology_without_restrictions" in _codes(report.errors)
 
 
 def test_wrong_namespace_finds_no_restrictions() -> None:
     other = replace(VOCABULARY, namespace="http://example.org/altro#")
     parsed, report = check_sources(valid_files(), other)
     assert parsed is None
-    assert "ontologia_senza_restrizioni" in _codes(report.errors)
+    assert "ontology_without_restrictions" in _codes(report.errors)
 
 
 # --- blocking: OSM table ---
@@ -363,7 +363,7 @@ def test_osm_class_missing_from_the_ontology() -> None:
     osm = OSM_CSV + "amenity=cafe,Bar\n"
     report = _report(with_fields(osm_table=osm.encode()))
     (p,) = report.errors
-    assert p.code == "classe_assente_dall_ontologia"
+    assert p.code == "class_missing_from_ontology"
     assert p.file == "osm_table"
     assert p.line == 4
     assert "Bar" in p.message
@@ -371,21 +371,21 @@ def test_osm_class_missing_from_the_ontology() -> None:
 
 def test_osm_missing_header() -> None:
     report = _report(with_fields(osm_table=b"amenity=bank,Banca\n"))
-    assert "colonna_mancante" in _codes(report.errors)
+    assert "missing_column" in _codes(report.errors)
     assert all(p.file == "osm_table" for p in report.errors)
 
 
 def test_osm_missing_column_names_the_column() -> None:
     report = _report(with_fields(osm_table=b"osm_tag\namenity=bank\n"))
     (p,) = report.errors
-    assert p.code == "colonna_mancante"
+    assert p.code == "missing_column"
     assert "classe" in p.message
 
 
 def test_invalid_osm_tag() -> None:
     osm = OSM_CSV + 'amenity="bank,Banca\nsenza_uguale,Banca\n'
     report = _report(with_fields(osm_table=osm.encode()))
-    assert _codes(report.errors) == ["osm_tag_non_valido"] * 2
+    assert _codes(report.errors) == ["invalid_osm_tag"] * 2
     assert [p.line for p in report.errors] == [4, 5]
 
 
@@ -393,18 +393,18 @@ def test_osm_duplicate_key_reports_the_line() -> None:
     osm = OSM_CSV + "amenity=bank,Ospedale\n"
     report = _report(with_fields(osm_table=osm.encode()))
     (p,) = report.errors
-    assert p.code == "chiave_duplicata"
+    assert p.code == "duplicate_key"
     assert p.line == 4
 
 
 def test_osm_without_rows() -> None:
     report = _report(with_fields(osm_table=b"osm_tag,classe\n"))
-    assert "file_senza_righe" in _codes(report.errors)
+    assert "file_without_rows" in _codes(report.errors)
 
 
 def test_osm_empty_file() -> None:
     report = _report(with_fields(osm_table=b""))
-    assert "file_vuoto" in _codes(report.errors)
+    assert "empty_file" in _codes(report.errors)
 
 
 def _rows(text: str) -> list[list[str]]:
@@ -483,7 +483,7 @@ def test_semicolon_data_rejects_thousands_dot_instead_of_reading_it_as_decimal(
 ) -> None:
     report = _report(with_fields(data=_data_with_rate(rate, ";")))
     (p,) = report.errors
-    assert p.code == "valore_non_valido"
+    assert p.code == "invalid_value"
     assert p.file == "data"
     assert repr(rate) in p.message
     assert "migliaia" in p.message
@@ -492,7 +492,7 @@ def test_semicolon_data_rejects_thousands_dot_instead_of_reading_it_as_decimal(
 def test_semicolon_data_error_echoes_the_raw_cell() -> None:
     report = _report(with_fields(data=_data_with_rate("3.400,5", ";")))
     (p,) = report.errors
-    assert p.code == "valore_non_valido"
+    assert p.code == "invalid_value"
     assert "'3.400,5'" in p.message
     assert "virgola" in p.message
 
@@ -506,7 +506,7 @@ def test_decimal_comma_rejected_in_comma_data() -> None:
     row = "001,ROB,rapine,2024,100,80.0,no"
     data = DATA_CSV.replace(row, "001,ROB,rapine,2024,100,80,5,no")
     report = _report(with_fields(data=data.encode()))
-    assert "riga_malformata" in _codes(report.errors)
+    assert "malformed_row" in _codes(report.errors)
 
 
 def test_quoted_decimal_comma_rejected_in_comma_data() -> None:
@@ -514,7 +514,7 @@ def test_quoted_decimal_comma_rejected_in_comma_data() -> None:
     assert b'"80,5"' in content
     report = _report(with_fields(data=content))
     (p,) = report.errors
-    assert p.code == "valore_non_valido"
+    assert p.code == "invalid_value"
     assert "'80,5'" in p.message
     assert "punto decimale" in p.message
 
@@ -523,7 +523,7 @@ def test_ambiguous_header_separator_clear_error() -> None:
     osm = b"osm_tag;classe,extra\namenity=bank;Banca,x\n"
     report = _report(with_fields(osm_table=osm))
     (p,) = report.errors
-    assert p.code == "separatore_ambiguo"
+    assert p.code == "ambiguous_separator"
     assert p.line == 1
     assert p.file == "osm_table"
     assert "virgola" in p.message
@@ -546,7 +546,7 @@ def test_separator_inside_an_ignored_extra_header_cell_is_accepted(
     parsed, report = check_sources(with_fields(osm_table=content), VOCABULARY)
     assert parsed is not None
     assert report.errors == []
-    assert _codes(report.warnings) == ["colonna_in_piu"]
+    assert _codes(report.warnings) == ["extra_column"]
 
 
 @pytest.mark.parametrize(
@@ -566,7 +566,7 @@ def test_trailing_empty_header_cells_are_ignored(content: bytes) -> None:
 def test_semicolon_header_missing_a_column_reports_the_column() -> None:
     report = _report(with_fields(osm_table=b"osm_tag;x\namenity=bank;1\n"))
     (p,) = report.errors
-    assert p.code == "colonna_mancante"
+    assert p.code == "missing_column"
     assert "'classe'" in p.message
 
 
@@ -574,7 +574,7 @@ def test_data_row_with_other_separator_than_header_is_reported() -> None:
     osm = b"osm_tag;classe\namenity=bank;Banca\namenity=hospital,Ospedale\n"
     report = _report(with_fields(osm_table=osm))
     (p,) = report.errors
-    assert p.code == "riga_malformata"
+    assert p.code == "malformed_row"
     assert p.line == 3
     assert "usa lo stesso separatore (';')" in p.message
 
@@ -586,7 +586,7 @@ def test_semicolon_row_in_a_comma_file_with_decimal_comma_gets_the_hint() -> Non
         "IT;TOT;totale;2024;2000000;3400,5\n"
     )
     report = _report(with_fields(data=data.encode()))
-    (p,) = [p for p in report.errors if p.code == "riga_malformata"]
+    (p,) = [p for p in report.errors if p.code == "malformed_row"]
     assert p.line == 3
     assert "usa lo stesso separatore (',')" in p.message
 
@@ -598,7 +598,7 @@ def test_footer_with_a_comma_in_a_semicolon_file_gets_no_separator_hint() -> Non
         "Fonte: ISTAT, 2024\n"
     )
     report = _report(with_fields(data=data.encode()))
-    (p,) = [p for p in report.errors if p.code == "riga_malformata"]
+    (p,) = [p for p in report.errors if p.code == "malformed_row"]
     assert p.line == 3
     assert "separatore" not in p.message
 
@@ -606,7 +606,7 @@ def test_footer_with_a_comma_in_a_semicolon_file_gets_no_separator_hint() -> Non
 def test_tab_separator_clear_error() -> None:
     report = _report(with_fields(osm_table=b"osm_tag\tclasse\namenity=bank\tBanca\n"))
     (p,) = report.errors
-    assert p.code == "separatore_non_valido"
+    assert p.code == "invalid_separator"
     assert "tabulazione" in p.message
     assert p.file == "osm_table"
 
@@ -616,7 +616,7 @@ def test_tab_separated_header_containing_a_semicolon_is_still_a_tab_error() -> N
         with_fields(osm_table=b"osm_tag\tclasse;x\namenity=bank\tBanca;1\n")
     )
     (p,) = report.errors
-    assert p.code == "separatore_non_valido"
+    assert p.code == "invalid_separator"
     assert "tabulazione" in p.message
 
 
@@ -625,7 +625,7 @@ def test_excel_sep_hint_line_gets_a_clear_error() -> None:
         with_fields(osm_table=b"sep=;\nosm_tag;classe\namenity=bank;Banca\n")
     )
     (p,) = report.errors
-    assert p.code == "separatore_non_valido"
+    assert p.code == "invalid_separator"
     assert p.line == 1
     assert "sep=" in p.message
 
@@ -633,13 +633,13 @@ def test_excel_sep_hint_line_gets_a_clear_error() -> None:
 def test_non_utf8_csv() -> None:
     content = "osm_tag,classe\nè=è,è\n".encode("latin-1")
     report = _report(with_fields(osm_table=content))
-    assert "codifica_non_valida" in _codes(report.errors)
+    assert "invalid_encoding" in _codes(report.errors)
 
 
 def test_row_with_too_many_or_too_few_cells() -> None:
     osm = OSM_CSV + "amenity=cafe\namenity=bar,Banca,extra\n"
     report = _report(with_fields(osm_table=osm.encode()))
-    assert _codes(report.errors) == ["riga_malformata"] * 2
+    assert _codes(report.errors) == ["malformed_row"] * 2
     assert [p.line for p in report.errors] == [4, 5]
 
 
@@ -650,7 +650,7 @@ def test_hazard_missing_from_the_ontology() -> None:
     hazard = HAZARD_CSV + "Scippo,ROB,esatta,no,\n"
     report = _report(with_fields(hazard_table=hazard.encode()))
     (p,) = report.errors
-    assert p.code == "hazard_assente_dall_ontologia"
+    assert p.code == "hazard_missing_from_ontology"
     assert p.file == "hazard_table"
     assert p.line == 4
 
@@ -659,7 +659,7 @@ def test_table_item_missing_from_the_data() -> None:
     hazard = HAZARD_CSV.replace("ROB", "XYZ")
     report = _report(with_fields(hazard_table=hazard.encode()))
     (p,) = report.errors
-    assert p.code == "voce_assente_dai_dati"
+    assert p.code == "item_missing_from_data"
     assert p.line == 2
     assert "XYZ" in p.message
 
@@ -668,14 +668,14 @@ def test_invalid_match() -> None:
     hazard = "hazard,voce,corrispondenza\nRapina,ROB,quasi\nFurto,THEFT,esatta\n"
     report = _report(with_fields(hazard_table=hazard.encode()))
     (p,) = report.errors
-    assert p.code == "corrispondenza_non_valida"
+    assert p.code == "invalid_match_kind"
     assert p.line == 2
 
 
 def test_item_and_match_empty_together() -> None:
     hazard = "hazard,voce,corrispondenza\nRapina,ROB,\nFurto,,esatta\n"
     report = _report(with_fields(hazard_table=hazard.encode()))
-    assert _codes(report.errors) == ["voce_corrispondenza_incoerenti"] * 2
+    assert _codes(report.errors) == ["inconsistent_item_match"] * 2
 
 
 def test_non_comparable_series_invalid_value() -> None:
@@ -683,14 +683,14 @@ def test_non_comparable_series_invalid_value() -> None:
         "hazard,voce,corrispondenza,serie_non_confrontabile\nRapina,ROB,esatta,forse\n"
     )
     report = _report(with_fields(hazard_table=hazard.encode()))
-    assert _codes(report.errors) == ["valore_non_valido"]
+    assert _codes(report.errors) == ["invalid_value"]
 
 
 def test_duplicate_hazard() -> None:
     hazard = HAZARD_CSV + "Furto,THEFT,esatta,no,\n"
     report = _report(with_fields(hazard_table=hazard.encode()))
     (p,) = report.errors
-    assert p.code == "chiave_duplicata"
+    assert p.code == "duplicate_key"
     assert p.line == 4
 
 
@@ -700,7 +700,7 @@ def test_duplicate_hazard() -> None:
 def test_missing_national_row() -> None:
     data_csv = _without_lines_starting_with(DATA_CSV, "IT,")
     report = _report(with_fields(data=data_csv))
-    assert "riga_nazionale_mancante" in _codes(report.errors)
+    assert "national_row_missing" in _codes(report.errors)
     assert all(p.file == "data" for p in report.errors)
 
 
@@ -708,7 +708,7 @@ def test_data_duplicate_key() -> None:
     data_csv = DATA_CSV + "001,ROB,rapine,2024,1,1.0,no\n"
     report = _report(with_fields(data=data_csv.encode()))
     (p,) = report.errors
-    assert p.code == "chiave_duplicata"
+    assert p.code == "duplicate_key"
     assert p.line == 14
 
 
@@ -717,20 +717,20 @@ def test_data_non_numeric_values() -> None:
         DATA_CSV + "001,ROB,rapine,20x4,1,1.0,no\n001,THEFT,furti,2023,tanti,1.0,no\n"
     )
     report = _report(with_fields(data=data_csv.encode()))
-    assert _codes(report.errors) == ["valore_non_valido"] * 2
+    assert _codes(report.errors) == ["invalid_value"] * 2
     assert [p.line for p in report.errors] == [14, 15]
 
 
 def test_data_negative_crimes_and_rate() -> None:
     data_csv = DATA_CSV + "001,ROB,rapine,2023,-1,-2.0,no\n"
     report = _report(with_fields(data=data_csv.encode()))
-    assert _codes(report.errors) == ["valore_non_valido"] * 2
+    assert _codes(report.errors) == ["invalid_value"] * 2
 
 
 def test_data_non_finite_rate() -> None:
     data_csv = DATA_CSV + "001,ROB,rapine,2023,1,nan,no\n001,ROB,rapine,2022,1,inf,no\n"
     report = _report(with_fields(data=data_csv.encode()))
-    assert _codes(report.errors) == ["valore_non_valido"] * 2
+    assert _codes(report.errors) == ["invalid_value"] * 2
 
 
 def test_data_below_threshold_without_rate() -> None:
@@ -746,7 +746,7 @@ def test_data_below_threshold_without_rate() -> None:
 def test_data_below_threshold_with_inconsistent_rate() -> None:
     data_csv = DATA_CSV + "001,ROB,rapine,2023,3,0.1,si\n"
     report = _report(with_fields(data=data_csv.encode()))
-    assert _codes(report.errors) == ["valore_non_valido"]
+    assert _codes(report.errors) == ["invalid_value"]
 
 
 def test_data_missing_value_becomes_none() -> None:
@@ -760,19 +760,19 @@ def test_data_missing_value_becomes_none() -> None:
 def test_data_empty_crimes_with_inconsistent_rate() -> None:
     data_csv = DATA_CSV + "001,ROB,rapine,2023,,5.0,no\n"
     report = _report(with_fields(data=data_csv.encode()))
-    assert _codes(report.errors) == ["valore_non_valido"]
+    assert _codes(report.errors) == ["invalid_value"]
 
 
 def test_data_inconsistent_item_label() -> None:
     data_csv = DATA_CSV + "001,ROB,altro nome,2023,1,1.0,no\n"
     report = _report(with_fields(data=data_csv.encode()))
-    assert _codes(report.errors) == ["etichetta_voce_incoerente"]
+    assert _codes(report.errors) == ["inconsistent_item_label"]
 
 
 def test_data_missing_columns_one_per_column() -> None:
     data_csv = "luogo,voce,anno,delitti\nIT,TOT,2024,1\n"
     report = _report(with_fields(data=data_csv.encode()))
-    assert _codes(report.errors) == ["colonna_mancante"] * 2
+    assert _codes(report.errors) == ["missing_column"] * 2
     messages = " ".join(p.message for p in report.errors)
     assert "voce_etichetta" in messages
     assert "tasso" in messages
@@ -795,7 +795,7 @@ def test_data_disallowed_codes() -> None:
         DATA_CSV + "00 1,ROB,rapine,2023,1,1.0,no\n001,R O B,rapine,2023,1,1.0,no\n"
     )
     report = _report(with_fields(data=data_csv.encode()))
-    assert "codice_non_valido" in _codes(report.errors)
+    assert "invalid_code" in _codes(report.errors)
 
 
 def test_report_with_all_the_problems_of_a_file() -> None:
@@ -809,10 +809,10 @@ def test_report_with_all_the_problems_of_a_file() -> None:
     report = _report(with_fields(osm_table=osm.encode()))
     assert sorted(_codes(report.errors)) == sorted(
         [
-            "classe_assente_dall_ontologia",
-            "chiave_duplicata",
-            "osm_tag_non_valido",
-            "classe_assente_dall_ontologia",
+            "class_missing_from_ontology",
+            "duplicate_key",
+            "invalid_osm_tag",
+            "class_missing_from_ontology",
         ]
     )
 
@@ -839,25 +839,25 @@ def test_report_with_problems_of_different_files_at_once() -> None:
 
 def test_no_place_with_boundaries() -> None:
     report = _report(with_fields(boundaries=None))
-    assert _codes(report.errors) == ["nessun_luogo_con_confini"]
+    assert _codes(report.errors) == ["no_place_with_boundaries"]
 
 
 def test_unreadable_boundaries_json() -> None:
     report = _report(with_fields(boundaries=b"{non json"))
-    assert "confini_illeggibili" in _codes(report.errors)
+    assert "unreadable_boundaries" in _codes(report.errors)
     assert all(p.file == "boundaries" for p in report.errors)
 
 
 def test_boundaries_not_a_feature_collection() -> None:
     report = _report(with_fields(boundaries=boundaries_json({"type": "Feature"})))
-    assert "confini_non_validi" in _codes(report.errors)
+    assert "invalid_boundaries" in _codes(report.errors)
 
 
 def test_boundaries_missing_properties_and_wrong_type() -> None:
     bad = json.loads(json.dumps(BOUNDARIES))
     bad["features"][0]["properties"] = {"codice": "001", "tipo": "regione"}
     report = _report(with_fields(boundaries=boundaries_json(bad)))
-    assert "confini_non_validi" in _codes(report.errors)
+    assert "invalid_boundaries" in _codes(report.errors)
     messages = " ".join(p.message for p in report.errors)
     assert "tipo" in messages
     assert "nome" in messages
@@ -867,28 +867,28 @@ def test_boundaries_unsupported_geometry() -> None:
     bad = json.loads(json.dumps(BOUNDARIES))
     bad["features"][0]["geometry"] = {"type": "Point", "coordinates": [1, 2]}
     report = _report(with_fields(boundaries=boundaries_json(bad)))
-    assert "confini_non_validi" in _codes(report.errors)
+    assert "invalid_boundaries" in _codes(report.errors)
 
 
 def test_boundaries_coordinates_out_of_range() -> None:
     bad = json.loads(json.dumps(BOUNDARIES))
     bad["features"][0]["geometry"]["coordinates"][0][1] = [999.0, 41.0]
     report = _report(with_fields(boundaries=boundaries_json(bad)))
-    assert "confini_non_validi" in _codes(report.errors)
+    assert "invalid_boundaries" in _codes(report.errors)
 
 
 def test_boundaries_ring_too_short() -> None:
     bad = json.loads(json.dumps(BOUNDARIES))
     bad["features"][0]["geometry"]["coordinates"] = [[[1.0, 1.0], [2.0, 2.0]]]
     report = _report(with_fields(boundaries=boundaries_json(bad)))
-    assert "confini_non_validi" in _codes(report.errors)
+    assert "invalid_boundaries" in _codes(report.errors)
 
 
 def test_boundaries_duplicate_code() -> None:
     doubled = json.loads(json.dumps(BOUNDARIES))
     doubled["features"].append(doubled["features"][0])
     report = _report(with_fields(boundaries=boundaries_json(doubled)))
-    assert "chiave_duplicata" in _codes(report.errors)
+    assert "duplicate_key" in _codes(report.errors)
 
 
 def test_boundaries_multipolygon_accepted() -> None:
@@ -910,7 +910,7 @@ def test_warning_place_without_boundaries_if_others_have_them() -> None:
     parsed, report = check_sources(with_fields(data=data_csv.encode()), VOCABULARY)
     assert report.ok
     assert parsed is not None
-    assert _codes(report.warnings) == ["luogo_senza_confini"]
+    assert _codes(report.warnings) == ["place_without_boundaries"]
     assert [x.codice for x in parsed.istat.luoghi] == ["001"]
     assert "002" in report.warnings[0].message
 
@@ -925,7 +925,7 @@ def test_warning_boundaries_of_place_without_data() -> None:
     )
     assert report.ok
     assert parsed is not None
-    assert _codes(report.warnings) == ["luogo_senza_dati"]
+    assert _codes(report.warnings) == ["place_without_data"]
     assert [x.codice for x in parsed.istat.luoghi] == ["001"]
 
 
@@ -938,7 +938,7 @@ def test_warning_extra_column() -> None:
     assert report.ok
     assert parsed is not None
     (w,) = report.warnings
-    assert w.code == "colonna_in_piu"
+    assert w.code == "extra_column"
     assert w.file == "osm_table"
     assert "commento" in w.message
 
@@ -949,7 +949,7 @@ def test_warning_missing_labels_does_not_block() -> None:
     parsed, report = check_sources(with_fields(ontology=ttl.encode()), VOCABULARY)
     assert report.ok
     assert parsed is not None
-    assert set(_codes(report.warnings)) == {"etichetta_mancante"}
+    assert set(_codes(report.warnings)) == {"missing_label"}
     assert {p.file for p in report.warnings} == {"ontology"}
     # fallback: class name with the underscore replaced by a space
     assert parsed.labels["Rapina"] == ("Rapina", "Rapina")
@@ -980,7 +980,7 @@ def test_warning_missing_comparison_year() -> None:
     )
     assert report.ok
     assert parsed is not None
-    assert "anno_confronto_assente" in _codes(report.warnings)
+    assert "comparison_year_missing" in _codes(report.warnings)
 
 
 def test_warning_missing_total_for_a_place() -> None:
@@ -988,7 +988,7 @@ def test_warning_missing_total_for_a_place() -> None:
     parsed, report = check_sources(with_fields(data=data_csv), VOCABULARY)
     assert report.ok
     assert parsed is not None
-    assert "totale_mancante" in _codes(report.warnings)
+    assert "total_missing" in _codes(report.warnings)
 
 
 def test_warning_inconsistent_non_comparable_series_in_the_same_item() -> None:
@@ -1001,6 +1001,6 @@ def test_warning_inconsistent_non_comparable_series_in_the_same_item() -> None:
     )
     assert report.ok
     assert parsed is not None
-    assert "serie_non_confrontabile_incoerente" in _codes(report.warnings)
+    assert "inconsistent_non_comparable_series" in _codes(report.warnings)
     assert parsed.voci_rottura == frozenset({"ROB"})
     assert parsed.mappatura["Furto"].rottura_2016 is True

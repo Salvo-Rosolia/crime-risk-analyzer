@@ -54,13 +54,13 @@ describe('sessionInterceptor', () => {
     req.flush({});
   });
 
-  it('a 410 fonti_scadute marks the sources as expired', () => {
+  it('a 410 expired_sources marks the sources as expired', () => {
     const store = TestBed.inject(SourcesStore);
     http.post('/analyze', {}).subscribe({ error: (e: HttpErrorResponse) => e });
     ctrl
       .expectOne('/analyze')
       .flush(
-        { detail: { errore: 'fonti_scadute', messaggio: 'scadute' } },
+        { detail: { error_code: 'expired_sources', message: 'scadute' } },
         { status: 410, statusText: 'Gone' },
       );
     expect(store.indicator().kind).toBe('expired');
@@ -73,21 +73,21 @@ describe('sessionInterceptor', () => {
     expect(store.indicator().kind).toBe('default');
   });
 
-  describe('422 tipo_poi_non_riconosciuto (#467)', () => {
+  describe('422 poi_type_unrecognized (#467)', () => {
     const UNKNOWN = {
-      detail: { errore: 'tipo_poi_non_riconosciuto', messaggio: 'tipo sconosciuto' },
+      detail: { error_code: 'poi_type_unrecognized', message: 'tipo sconosciuto' },
     };
     const CUSTOM: SourcesStatus = {
-      stato: 'attivo',
+      status: 'active',
       source_set_id: 'custom-aaaaaaaaaaaaaaaa',
-      scade_tra_secondi: 900,
+      expires_in_seconds: 900,
       set: {
         kind: 'custom',
-        classi: 2,
-        selettori_osm: 4,
-        versione_dati: '2024',
-        luoghi: [],
-        avvisi: [],
+        classes: 2,
+        osm_selectors: 4,
+        data_version: '2024',
+        places: [],
+        warnings: [],
       },
     };
     const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -107,9 +107,12 @@ describe('sessionInterceptor', () => {
       const store = TestBed.inject(SourcesStore);
       const before = store.setKey();
       failWith('/analyze/baseline', 422, UNKNOWN);
-      ctrl
-        .expectOne('/sources')
-        .flush({ stato: 'default', scade_tra_secondi: null, set: null, source_set_id: 'default' });
+      ctrl.expectOne('/sources').flush({
+        status: 'default',
+        expires_in_seconds: null,
+        set: null,
+        source_set_id: 'default',
+      });
       await settle();
       expect(store.setKey()).not.toBe(before);
     });
@@ -133,10 +136,10 @@ describe('sessionInterceptor', () => {
     it.each([
       ['a list detail', '/analyze/baseline', 422, { detail: [{ msg: 'x' }] }],
       [
-        'another object errore',
+        'another object error_code',
         '/analyze/baseline',
         422,
-        { detail: { errore: 'zona_non_geocodificabile' } },
+        { detail: { error_code: 'zone_not_geocodable' } },
       ],
       ['a null body', '/analyze/baseline', 422, null],
       ['a string body', '/analyze/baseline', 422, 'boom'],
@@ -153,8 +156,8 @@ describe('sessionInterceptor', () => {
 
   describe('re-read of the sources after an analysis (#473)', () => {
     const DEFAULT = {
-      stato: 'default',
-      scade_tra_secondi: null,
+      status: 'default',
+      expires_in_seconds: null,
       set: null,
       source_set_id: 'default',
     };
@@ -182,7 +185,7 @@ describe('sessionInterceptor', () => {
       void store.refresh();
       ctrl
         .expectOne('/sources')
-        .flush({ ...DEFAULT, stato: 'attivo', source_set_id: 'custom-aaaaaaaaaaaaaaaa' });
+        .flush({ ...DEFAULT, status: 'active', source_set_id: 'custom-aaaaaaaaaaaaaaaa' });
       await settle();
       succeed('POST', '/analyze');
       ctrl.expectOne('/sources').flush(DEFAULT);
@@ -194,20 +197,20 @@ describe('sessionInterceptor', () => {
       TestBed.inject(SourcesStore);
       http.post('/analyze', {}).subscribe({ error: (e: HttpErrorResponse) => e });
       ctrl.expectOne('/analyze').flush({}, { status: 500, statusText: 'x' });
-      succeed('POST', '/analyze/narrativa');
+      succeed('POST', '/analyze/narrative');
       succeed('POST', '/analyze/poi');
       succeed('GET', '/cities');
       await settle();
     });
   });
 
-  it('the 410 fonti_scadute also applies to the POI narrative', () => {
+  it('the 410 expired_sources also applies to the POI narrative', () => {
     const store = TestBed.inject(SourcesStore);
     http.post('/analyze/poi', {}).subscribe({ error: (e: HttpErrorResponse) => e });
     ctrl
       .expectOne('/analyze/poi')
       .flush(
-        { detail: { errore: 'fonti_scadute', messaggio: 'scadute' } },
+        { detail: { error_code: 'expired_sources', message: 'scadute' } },
         { status: 410, statusText: 'Gone' },
       );
     expect(store.indicator().kind).toBe('expired');

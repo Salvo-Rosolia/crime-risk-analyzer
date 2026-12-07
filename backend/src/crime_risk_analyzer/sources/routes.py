@@ -133,8 +133,8 @@ def _occupied() -> JSONResponse:
         headers={"Retry-After": "5"},
         content={
             "detail": {
-                "errore": "caricamento_occupato",
-                "messaggio": "ci sono troppi caricamenti in corso: riprova tra poco",
+                "error_code": "upload_busy",
+                "message": "ci sono troppi caricamenti in corso: riprova tra poco",
             }
         },
     )
@@ -145,8 +145,8 @@ def _too_large() -> JSONResponse:
         status_code=413,
         content={
             "detail": {
-                "errore": "richiesta_troppo_grande",
-                "messaggio": (
+                "error_code": "request_too_large",
+                "message": (
                     f"il caricamento supera {MAX_BYTES_REQUEST // (1024 * 1024)} MB"
                 ),
             }
@@ -285,21 +285,21 @@ class SetSummary(BaseModel):
     #: ``example`` for the example set, ``custom`` for the uploaded one: from here
     #: the "Fonti: Esempio" / "Fonti: Personalizzate" indicator.
     kind: Literal["example", "custom"]
-    classi: int
-    selettori_osm: int
-    versione_dati: str | None
-    luoghi: list[str]
-    avvisi: list[Problem]
+    classes: int
+    osm_selectors: int
+    data_version: str | None
+    places: list[str]
+    warnings: list[Problem]
 
 
 class SourcesStatus(BaseModel):
     """Status of the session sources."""
 
-    stato: Literal["default", "attivo", "scaduto"]
-    scade_tra_secondi: int | None
+    status: Literal["default", "active", "expired"]
+    expires_in_seconds: int | None
     set: SetSummary | None
     #: Id of the set the server uses for this session (#473): ``default`` without
-    #: an active set (also when ``scaduto``), ``example``, or the opaque random id of
+    #: an active set (also when ``expired``), ``example``, or the opaque random id of
     #: an upload. The client keys its state on it to notice a server-side change.
     source_set_id: str
 
@@ -308,21 +308,21 @@ def _status(sessions: SessionStore, session_id: str | None) -> SourcesStatus:
     entry = sessions.peek(session_id) if session_id is not None else None
     if entry is not None and session_id is not None:
         return SourcesStatus(
-            stato="attivo",
-            scade_tra_secondi=sessions.remaining_seconds(session_id),
+            status="active",
+            expires_in_seconds=sessions.remaining_seconds(session_id),
             set=_summary(entry),
             source_set_id=entry.source_set.id,
         )
     if session_id is not None and sessions.was_expired(session_id):
         return SourcesStatus(
-            stato="scaduto",
-            scade_tra_secondi=None,
+            status="expired",
+            expires_in_seconds=None,
             set=None,
             source_set_id=DEFAULT_ID,
         )
     return SourcesStatus(
-        stato="default",
-        scade_tra_secondi=None,
+        status="default",
+        expires_in_seconds=None,
         set=None,
         source_set_id=DEFAULT_ID,
     )
@@ -330,14 +330,14 @@ def _status(sessions: SessionStore, session_id: str | None) -> SourcesStatus:
 
 def _summary(entry: SessionEntry) -> SetSummary:
     s = entry.source_set
-    dati = s.istat.dati
+    data = s.istat.dati
     return SetSummary(
         kind="example" if s.kind == "example" else "custom",
-        classi=len(s.labels or {}),
-        selettori_osm=len(s.osm.osm_to_class),
-        versione_dati=s.istat.versione,
-        luoghi=[place.nome for place in dati.luoghi] if dati is not None else [],
-        avvisi=list(entry.warnings),
+        classes=len(s.labels or {}),
+        osm_selectors=len(s.osm.osm_to_class),
+        data_version=s.istat.versione,
+        places=[place.nome for place in data.luoghi] if data is not None else [],
+        warnings=list(entry.warnings),
     )
 
 
@@ -345,8 +345,8 @@ def _summary(entry: SessionEntry) -> SetSummary:
 async def sources_status(
     sessions: Sessions, x_session_id: OptionalSession = None
 ) -> SourcesStatus:
-    """Status of the sources: ``default``, ``attivo`` (with summary and expiry) or
-    ``scaduto``. It does not renew the expiry."""
+    """Status of the sources: ``default``, ``active`` (with summary and expiry) or
+    ``expired``. It does not renew the expiry."""
     return _status(sessions, x_session_id)
 
 
@@ -376,7 +376,7 @@ async def upload_sources(
     """Checks the files and, if they are valid, activates the set for the session.
 
     The check collects ALL the problems: with errors it answers 422 with the complete
-    report (``fonti_non_valide``) and does not touch the already active set. Namespace
+    report (``invalid_sources``) and does not touch the already active set. Namespace
     and property names not indicated default to the TERMINUS ones. A new
     upload replaces the previous one and empties its zone cache.
     """

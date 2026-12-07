@@ -78,14 +78,14 @@ COMPARISON_WORDING: dict[ItalyComparison, str] = {
 }
 
 _MATCH_WORDING: dict[MatchKind, str] = {
-    "esatta": "corrispondenza esatta",
-    "piu_larga": "voce più ampia del rischio",
-    "piu_stretta": "voce che copre solo una parte del rischio",
+    "exact": "corrispondenza esatta",
+    "broader": "voce più ampia del rischio",
+    "narrower": "voce che copre solo una parte del rischio",
 }
 _MATCH_ORDER: tuple[MatchKind, ...] = (
-    "esatta",
-    "piu_larga",
-    "piu_stretta",
+    "exact",
+    "broader",
+    "narrower",
 )
 
 
@@ -96,7 +96,7 @@ class Link(BaseModel):
 
     hazard: str
     hazard_label_it: str
-    corrispondenza: MatchKind
+    match_kind: MatchKind
 
 
 class IstatRow(BaseModel):
@@ -104,24 +104,24 @@ class IstatRow(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    luogo_codice: str
-    luogo_nome: str
-    luogo_breve: str
-    luogo_tipo: PlaceType
-    voce: str
-    voce_label: str
-    anno: int
-    anno_confronto: int
-    delitti: int | None
-    delitti_confronto: int | None
-    tasso: float | None
-    tasso_sotto_soglia: bool = False
-    tasso_italia: float | None
-    tasso_italia_sotto_soglia: bool = False
-    variazione_pct: int | None
-    motivo_senza_variazione: str | None = None
-    rottura_2016: bool = False
-    collegamenti: tuple[Link, ...] = ()
+    place_code: str
+    place_name: str
+    place_short: str
+    place_type: PlaceType
+    item: str
+    item_label: str
+    year: int
+    comparison_year: int
+    offences: int | None
+    comparison_offences: int | None
+    rate: float | None
+    rate_below_threshold: bool = False
+    italy_rate: float | None
+    italy_rate_below_threshold: bool = False
+    change_pct: int | None
+    no_change_reason: str | None = None
+    break_2016: bool = False
+    links: tuple[Link, ...] = ()
 
 
 class IstatPoi(BaseModel):
@@ -129,8 +129,8 @@ class IstatPoi(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    cornice: IstatRow
-    righe: tuple[IstatRow, ...]
+    frame: IstatRow
+    rows: tuple[IstatRow, ...]
 
 
 def variation(
@@ -174,24 +174,24 @@ def istat_row(
         break_2016=has_break,
     )
     return IstatRow(
-        luogo_codice=place.codice,
-        luogo_nome=place.nome,
-        luogo_breve=place.nome_breve,
-        luogo_tipo=place.tipo,
-        voce=item,
-        voce_label=file.voci.get(item, item),
-        anno=file.anno,
-        anno_confronto=file.anno_confronto,
-        delitti=current.delitti if current else None,
-        delitti_confronto=past.delitti if past else None,
-        tasso=current.tasso if current else None,
-        tasso_sotto_soglia=current.tasso_sotto_soglia if current else False,
-        tasso_italia=italy.tasso if italy else None,
-        tasso_italia_sotto_soglia=italy.tasso_sotto_soglia if italy else False,
-        variazione_pct=pct,
-        motivo_senza_variazione=reason,
-        rottura_2016=has_break,
-        collegamenti=links,
+        place_code=place.codice,
+        place_name=place.nome,
+        place_short=place.nome_breve,
+        place_type=place.tipo,
+        item=item,
+        item_label=file.voci.get(item, item),
+        year=file.anno,
+        comparison_year=file.anno_confronto,
+        offences=current.delitti if current else None,
+        comparison_offences=past.delitti if past else None,
+        rate=current.tasso if current else None,
+        rate_below_threshold=current.tasso_sotto_soglia if current else False,
+        italy_rate=italy.tasso if italy else None,
+        italy_rate_below_threshold=italy.tasso_sotto_soglia if italy else False,
+        change_pct=pct,
+        no_change_reason=reason,
+        break_2016=has_break,
+        links=links,
     )
 
 
@@ -233,14 +233,14 @@ def istat_for_poi(
             Link(
                 hazard=hazard,
                 hazard_label_it=label_it(hazard),
-                corrispondenza=mapping.corrispondenza,
+                match_kind=mapping.corrispondenza,
             )
         )
     if not by_item:
         return None
     return IstatPoi(
-        cornice=istat_row(source, place, TOTAL_ITEM, break_items=breaks),
-        righe=tuple(
+        frame=istat_row(source, place, TOTAL_ITEM, break_items=breaks),
+        rows=tuple(
             istat_row(
                 source,
                 place,
@@ -270,8 +270,8 @@ def compare_to_italy(row: IstatRow) -> ItalyComparison | None:
     (:func:`format_row`) and the sentence check reuses it to verify the
     comparison words of the narrative.
     """
-    rate = _comparable_rate(row.tasso, row.tasso_sotto_soglia)
-    italy = _comparable_rate(row.tasso_italia, row.tasso_italia_sotto_soglia)
+    rate = _comparable_rate(row.rate, row.rate_below_threshold)
+    italy = _comparable_rate(row.italy_rate, row.italy_rate_below_threshold)
     if rate is None or italy is None or italy == 0:
         return None
     ratio = rate / italy
@@ -295,11 +295,11 @@ def variation_direction(row: IstatRow) -> str | None:
     ``None`` if the variation is not computed. The only source of this
     classification: the context row and the sentences of #366 use it.
     """
-    if row.variazione_pct is None:
+    if row.change_pct is None:
         return None
-    if row.variazione_pct > 0:
+    if row.change_pct > 0:
         return "in crescita"
-    if row.variazione_pct < 0:
+    if row.change_pct < 0:
         return "in calo"
     return "stabile"
 
@@ -308,19 +308,19 @@ def _trend(row: IstatRow) -> str:
     """Trend in words (#365 D7): the sign of the variation, never the value."""
     direction = variation_direction(row)
     if direction is None:
-        reason = row.motivo_senza_variazione
+        reason = row.no_change_reason
         return (
             f"tendenza non calcolata: {reason}"
             if reason
             else ("tendenza non calcolata")
         )
-    return f"{direction} dal {row.anno_confronto}"
+    return f"{direction} dal {row.comparison_year}"
 
 
 def _links(links: tuple[Link, ...]) -> str:
     groups: list[str] = []
     for match in _MATCH_ORDER:
-        labels = sorted({c.hazard_label_it for c in links if c.corrispondenza == match})
+        labels = sorted({c.hazard_label_it for c in links if c.match_kind == match})
         if labels:
             groups.append(f"{', '.join(labels)} ({_MATCH_WORDING[match]})")
     return "; ".join(groups)
@@ -335,13 +335,13 @@ def format_row(row: IstatRow) -> str:
     cannot report figures it does not see; they stay in :class:`IstatRow` for the
     sentence check and for the interface.
     """
-    head = f"- {row.luogo_nome}, {row.anno}: "
-    if row.voce == TOTAL_ITEM:
+    head = f"- {row.place_name}, {row.year}: "
+    if row.item == TOTAL_ITEM:
         return (
             f"{head}totale dei delitti denunciati: {_comparison(row)}; contesto "
             "generale, non legato a un rischio."
         )
-    text = f"{head}{row.voce_label}: {_comparison(row)}; {_trend(row)}."
-    if row.collegamenti:
-        text += f" Collegata a: {_links(row.collegamenti)}."
+    text = f"{head}{row.item_label}: {_comparison(row)}; {_trend(row)}."
+    if row.links:
+        text += f" Collegata a: {_links(row.links)}."
     return text

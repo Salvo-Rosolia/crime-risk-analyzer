@@ -1,7 +1,7 @@
 """End to end: the LLM prompts of the narrative routes use the active set labels (#442).
 
 With a custom source session (``X-Session-Id``) the prompt really sent to the model
-by ``POST /analyze/poi`` and ``POST /analyze/narrativa`` must carry the labels of the
+by ``POST /analyze/poi`` and ``POST /analyze/narrative`` must carry the labels of the
 set, not the TERMINUS ones. Without a session the text stays the TERMINUS one.
 """
 
@@ -158,7 +158,7 @@ def client(llm: _CapturingLLM, monkeypatch: pytest.MonkeyPatch) -> Iterator[Test
     ) -> list[Poi]:
         return _pois(city)
 
-    def _geocode(zona: str, citta: str) -> GeoResult:
+    def _geocode(zone: str, city: str) -> GeoResult:
         # Cold-cache path of /analyze/*: never reach the real Nominatim.
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
@@ -194,7 +194,7 @@ def _analyze(client: TestClient, session: bool) -> str:
         session,
     )
     assert resp.status_code == 200
-    return str(resp.json()["contesto_hash"])
+    return str(resp.json()["context_hash"])
 
 
 def _poi_prompt(client: TestClient, llm: _CapturingLLM, session: bool) -> str:
@@ -203,10 +203,10 @@ def _poi_prompt(client: TestClient, llm: _CapturingLLM, session: bool) -> str:
         client,
         "/analyze/poi",
         {
-            "citta": "Roma",
-            "zona": "Colosseo",
+            "city": "Roma",
+            "zone": "Colosseo",
             "poi_id": _POI_ID,
-            "contesto_hash": context_hash,
+            "context_hash": context_hash,
         },
         session,
     )
@@ -220,8 +220,8 @@ def _zone_prompt(client: TestClient, llm: _CapturingLLM, session: bool) -> str:
     context_hash = _analyze(client, session)
     resp = _post(
         client,
-        "/analyze/narrativa",
-        {"citta": "Roma", "zona": "Colosseo", "contesto_hash": context_hash},
+        "/analyze/narrative",
+        {"city": "Roma", "zone": "Colosseo", "context_hash": context_hash},
         session,
     )
     assert resp.status_code == 200

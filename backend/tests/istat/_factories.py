@@ -16,9 +16,9 @@ from crime_risk_analyzer.istat.rows import (
 def make_link(
     hazard: str = "Property_theft",
     label: str = "Furto di beni",
-    match_kind: MatchKind = "piu_larga",
+    match_kind: MatchKind = "broader",
 ) -> Link:
-    return Link(hazard=hazard, hazard_label_it=label, corrispondenza=match_kind)
+    return Link(hazard=hazard, hazard_label_it=label, match_kind=match_kind)
 
 
 def make_row(
@@ -28,7 +28,7 @@ def make_row(
     place: str = "058091",
     name: str = "Comune di Roma",
     short: str = "Roma",
-    kind: PlaceType = "comune",
+    kind: PlaceType = "municipality",
     offences: int | None = 134169,
     comparison: int | None = 148910,
     rate: float | None = 4876.4,
@@ -40,23 +40,23 @@ def make_row(
     links: tuple[Link, ...] | None = None,
 ) -> IstatRow:
     return IstatRow(
-        luogo_codice=place,
-        luogo_nome=name,
-        luogo_breve=short,
-        luogo_tipo=kind,
-        voce=item,
-        voce_label=label,
-        anno=2024,
-        anno_confronto=2014,
-        delitti=offences,
-        delitti_confronto=comparison,
-        tasso=rate,
-        tasso_sotto_soglia=below_threshold,
-        tasso_italia=italy,
-        variazione_pct=variation,
-        motivo_senza_variazione=reason,
-        rottura_2016=rottura_2016,
-        collegamenti=(make_link(),) if links is None else links,
+        place_code=place,
+        place_name=name,
+        place_short=short,
+        place_type=kind,
+        item=item,
+        item_label=label,
+        year=2024,
+        comparison_year=2014,
+        offences=offences,
+        comparison_offences=comparison,
+        rate=rate,
+        rate_below_threshold=below_threshold,
+        italy_rate=italy,
+        change_pct=variation,
+        no_change_reason=reason,
+        break_2016=rottura_2016,
+        links=(make_link(),) if links is None else links,
     )
 
 
@@ -65,7 +65,7 @@ def make_frame(
     place: str = "058091",
     name: str = "Comune di Roma",
     short: str = "Roma",
-    kind: PlaceType = "comune",
+    kind: PlaceType = "municipality",
 ) -> IstatRow:
     return make_row(
         "TOT",
@@ -89,13 +89,13 @@ def make_frame(
 def istat_poi(*rows: IstatRow) -> IstatPoi:
     first = rows[0]
     return IstatPoi(
-        cornice=make_frame(
-            place=first.luogo_codice,
-            name=first.luogo_nome,
-            short=first.luogo_breve,
-            kind=first.luogo_tipo,
+        frame=make_frame(
+            place=first.place_code,
+            name=first.place_name,
+            short=first.place_short,
+            kind=first.place_type,
         ),
-        righe=rows,
+        rows=rows,
     )
 
 
@@ -108,7 +108,7 @@ BANKROB = make_row(
     italy=0.1,
     variation=None,
     reason=REASON_BELOW_THRESHOLD,
-    links=(make_link("Bank_robbery", "Rapina in banca", "esatta"),),
+    links=(make_link("Bank_robbery", "Rapina in banca", "exact"),),
 )
 
 #: Same item above the threshold of 20 offences (#365 D2): it enters the block.
@@ -120,5 +120,5 @@ BANK_ROBBERIES = make_row(
     rate=1.7,
     italy=0.5,
     variation=-62,
-    links=(make_link("Bank_robbery", "Rapina in banca", "esatta"),),
+    links=(make_link("Bank_robbery", "Rapina in banca", "exact"),),
 )

@@ -5,9 +5,9 @@ pattern — it calls ``retrieve``/``ground`` directly, does not touch the body o
 ``orchestrator.run_analysis`` — applied at the zone level instead of the single
 POI. ``run_analysis_fast`` has replaced ``run_analysis`` on the
 ``POST /analyze`` route: same retrieve+ground, no LLM call — the response has
-``narrativa=None`` (#259 phase 1) — and it is the only place that warms
+``narrative=None`` (#259 phase 1) — and it is the only place that warms
 ``zone_context_cache`` for the following clicks. The narrative arrives with
-``run_zone_narrative`` (``POST /analyze/narrativa``), which reads the context
+``run_zone_narrative`` (``POST /analyze/narrative``), which reads the context
 (warm or rebuilt, same pattern as ``run_poi_narrative``) and generates.
 """
 
@@ -63,8 +63,8 @@ __all__ = [
 
 
 async def run_analysis_fast(
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     *,
     executor: RiskProfiler,
     poi_source: PoiSource | None = None,
@@ -72,7 +72,7 @@ async def run_analysis_fast(
     radius_m: float | None = None,
     istat_context_enabled: bool = False,
 ) -> AnalyzeResponse:
-    """Phase 1 (#259): structured data right away, ``narrativa=None``.
+    """Phase 1 (#259): structured data right away, ``narrative=None``.
 
     ``retrieve`` -> ``ground`` -> warm ``zone_context_cache``: the real narrative
     arrives with :func:`run_zone_narrative`, which re-reads this same cache, and
@@ -90,22 +90,22 @@ async def run_analysis_fast(
     ``istat_context_enabled`` (#346): decides whether ``poi[].istat`` reaches the
     client (order of the risks in the cards). Writing to the cache does not depend
     on it: grounding always computes the ``IstatPoi``. When on, the version of
-    the ISTAT data also enters ``contesto_hash`` (#354): phase 2 and
+    the ISTAT data also enters ``context_hash`` (#354): phase 2 and
     ``/analyze/poi`` compare it with the same switch, and a data update in the
     meantime gives a 409.
     """
     start = time.perf_counter()
     retrieval_ctx = await retrieve(
-        citta, zona, executor=executor, poi_source=poi_source, geo_source=geo_source
+        city, zone, executor=executor, poi_source=poi_source, geo_source=geo_source
     )
     if radius_m is not None:
         lat, lon = retrieval_ctx["geo"]["lat"], retrieval_ctx["geo"]["lon"]
         retrieval_ctx = _filter_pois_by_radius(retrieval_ctx, lat, lon, radius_m)
     grounded = ground(retrieval_ctx)
     zone_context_cache.put(
-        citta, zona, ZoneContext(retrieval=retrieval_ctx, grounded=grounded)
+        city, zone, ZoneContext(retrieval=retrieval_ctx, grounded=grounded)
     )
-    contesto_hash = fingerprint(
+    context_hash = fingerprint(
         retrieval_ctx["pois"],
         istat_version=istat_version_for(istat_context_enabled),
         sources_id=active_sources_id(),
@@ -114,39 +114,39 @@ async def run_analysis_fast(
         retrieval_ctx, grounded, istat_context_enabled=istat_context_enabled
     )
     return _structured_response(
-        citta,
-        zona,
+        city,
+        zone,
         poi_out,
         grounded,
-        latenza_ms=_elapsed_ms(start),
+        latency_ms=_elapsed_ms(start),
         fallback=False,
-        contesto_hash=contesto_hash,
+        context_hash=context_hash,
         geo=retrieval_ctx["geo"],
-        narrativa=None,
+        narrative=None,
     )
 
 
 class ZoneNarrativeRequest(BaseModel):
-    """Body of ``POST /analyze/narrativa`` (#259).
+    """Body of ``POST /analyze/narrative`` (#259).
 
-    It carries ``domanda`` but not ``tipo_poi``: the asymmetry with
-    ``BaselineRequest`` (which carries ``tipo_poi`` but not ``domanda``) is
-    accepted and documented (#263, closed), not closed up; the ``tipo_poi``
+    It carries ``question`` but not ``poi_type``: the asymmetry with
+    ``BaselineRequest`` (which carries ``poi_type`` but not ``question``) is
+    accepted and documented (#263, closed), not closed up; the ``poi_type``
     contract is fixed by #143 (``GET /poi-types`` catalogue). See
     ``BaselineRequest`` in :mod:`~crime_risk_analyzer.orchestrator`.
     """
 
-    citta: str = Field(
+    city: str = Field(
         min_length=1,
         max_length=100,
         description="Città dell'analisi in corso (stessa di /analyze).",
     )
-    zona: str = Field(
+    zone: str = Field(
         min_length=1,
         max_length=200,
         description="Zona dell'analisi in corso (stessa di /analyze).",
     )
-    domanda: str | None = Field(
+    question: str | None = Field(
         default=None,
         max_length=500,
         description=(
@@ -158,9 +158,9 @@ class ZoneNarrativeRequest(BaseModel):
             "token/costo/latenza e riduce la superficie di prompt-injection."
         ),
     )
-    contesto_hash: ContextHash
+    context_hash: ContextHash
 
-    @field_validator("citta", "zona", mode="before")
+    @field_validator("city", "zone", mode="before")
     @classmethod
     def _strip_text(cls, v: object) -> object:
         """Edge spaces removed BEFORE ``min_length``/``max_length`` (#497).
@@ -180,8 +180,8 @@ class ZoneNarrativeResponse(IstatResponseFields):
     base shared with ``AnalyzeResponse``/``PoiNarrativeResponse`` (#345).
     """
 
-    narrativa: str
-    narrativa_fonti: SourceProse
+    narrative: str
+    narrative_sources: SourceProse
     llm_used: str = Field(
         description=(
             "Model id esatto che ha scritto la narrativa (stessa fonte del campo "
@@ -195,18 +195,18 @@ class ZoneNarrativeResponse(IstatResponseFields):
     )
     tokens_input: int = Field(ge=0)
     tokens_output: int = Field(ge=0)
-    latenza_ms: int = Field(ge=0)
+    latency_ms: int = Field(ge=0)
     repro: Repro
     fallback: bool = Field(
         default=False,
         description="True se l'LLM è caduto: response con narrativa vuota.",
     )
-    messaggio: str | None = Field(
+    message: str | None = Field(
         default=None,
         description=(
             "Messaggio esplicito quando la zona non ha POI E questa risposta "
             "non porta narrativa reale (#260). Ricalcolato qui, non ereditato "
-            "dalla fase 1 (``AnalyzeResponse.messaggio``): solo questa risposta "
+            "dalla fase 1 (``AnalyzeResponse.message``): solo questa risposta "
             "sa se la narrativa appena generata copre gia' il caso, quindi e' "
             "l'unico valore di cui un consumer si puo' fidare come piu' fresco."
         ),
@@ -214,13 +214,13 @@ class ZoneNarrativeResponse(IstatResponseFields):
 
 
 async def run_zone_narrative(
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     *,
-    contesto_hash: str,
+    context_hash: str,
     executor: RiskProfiler,
     llm_client: _LLMClientLike,
-    domanda: str | None = None,
+    question: str | None = None,
     poi_source: PoiSource | None = None,
     geo_source: GeoSource | None = None,
     request_token_budget: int = DEFAULT_REQUEST_TOKEN_BUDGET,
@@ -233,7 +233,7 @@ async def run_zone_narrative(
 
     Raises :class:`~crime_risk_analyzer.poi_narrative.ContextMismatchError`
     (-> 409, same registry of ``errors.py`` already used by ``/analyze/poi``)
-    if ``contesto_hash`` does not identify the context that would be used. On
+    if ``context_hash`` does not identify the context that would be used. On
     :class:`LLMError` it returns an empty narrative with ``fallback=True``, like
     the POI path. ``request_token_budget``/``max_tokens`` (#210): same
     parameters as :func:`~crime_risk_analyzer.orchestrator.run_analysis`,
@@ -242,17 +242,17 @@ async def run_zone_narrative(
     respect the same configurable budget, not the hardcoded defaults.
 
     On a cold cache without ``geo_source`` (the real case of the route: the
-    client sends back only ``citta``/``zona``, never the original area) the
+    client sends back only ``city``/``zone``, never the original area) the
     rebuild goes through a FORWARD geocode
     (:func:`~crime_risk_analyzer.geocoding.geocode_zone`) of the labels. In the
-    citta + zona mode they are the typed text (``area_search.resolve_zone``), so
+    city + zone mode they are the typed text (``area_search.resolve_zone``), so
     the rebuild finds the same area again. In the circle, instead, the label comes
     from a reverse geocode of the centre (#318): almost never a string that
     Nominatim finds again when searching forward, and always impossible in the
     fallback case (``"area lat,lon"``/``"zona non identificata"``, D9 of the
     design doc). The resulting
     :class:`~crime_risk_analyzer.geocoding.ZoneNotFoundError` becomes here the
-    same :class:`ContextMismatchError` as the ``contesto_hash`` branch -> 409, not
+    same :class:`ContextMismatchError` as the ``context_hash`` branch -> 409, not
     a 422 "zone not geocodable": the context is not badly written, it has simply
     expired/been evicted, and the way out is the same, re-run the zone analysis
     (which goes through ``resolve_circle``/``resolve_zone`` again). A generic
@@ -262,20 +262,20 @@ async def run_zone_narrative(
     fix it.
     """
     start = time.perf_counter()
-    cached = zone_context_cache.get(citta, zona)
+    cached = zone_context_cache.get(city, zone)
     rebuilt = cached is None
     if cached is None:
         try:
             retrieval_ctx = await retrieve(
-                citta,
-                zona,
+                city,
+                zone,
                 executor=executor,
                 poi_source=poi_source,
                 geo_source=geo_source,
             )
         except ZoneNotFoundError as exc:
             raise ContextMismatchError(
-                f"il contesto di {citta}/{zona} non e' piu' ricostruibile: rilancia "
+                f"il contesto di {city}/{zone} non e' piu' ricostruibile: rilancia "
                 "l'analisi di zona"
             ) from exc
         grounded = ground(retrieval_ctx)
@@ -286,13 +286,13 @@ async def run_zone_narrative(
         istat_version=istat_version_for(istat_context_enabled),
         sources_id=active_sources_id(),
     )
-    if current_hash != contesto_hash:
+    if current_hash != context_hash:
         raise ContextMismatchError(
-            f"il contesto di {citta}/{zona} non e' quello dell'analisi che hai "
+            f"il contesto di {city}/{zone} non e' quello dell'analisi che hai "
             "davanti: rilancia l'analisi di zona"
         )
     if rebuilt:
-        zone_context_cache.put(citta, zona, cached)
+        zone_context_cache.put(city, zone, cached)
 
     n_poi = len(cached["retrieval"]["pois"])
 
@@ -300,7 +300,7 @@ async def run_zone_narrative(
         gen = await generate_analysis(
             dict(cached["grounded"]),
             llm_client,
-            domanda=domanda,
+            question=question,
             request_token_budget=request_token_budget,
             max_tokens=max_tokens,
             istat=istat_context_enabled,
@@ -310,35 +310,35 @@ async def run_zone_narrative(
         logger.warning(
             "Zone narrative generation failed for %s/%s: structured fallback "
             "(empty narrative). Cause: %s",
-            citta,
-            zona,
+            city,
+            zone,
             exc,
         )
         return ZoneNarrativeResponse(
-            narrativa="",
-            narrativa_fonti=SourceProse(),
+            narrative="",
+            narrative_sources=SourceProse(),
             # No model wrote anything: same choice as ``_structured_response``
             # on the no-LLM branch, not an invented id.
             llm_used="",
             tokens_input=0,
             tokens_output=0,
-            latenza_ms=_elapsed_ms(start),
+            latency_ms=_elapsed_ms(start),
             repro=Repro(temperature=0.0, seed=0, prompt_hash=""),
             fallback=True,
-            messaggio=_zero_poi_message(n_poi, ""),
+            message=_zero_poi_message(n_poi, ""),
         )
 
     return ZoneNarrativeResponse(
-        narrativa=gen.narrativa,
-        narrativa_fonti=parse_source_prose(gen.narrativa),
+        narrative=gen.narrative,
+        narrative_sources=parse_source_prose(gen.narrative),
         llm_used=gen.llm_used,
         tokens_input=gen.tokens_input,
         tokens_output=gen.tokens_output,
-        latenza_ms=_elapsed_ms(start),
+        latency_ms=_elapsed_ms(start),
         repro=gen.repro,
         fallback=False,
-        messaggio=_zero_poi_message(n_poi, gen.narrativa),
-        istat_attivo=gen.istat_attivo,
-        istat_versione_dati=gen.istat_versione_dati,
-        istat_frasi_scartate=gen.istat_frasi_scartate,
+        message=_zero_poi_message(n_poi, gen.narrative),
+        istat_enabled=gen.istat_enabled,
+        istat_data_version=gen.istat_data_version,
+        istat_discarded_sentences=gen.istat_discarded_sentences,
     )

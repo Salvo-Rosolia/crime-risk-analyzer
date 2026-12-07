@@ -24,15 +24,16 @@ Sviluppo incrementale per story. In sintesi:
   provider-agnostico (Claude/Groq) e pipeline RAG (retrieval → grounding → generation).
   Endpoint attivi: `GET /health`, `GET /geocode` (forward-geocode per la casella "vai
   a un luogo" del frontend, fuori dal contratto di ricerca), `POST /analyze` +
-  `POST /analyze/narrativa` (le due fasi dell'analisi di zona: dati strutturati subito,
+  `POST /analyze/narrative` (le due fasi dell'analisi di zona: dati strutturati subito,
   narrativa dell'LLM a parte) e `POST /analyze/baseline` (variante senza LLM per
   l'ablation) e `POST /analyze/poi` (narrativa del singolo punto selezionato).
-  L'input di ricerca è un cerchio disegnato sulla mappa (centro + raggio in metri),
-  non più città/zona testuali: il backend lo traduce in un bounding box e, solo per
-  display/narrativa, in un'etichetta città/zona via reverse geocode best-effort.
+  L'area arriva in una di due modalità, mai entrambe: un cerchio disegnato sulla mappa
+  (centro + raggio in metri), che il backend traduce in un bounding box e, solo per
+  display/narrativa, in un'etichetta città/zona via reverse geocode best-effort; oppure
+  i due campi testuali `city` + `zone`, geocodificati con Nominatim. La UI usa il cerchio.
 - **Frontend** — migrazione ad Angular completata (standalone + signals). Sopra il layer
   *core* — contratto dati `/analyze`, macchina a stati pura, signal store e service HTTP
-  con fallback su cache demo, coperto da test (Jest) — è consegnata la UI: mappa
+  coperto da test (Jest) — è consegnata la UI: mappa
   interattiva Leaflet (disegno del cerchio di ricerca) e pannelli (input, dettaglio
   POI, narrativa).
 

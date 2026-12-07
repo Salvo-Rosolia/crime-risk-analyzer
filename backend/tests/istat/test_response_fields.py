@@ -15,14 +15,14 @@ from crime_risk_analyzer.istat.response_fields import IstatResponseFields
 from crime_risk_analyzer.orchestrator import AnalyzeResponse
 from crime_risk_analyzer.poi_narrative import PoiNarrativeResponse
 
-_ISTAT_FIELDS = {"istat_attivo", "istat_versione_dati", "istat_frasi_scartate"}
+_ISTAT_FIELDS = {"istat_enabled", "istat_data_version", "istat_discarded_sentences"}
 
 
 def test_istat_response_fields_exposes_exactly_the_three_fields() -> None:
     assert set(IstatResponseFields.model_fields) == _ISTAT_FIELDS
-    assert IstatResponseFields.model_fields["istat_attivo"].default is False
-    assert IstatResponseFields.model_fields["istat_versione_dati"].default is None
-    assert IstatResponseFields.model_fields["istat_frasi_scartate"].default == 0
+    assert IstatResponseFields.model_fields["istat_enabled"].default is False
+    assert IstatResponseFields.model_fields["istat_data_version"].default is None
+    assert IstatResponseFields.model_fields["istat_discarded_sentences"].default == 0
 
 
 def test_the_three_responses_inherit_the_same_istat_base() -> None:
@@ -45,10 +45,10 @@ def test_the_three_responses_inherit_the_same_istat_base() -> None:
 
 
 def test_raw_narrative_and_istat_check_stay_only_on_analyze_response() -> None:
-    """``narrativa_grezza``/``controllo_istat`` are not in the shared base:
+    """``raw_narrative``/``istat_check`` are not in the shared base:
     only ``AnalyzeResponse`` (harness) exposes them."""
-    assert "narrativa_grezza" not in IstatResponseFields.model_fields
-    assert "controllo_istat" not in IstatResponseFields.model_fields
-    assert {"narrativa_grezza", "controllo_istat"} <= set(AnalyzeResponse.model_fields)
-    assert "narrativa_grezza" not in ZoneNarrativeResponse.model_fields
-    assert "narrativa_grezza" not in PoiNarrativeResponse.model_fields
+    assert "raw_narrative" not in IstatResponseFields.model_fields
+    assert "istat_check" not in IstatResponseFields.model_fields
+    assert {"raw_narrative", "istat_check"} <= set(AnalyzeResponse.model_fields)
+    assert "raw_narrative" not in ZoneNarrativeResponse.model_fields
+    assert "raw_narrative" not in PoiNarrativeResponse.model_fields

@@ -128,8 +128,8 @@ def _display_name(name: str) -> str:
 
 def build_poi_context_str(
     *,
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     poi_name: str,
     poi_label_it: str,
     risks: list[GroundedRisk],
@@ -149,11 +149,11 @@ def build_poi_context_str(
     # anyone can edit: here the name is the SUBJECT of the prompt, not a line among many
     # as in the zone analysis, so a name with a newline could forge lines and
     # mimic the context sections. Flattened onto one line (#119, same rule
-    # as the user question). ``citta``/``zona`` come from the user's
+    # as the user question). ``city``/``zone`` come from the user's
     # request, not from the ontology: same surface, same defence (#244).
     lines = [
-        f"Citta': {normalize_untrusted_line(citta)}",
-        f"Zona: {normalize_untrusted_line(zona)}",
+        f"Citta': {normalize_untrusted_line(city)}",
+        f"Zona: {normalize_untrusted_line(zone)}",
         "",
     ]
 
@@ -202,8 +202,8 @@ def build_poi_context_str(
     # ontological data and before the neighbourhood. When absent, the text is the one
     # from before.
     block = istat_block_for_poi(istat)
-    if block.testo:
-        lines.extend(block.testo.split("\n"))
+    if block.text:
+        lines.extend(block.text.split("\n"))
         lines.append("")
 
     lines.append("VICINATO (punti piu' prossimi, in ordine di distanza):")
@@ -222,23 +222,23 @@ def build_poi_context_str(
 class PoiGenerationResult(BaseModel):
     """Outcome of the generation for a single POI."""
 
-    narrativa: str
-    narrativa_fonti: SourceProse
+    narrative: str
+    narrative_sources: SourceProse
     llm_used: str
     tokens_input: int = Field(ge=0)
     tokens_output: int = Field(ge=0)
-    latenza_ms: int = Field(ge=0)
+    latency_ms: int = Field(ge=0)
     repro: Repro
-    narrativa_grezza: str | None = None
-    istat_attivo: bool = False
-    istat_versione_dati: str | None = None
-    istat_frasi_scartate: int = Field(default=0, ge=0)
+    raw_narrative: str | None = None
+    istat_enabled: bool = False
+    istat_data_version: str | None = None
+    istat_discarded_sentences: int = Field(default=0, ge=0)
 
 
 async def generate_poi_narrative(
     *,
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     poi_name: str,
     poi_label_it: str,
     risks: list[GroundedRisk],
@@ -264,8 +264,8 @@ async def generate_poi_narrative(
 
     def _context(istat_data: IstatPoi | None) -> str:
         return build_poi_context_str(
-            citta=citta,
-            zona=zona,
+            city=city,
+            zone=zone,
             poi_name=poi_name,
             poi_label_it=poi_label_it,
             risks=risks,
@@ -277,31 +277,31 @@ async def generate_poi_narrative(
         )
 
     block = istat_block_for_poi(istat)
-    istat_attivo = bool(block.testo)
-    system_prompt = POI_SYSTEM_PROMPT_ISTAT if istat_attivo else POI_SYSTEM_PROMPT
+    istat_enabled = bool(block.text)
+    system_prompt = POI_SYSTEM_PROMPT_ISTAT if istat_enabled else POI_SYSTEM_PROMPT
     start = time.perf_counter()
     response = await llm_client.generate(system_prompt, _context(istat))
-    latenza_ms = int((time.perf_counter() - start) * 1000)
-    narrativa, check = apply_check(
+    latency_ms = int((time.perf_counter() - start) * 1000)
+    narrative, check = apply_check(
         response.text,
         block=block,
         spans=source_block_spans(response.text),
         context=_context(None),
     )
     return PoiGenerationResult(
-        narrativa=narrativa,
-        narrativa_fonti=parse_source_prose(narrativa),
+        narrative=narrative,
+        narrative_sources=parse_source_prose(narrative),
         llm_used=response.llm_used,
         tokens_input=response.tokens_input,
         tokens_output=response.tokens_output,
-        latenza_ms=latenza_ms,
+        latency_ms=latency_ms,
         repro=Repro(
             temperature=response.temperature,
             seed=response.seed,
             prompt_hash=response.prompt_hash,
         ),
-        narrativa_grezza=response.text,
-        istat_attivo=istat_attivo,
-        istat_versione_dati=istat_data_version() if istat_attivo else None,
-        istat_frasi_scartate=check.frasi_scartate if check else 0,
+        raw_narrative=response.text,
+        istat_enabled=istat_enabled,
+        istat_data_version=istat_data_version() if istat_enabled else None,
+        istat_discarded_sentences=check.frasi_scartate if check else 0,
     )

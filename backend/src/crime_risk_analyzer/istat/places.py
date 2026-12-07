@@ -19,7 +19,7 @@ from crime_risk_analyzer.models.geo import point_in_multipolygon
 
 __all__ = ["place_of"]
 
-_PRIORITY: tuple[PlaceType, ...] = ("comune", "provincia")
+_PRIORITY: tuple[PlaceType, ...] = ("municipality", "province")
 
 
 def _in_bbox(place: Place, lat: float, lon: float) -> bool:

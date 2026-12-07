@@ -159,12 +159,12 @@ export function orderGroupsByTag(groups: Record<string, RiskItem[]>): TagGroup[]
 
 /**
  * Minimum threshold of crimes in the place in the last year for an ISTAT item to count as data
- * (#346, O8, after /code-review): same `SOGLIA_TENDENZA` threshold as
- * `backend/src/crime_risk_analyzer/istat/rows.py`, below which the backend does not even compute
+ * (#346, O8, after /code-review): same threshold as `TREND_THRESHOLD` in
+ * `backend/src/crime_risk_analyzer/istat/rows.py` (mirrored here as `ISTAT_MIN_OFFENCES`), below which the backend does not even compute
  * the trend. Without this threshold 1-19 crimes in the whole municipality (e.g. a single bank
  * robbery in Como, weight 12) would put that risk at the top of the order.
  */
-export const ISTAT_MIN_DELITTI = 20;
+export const ISTAT_MIN_OFFENCES = 20;
 
 /** ISTAT row attached to a risk, with the link that binds it and the weight (#346/#347). */
 interface IstatMatch {
@@ -176,18 +176,18 @@ interface IstatMatch {
 /**
  * The single risk → ISTAT item matching logic (#346/#347): used both by the order weight
  * (`istatWeight`) and by the indicator (`withIstatIndicators`), so order and indicator cannot
- * diverge. `null` = no data: risk without an item, item with fewer than `ISTAT_MIN_DELITTI`
+ * diverge. `null` = no data: risk without an item, item with fewer than `ISTAT_MIN_OFFENCES`
  * crimes in the place (or missing count, O8), or rate/national rate missing or national
  * rate 0. The "less than 0.1" published by ISTAT weighs 0 (not `null`): the datum exists.
  */
 function istatMatch(hazard: string, istat: IstatPoi | null | undefined): IstatMatch | null {
-  for (const row of istat?.righe ?? []) {
-    const link = row.collegamenti.find((c) => c.hazard === hazard);
+  for (const row of istat?.rows ?? []) {
+    const link = row.links.find((c) => c.hazard === hazard);
     if (!link) continue;
-    if (row.delitti == null || row.delitti < ISTAT_MIN_DELITTI) return null;
-    if (row.tasso_sotto_soglia) return { row, link, weight: 0 };
-    if (row.tasso == null || row.tasso_italia == null || row.tasso_italia === 0) return null;
-    return { row, link, weight: row.tasso / row.tasso_italia };
+    if (row.offences == null || row.offences < ISTAT_MIN_OFFENCES) return null;
+    if (row.rate_below_threshold) return { row, link, weight: 0 };
+    if (row.rate == null || row.italy_rate == null || row.italy_rate === 0) return null;
+    return { row, link, weight: row.rate / row.italy_rate };
   }
   return null;
 }
@@ -243,11 +243,11 @@ export function orderRisksByIstat(
  */
 function istatMatchNote(match: IstatMatchKind): string | null {
   switch (match) {
-    case 'esatta':
+    case 'exact':
       return null;
-    case 'piu_larga':
+    case 'broader':
       return 'voce ISTAT più ampia del rischio';
-    case 'piu_stretta':
+    case 'narrower':
       return 'voce ISTAT che copre solo una parte del rischio';
     default:
       return 'voce ISTAT non coincidente col rischio';
@@ -286,16 +286,16 @@ function formatIstatRate(value: number | null, belowThreshold: boolean): string 
  * both years), so a huge percentage on few cases reads for what it is.
  */
 function istatTrend(row: IstatRow): Pick<IstatIndicator, 'arrow' | 'trend'> {
-  const v = row.variazione_pct;
+  const v = row.change_pct;
   if (v == null) {
-    const reason = row.motivo_senza_variazione;
+    const reason = row.no_change_reason;
     const trend = reason ? `tendenza non calcolabile: ${reason}` : 'tendenza non calcolabile';
     return { arrow: null, trend };
   }
   const were =
-    row.delitti_confronto != null ? `, erano ${formatIstatCount(row.delitti_confronto)}` : '';
+    row.comparison_offences != null ? `, erano ${formatIstatCount(row.comparison_offences)}` : '';
   const sign = v > 0 ? '+' : v < 0 ? '−' : '';
-  const pct = `${sign}${Math.abs(v)}% dal ${row.anno_confronto}${were}`;
+  const pct = `${sign}${Math.abs(v)}% dal ${row.comparison_year}${were}`;
   if (v > 0) return { arrow: '▲', trend: `in crescita (${pct})` };
   if (v < 0) return { arrow: '▼', trend: `in calo (${pct})` };
   return { arrow: null, trend: `stabile (${pct})` };
@@ -360,15 +360,15 @@ export interface IstatProseIndicator {
 }
 
 function istatProseIndicator(row: IstatRow, matchNote: string | null): IstatProseIndicator {
-  const rate = formatIstatRate(row.tasso, row.tasso_sotto_soglia);
-  const italy = formatIstatRate(row.tasso_italia, row.tasso_italia_sotto_soglia);
-  const data = `ISTAT · ${row.luogo_nome} ${row.anno} · ${row.voce_label}: ${rate} ogni 100.000 ab. (Italia ${italy})`;
-  const v = row.variazione_pct;
+  const rate = formatIstatRate(row.rate, row.rate_below_threshold);
+  const italy = formatIstatRate(row.italy_rate, row.italy_rate_below_threshold);
+  const data = `ISTAT · ${row.place_name} ${row.year} · ${row.item_label}: ${rate} ogni 100.000 ab. (Italia ${italy})`;
+  const v = row.change_pct;
   let arrow: '▲' | '▼' | null = null;
   let trend = 'tendenza n.d.';
   if (v != null) {
     const sign = v > 0 ? '+' : v < 0 ? '−' : '';
-    trend = `${sign}${Math.abs(v)}% dal ${row.anno_confronto}`;
+    trend = `${sign}${Math.abs(v)}% dal ${row.comparison_year}`;
     arrow = v > 0 ? '▲' : v < 0 ? '▼' : null;
   }
   // The Detail notes all start with "voce ISTAT": here "ISTAT" is already at the head of the indicator.
@@ -394,15 +394,15 @@ function istatIndicatorFor(
   const match = istatMatch(hazard, istat);
   if (!match) return null;
   const { row, link } = match;
-  const note = istatMatchNote(link.corrispondenza);
-  const itemLabel = note ? `${row.voce_label} (${note})` : row.voce_label;
-  // `istatMatch` already excludes missing counts: `delitti` here is always a number.
-  const crimes = `${formatIstatCount(row.delitti ?? 0)} delitti denunciati nel ${row.anno}`;
-  const rate = formatIstatRate(row.tasso, row.tasso_sotto_soglia);
-  const italy = formatIstatRate(row.tasso_italia, row.tasso_italia_sotto_soglia);
+  const note = istatMatchNote(link.match_kind);
+  const itemLabel = note ? `${row.item_label} (${note})` : row.item_label;
+  // `istatMatch` already excludes missing counts: `offences` here is always a number.
+  const crimes = `${formatIstatCount(row.offences ?? 0)} delitti denunciati nel ${row.year}`;
+  const rate = formatIstatRate(row.rate, row.rate_below_threshold);
+  const italy = formatIstatRate(row.italy_rate, row.italy_rate_below_threshold);
   const data = `${itemLabel} · ${crimes} · ${rate} ogni 100.000 ab. (Italia: ${italy})`;
   return {
-    item: row.voce,
+    item: row.item,
     itemLabel,
     indicator: { data, ...istatTrend(row) },
     prose: istatProseIndicator(row, note),
@@ -450,7 +450,7 @@ export function flattenIstatOccurrences(
 
 /**
  * Candidates for the prose (#365): for each risk, the first POI (in order) that has it with a
- * valid ISTAT datum (`istatMatch` not null, hence `ISTAT_MIN_DELITTI` threshold included). Risks
+ * valid ISTAT datum (`istatMatch` not null, hence `ISTAT_MIN_OFFENCES` threshold included). Risks
  * without data in any POI produce no candidates.
  */
 export function buildIstatProseCandidates(
@@ -583,7 +583,7 @@ export function withIstatProseIndicators(
  * place and the Italian one, not the number of crimes), with place and year; no values (D9).
  */
 export function istatOrderNote(istat: IstatPoi): string {
-  return `Ordinati confrontando il tasso per 100.000 abitanti del luogo con quello italiano, non in base al numero di delitti (ISTAT ${istat.cornice.anno}, ${istat.cornice.luogo_nome}).`;
+  return `Ordinati confrontando il tasso per 100.000 abitanti del luogo con quello italiano, non in base al numero di delitti (ISTAT ${istat.frame.year}, ${istat.frame.place_name}).`;
 }
 
 export interface BaseRow {
@@ -653,15 +653,15 @@ export interface NarrativeTabsModel {
 
 const SOURCE_PROSE_KEY: Readonly<Record<NarrativeSourceTag, keyof Omit<SourceProse, 'overview'>>> =
   {
-    ONTOLOGIA: 'ontologia',
-    CONTESTO: 'contesto',
-    SPECULATIVO: 'speculativo',
+    ONTOLOGIA: 'ontology',
+    CONTESTO: 'context',
+    SPECULATIVO: 'speculative',
     ISTAT: 'istat',
   };
 
 /**
  * Builds the narrative's tab model (State B) from the per-source prose alone
- * (`narrativa_fonti`). A tab is included only if it has non-empty prose; canonical order
+ * (`narrative_sources`). A tab is included only if it has non-empty prose; canonical order
  * ONTOLOGIA→CONTESTO→ISTAT→SPECULATIVO. `overview` is exposed separately (shown above the tabs).
  *
  * #329: the panel also showed, under the prose, the list of hazards per source — all the

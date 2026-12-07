@@ -97,8 +97,8 @@ def test_status_without_header_is_default(client: TestClient) -> None:
     r = client.get("/sources")
     assert r.status_code == 200
     assert r.json() == {
-        "stato": "default",
-        "scade_tra_secondi": None,
+        "status": "default",
+        "expires_in_seconds": None,
         "set": None,
         "source_set_id": "default",
     }
@@ -116,33 +116,33 @@ def test_upload_activates_the_set(client: TestClient) -> None:
     r = _upload(client)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["stato"] == "attivo"
-    assert body["scade_tra_secondi"] == 100
-    assert body["set"]["classi"] == 4
-    assert body["set"]["selettori_osm"] == 2
-    assert body["set"]["luoghi"] == ["Comune di Esempio"]
-    assert isinstance(body["set"]["avvisi"], list)
+    assert body["status"] == "active"
+    assert body["expires_in_seconds"] == 100
+    assert body["set"]["classes"] == 4
+    assert body["set"]["osm_selectors"] == 2
+    assert body["set"]["places"] == ["Comune di Esempio"]
+    assert isinstance(body["set"]["warnings"], list)
     status = client.get("/sources", headers={H: SID}).json()
-    assert status["stato"] == "attivo"
+    assert status["status"] == "active"
 
 
 def test_upload_without_boundaries_covering_the_data_422(client: TestClient) -> None:
     r = _upload(client, boundaries=None)
     assert r.status_code == 422
-    assert r.json()["detail"]["errore"] == "fonti_non_valide"
+    assert r.json()["detail"]["error_code"] == "invalid_sources"
 
 
 def test_upload_with_ambiguous_poi_type_aliases_422(client: TestClient) -> None:
     ontology_ttl = ONTOLOGY_TTL.replace('"Ospedale"@it', '"Banca"@it')
     r = _upload(client, ontology=ontology_ttl.encode())
     assert r.status_code == 422
-    assert r.json()["detail"]["errore"] == "fonti_non_valide"
+    assert r.json()["detail"]["error_code"] == "invalid_sources"
     text = str(r.json()["detail"])
-    assert "alias_tipo_poi_ambiguo" in text
+    assert "poi_type_alias_ambiguous" in text
     assert "Banca" in text
     assert "Ospedale" in text
     # the set was not activated
-    assert client.get("/sources", headers={H: SID}).json()["stato"] == "default"
+    assert client.get("/sources", headers={H: SID}).json()["status"] == "default"
 
 
 def test_upload_without_header_422(client: TestClient) -> None:
@@ -159,10 +159,10 @@ def test_upload_with_errors_reports_everything_and_does_not_activate(
     r = _upload(client, osm_table=b"osm_tag,classe\namenity=bank,Inesistente\n")
     assert r.status_code == 422
     detail = r.json()["detail"]
-    assert detail["errore"] == "fonti_non_valide"
-    assert detail["errors"][0]["code"] == "classe_assente_dall_ontologia"
+    assert detail["error_code"] == "invalid_sources"
+    assert detail["errors"][0]["code"] == "class_missing_from_ontology"
     assert detail["errors"][0]["file"] == "osm_table"
-    assert client.get("/sources", headers={H: SID}).json()["stato"] == "default"
+    assert client.get("/sources", headers={H: SID}).json()["status"] == "default"
 
 
 def test_failed_upload_does_not_remove_the_already_active_set(
@@ -170,7 +170,7 @@ def test_failed_upload_does_not_remove_the_already_active_set(
 ) -> None:
     assert _upload(client).status_code == 200
     assert _upload(client, osm_table=b"x,y\n").status_code == 422
-    assert client.get("/sources", headers={H: SID}).json()["stato"] == "attivo"
+    assert client.get("/sources", headers={H: SID}).json()["status"] == "active"
 
 
 def test_file_over_the_limit_is_rejected(client: TestClient) -> None:
@@ -178,7 +178,7 @@ def test_file_over_the_limit_is_rejected(client: TestClient) -> None:
     r = _upload(client, osm_table=huge)
     assert r.status_code == 422
     codes = [e["code"] for e in r.json()["detail"]["errors"]]
-    assert "file_troppo_grande" in codes
+    assert "file_too_large" in codes
 
 
 def test_invalid_vocabulary_422(client: TestClient) -> None:
@@ -193,7 +193,7 @@ def test_invalid_vocabulary_422(client: TestClient) -> None:
 
 def test_different_sessions_do_not_see_each_other(client: TestClient) -> None:
     assert _upload(client, sid=SID).status_code == 200
-    assert client.get("/sources", headers={H: SID2}).json()["stato"] == "default"
+    assert client.get("/sources", headers={H: SID2}).json()["status"] == "default"
     assert client.get("/probe", headers={H: SID2}).json() == {"set": "default"}
     assert client.get("/probe", headers={H: SID}).json()["set"] != "default"
 
@@ -219,7 +219,7 @@ def test_status_id_is_default_after_expiry_and_reset(
     _upload(client)
     clock.t = 200
     expired = client.get("/sources", headers={H: SID}).json()
-    assert expired["stato"] == "scaduto"
+    assert expired["status"] == "expired"
     assert expired["source_set_id"] == "default"
     reset = client.delete("/sources", headers={H: SID}).json()
     assert reset["source_set_id"] == "default"
@@ -252,21 +252,21 @@ def test_expiry_status_and_analysis_routes(client: TestClient, clock: Clock) -> 
     _upload(client)
     clock.t = 200
     status = client.get("/sources", headers={H: SID}).json()
-    assert status["stato"] == "scaduto"
+    assert status["status"] == "expired"
     r = client.get("/probe", headers={H: SID})
     assert r.status_code == 410
-    assert r.json()["detail"]["errore"] == "fonti_scadute"
+    assert r.json()["detail"]["error_code"] == "expired_sources"
     # the state persists: every analysis route answers 410, GET /sources stays
-    # "scaduto" (it does not fall back to the default until the user chooses)
+    # "expired" (it does not fall back to the default until the user chooses)
     assert client.get("/probe", headers={H: SID}).status_code == 410
-    assert client.get("/sources", headers={H: SID}).json()["stato"] == "scaduto"
+    assert client.get("/sources", headers={H: SID}).json()["status"] == "expired"
 
 
 def test_expired_state_is_cleared_with_delete(client: TestClient, clock: Clock) -> None:
     _upload(client)
     clock.t = 200
     assert client.get("/probe", headers={H: SID}).status_code == 410
-    assert client.delete("/sources", headers={H: SID}).json()["stato"] == "default"
+    assert client.delete("/sources", headers={H: SID}).json()["status"] == "default"
     assert client.get("/probe", headers={H: SID}).json() == {"set": "default"}
 
 
@@ -276,7 +276,7 @@ def test_expired_state_is_cleared_with_new_upload(
     _upload(client)
     clock.t = 200
     assert client.get("/probe", headers={H: SID}).status_code == 410
-    assert _upload(client).json()["stato"] == "attivo"
+    assert _upload(client).json()["status"] == "active"
     assert client.get("/probe", headers={H: SID}).json()["set"] != "default"
 
 
@@ -286,7 +286,7 @@ def test_invalid_upload_does_not_clear_the_expired_state(
     _upload(client)
     clock.t = 200
     assert _upload(client, osm_table=b"x").status_code == 422
-    assert client.get("/sources", headers={H: SID}).json()["stato"] == "scaduto"
+    assert client.get("/sources", headers={H: SID}).json()["status"] == "expired"
 
 
 def test_upload_exceeds_the_ontology_limit(
@@ -295,8 +295,8 @@ def test_upload_exceeds_the_ontology_limit(
     monkeypatch.setattr(routes, "MAX_BYTES_ONTOLOGY", 100)
     r = _upload(client)
     assert r.status_code == 422
-    assert r.json()["detail"]["errore"] == "fonti_non_valide"
-    assert client.get("/sources", headers={H: SID}).json()["stato"] == "default"
+    assert r.json()["detail"]["error_code"] == "invalid_sources"
+    assert client.get("/sources", headers={H: SID}).json()["status"] == "default"
 
 
 def test_upload_exceeds_the_boundaries_limit(
@@ -305,7 +305,7 @@ def test_upload_exceeds_the_boundaries_limit(
     monkeypatch.setattr(routes, "MAX_BYTES_GEOJSON", 10)
     r = _upload(client)
     assert r.status_code == 422
-    assert r.json()["detail"]["errore"] == "fonti_non_valide"
+    assert r.json()["detail"]["error_code"] == "invalid_sources"
 
 
 def test_content_length_over_the_cap_413(
@@ -314,8 +314,8 @@ def test_content_length_over_the_cap_413(
     monkeypatch.setattr(routes, "MAX_BYTES_REQUEST", 50)
     r = _upload(client)
     assert r.status_code == 413
-    assert r.json()["detail"]["errore"] == "richiesta_troppo_grande"
-    assert client.get("/sources", headers={H: SID}).json()["stato"] == "default"
+    assert r.json()["detail"]["error_code"] == "request_too_large"
+    assert client.get("/sources", headers={H: SID}).json()["status"] == "default"
 
 
 def test_too_many_files_in_the_multipart_400(client: TestClient) -> None:
@@ -340,7 +340,7 @@ def test_concurrent_uploads_over_the_cap_503(client: TestClient) -> None:
     try:
         r = _upload(client)
         assert r.status_code == 503
-        assert r.json()["detail"]["errore"] == "caricamento_occupato"
+        assert r.json()["detail"]["error_code"] == "upload_busy"
         assert r.headers["retry-after"]
     finally:
         for _ in range(gate.limit):
@@ -380,7 +380,7 @@ def test_default_removes_the_set(client: TestClient) -> None:
     _upload(client)
     r = client.delete("/sources", headers={H: SID})
     assert r.status_code == 200
-    assert r.json()["stato"] == "default"
+    assert r.json()["status"] == "default"
     assert client.get("/probe", headers={H: SID}).json() == {"set": "default"}
 
 
@@ -394,16 +394,16 @@ def test_example_activates_with_a_single_command(client: TestClient) -> None:
     r = client.post("/sources/example", headers={H: SID})
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["stato"] == "attivo"
-    assert body["scade_tra_secondi"] == 100
+    assert body["status"] == "active"
+    assert body["expires_in_seconds"] == 100
     assert body["set"]["kind"] == "example"
-    assert body["set"]["selettori_osm"] > 0
-    assert body["set"]["luoghi"] == [
+    assert body["set"]["osm_selectors"] > 0
+    assert body["set"]["places"] == [
         "Comune di Milano",
         "Comune di Roma",
         "Comune di Napoli",
     ]
-    assert any(a["code"] == "etichetta_mancante" for a in body["set"]["avvisi"])
+    assert any(a["code"] == "missing_label" for a in body["set"]["warnings"])
     assert client.get("/probe", headers={H: SID}).json() == {"set": "example"}
     assert client.get("/sources", headers={H: SID}).json()["set"]["kind"] == "example"
 
@@ -418,7 +418,7 @@ def test_example_applies_only_to_the_session_that_activates_it(
 ) -> None:
     client.post("/sources/example", headers={H: SID})
     assert client.get("/probe", headers={H: SID2}).json() == {"set": "default"}
-    assert client.get("/sources", headers={H: SID2}).json()["stato"] == "default"
+    assert client.get("/sources", headers={H: SID2}).json()["status"] == "default"
 
 
 def test_example_replaces_an_uploaded_set_and_delete_returns_to_default(
@@ -428,15 +428,17 @@ def test_example_replaces_an_uploaded_set_and_delete_returns_to_default(
     assert client.get("/sources", headers={H: SID}).json()["set"]["kind"] == "custom"
     assert client.post("/sources/example", headers={H: SID}).status_code == 200
     assert client.get("/probe", headers={H: SID}).json() == {"set": "example"}
-    assert client.delete("/sources", headers={H: SID}).json()["stato"] == "default"
+    assert client.delete("/sources", headers={H: SID}).json()["status"] == "default"
     assert client.get("/probe", headers={H: SID}).json() == {"set": "default"}
 
 
 def test_example_reactivated_after_expiry(client: TestClient, clock: Clock) -> None:
     client.post("/sources/example", headers={H: SID})
     clock.t = 101.0
-    assert client.get("/sources", headers={H: SID}).json()["stato"] == "scaduto"
-    assert client.post("/sources/example", headers={H: SID}).json()["stato"] == "attivo"
+    assert client.get("/sources", headers={H: SID}).json()["status"] == "expired"
+    assert (
+        client.post("/sources/example", headers={H: SID}).json()["status"] == "active"
+    )
 
 
 @pytest.mark.parametrize("name", ["osm_table", "data", "hazard_table"])
@@ -516,7 +518,7 @@ def test_analysis_routes_activate_the_session() -> None:
     store._entries[SID].expires_at = -1.0  # pyright: ignore[reportPrivateUsage]
     r = http.post(
         "/analyze/baseline",
-        json={"citta": "Roma", "zona": "Monti"},
+        json={"city": "Roma", "zone": "Monti"},
         headers={H: SID},
     )
     assert r.status_code == 410

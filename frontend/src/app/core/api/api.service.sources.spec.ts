@@ -5,16 +5,16 @@ import { ApiService } from '@core/api/api.service';
 import type { SourcesStatus } from '@core/models/models';
 
 const active: SourcesStatus = {
-  stato: 'attivo',
+  status: 'active',
   source_set_id: 'example',
-  scade_tra_secondi: 600,
+  expires_in_seconds: 600,
   set: {
     kind: 'example',
-    classi: 3,
-    selettori_osm: 5,
-    versione_dati: '2024',
-    luoghi: [],
-    avvisi: [],
+    classes: 3,
+    osm_selectors: 5,
+    data_version: '2024',
+    places: [],
+    warnings: [],
   },
 };
 
@@ -52,8 +52,8 @@ describe('ApiService - sources', () => {
     const p = api.resetSources();
     const req = ctrl.expectOne('/sources');
     expect(req.request.method).toBe('DELETE');
-    req.flush({ stato: 'default', scade_tra_secondi: null, set: null, source_set_id: 'default' });
-    expect((await p).stato).toBe('default');
+    req.flush({ status: 'default', expires_in_seconds: null, set: null, source_set_id: 'default' });
+    expect((await p).status).toBe('default');
   });
 
   it('uploadSources: multipart POST with the files and only the indicated vocabulary fields', async () => {
@@ -95,7 +95,7 @@ describe('ApiService - sources', () => {
 
   describe('response shape (#473)', () => {
     const SHAPE_ERROR = 'Risposta del server in un formato inatteso.';
-    const noId = { stato: 'default', scade_tra_secondi: null, set: null };
+    const noId = { status: 'default', expires_in_seconds: null, set: null };
 
     it.each([
       ['sourcesStatus', () => api.sourcesStatus(), '/sources'],
@@ -119,9 +119,9 @@ describe('ApiService - sources', () => {
       await expect(p).rejects.toThrow(SHAPE_ERROR);
     });
 
-    it('sourcesStatus: an unknown stato or a non-string id rejects', async () => {
+    it('sourcesStatus: an unknown status or a non-string id rejects', async () => {
       const p1 = api.sourcesStatus();
-      ctrl.expectOne('/sources').flush({ ...noId, source_set_id: 'default', stato: 'boh' });
+      ctrl.expectOne('/sources').flush({ ...noId, source_set_id: 'default', status: 'boh' });
       await expect(p1).rejects.toThrow(SHAPE_ERROR);
       const p2 = api.sourcesStatus();
       ctrl.expectOne('/sources').flush({ ...noId, source_set_id: 7 });
@@ -130,8 +130,8 @@ describe('ApiService - sources', () => {
 
     it('sourcesStatus: an expired status keeps the default id', async () => {
       const expired = {
-        stato: 'scaduto',
-        scade_tra_secondi: null,
+        status: 'expired',
+        expires_in_seconds: null,
         set: null,
         source_set_id: 'default',
       };

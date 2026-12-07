@@ -5,20 +5,20 @@ import type { SourceProblem, SourcesStatus, SourceUpload } from '@core/models/mo
 import { SourcesStore } from './sources.store';
 
 const DEFAULT: SourcesStatus = {
-  stato: 'default',
-  scade_tra_secondi: null,
+  status: 'default',
+  expires_in_seconds: null,
   set: null,
   source_set_id: 'default',
 };
 const set = (
   kind: 'example' | 'custom',
-  avvisi: SourceProblem[] = [],
+  warnings: SourceProblem[] = [],
   id = kind === 'example' ? 'example' : 'custom-aaaaaaaaaaaaaaaa',
 ): SourcesStatus => ({
-  stato: 'attivo',
+  status: 'active',
   source_set_id: id,
-  scade_tra_secondi: 900,
-  set: { kind, classi: 2, selettori_osm: 4, versione_dati: '2024', luoghi: ['Roma'], avvisi },
+  expires_in_seconds: 900,
+  set: { kind, classes: 2, osm_selectors: 4, data_version: '2024', places: ['Roma'], warnings },
 });
 const problem = (file: SourceProblem['file'], message: string): SourceProblem => ({
   code: 'x',
@@ -67,8 +67,8 @@ describe('SourcesStore', () => {
 
   it('expired: indicator Scadute', async () => {
     api.sourcesStatus.mockResolvedValue({
-      stato: 'scaduto',
-      scade_tra_secondi: null,
+      status: 'expired',
+      expires_in_seconds: null,
       set: null,
       source_set_id: 'default',
     });
@@ -105,8 +105,8 @@ describe('SourcesStore', () => {
         status: 422,
         error: {
           detail: {
-            errore: 'fonti_non_valide',
-            messaggio: 'i file caricati non sono validi: correggi e riprova',
+            error_code: 'invalid_sources',
+            message: 'i file caricati non sono validi: correggi e riprova',
             errors: [err],
             warnings: [warn],
           },
@@ -123,7 +123,7 @@ describe('SourcesStore', () => {
     api.uploadSources.mockRejectedValue(
       new HttpErrorResponse({
         status: 503,
-        error: { detail: { errore: 'caricamento_occupato', messaggio: 'troppi caricamenti' } },
+        error: { detail: { error_code: 'upload_busy', message: 'troppi caricamenti' } },
       }),
     );
     expect(await store.upload(upload)).toBe(false);
@@ -291,7 +291,7 @@ describe('SourcesStore', () => {
 
     it('the server answering expired with the default id is a change too (silent expiry)', async () => {
       await knowCustom();
-      api.sourcesStatus.mockResolvedValue({ ...DEFAULT, stato: 'scaduto' });
+      api.sourcesStatus.mockResolvedValue({ ...DEFAULT, status: 'expired' });
       await store.refresh();
       expect(store.serverChanges()).toBe(1);
       expect(store.indicator().kind).toBe('expired');
