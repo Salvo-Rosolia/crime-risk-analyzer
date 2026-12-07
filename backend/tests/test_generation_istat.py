@@ -77,9 +77,9 @@ def test_block_spans() -> None:
     assert [s.campo for s in spans] == ["ontologia", "contesto", "istat"]
     assert all(isinstance(s, BlockSpan) for s in spans)
     istat = spans[2]
-    assert _NARRATIVE[istat.inizio_riga : istat.inizio] == f"{ISTAT_BLOCK_HEADER}\n"
+    assert _NARRATIVE[istat.line_start : istat.inizio] == f"{ISTAT_BLOCK_HEADER}\n"
     assert istat.fine == len(_NARRATIVE)
-    assert spans[0].fine == spans[1].inizio_riga
+    assert spans[0].fine == spans[1].line_start
     assert source_block_spans("solo testo") == []
 
 
@@ -175,7 +175,7 @@ async def test_istat_on_puts_the_block_between_vocabulary_and_poi(
     assert (out.istat_attivo, out.istat_versione_dati) == (True, "2026-10-06")
 
 
-async def test_voce_under_20_delitti_does_not_trigger_istat() -> None:
+async def test_item_under_20_crimes_does_not_trigger_istat() -> None:
     """#365 D2: with only the 3 bank robberies there is no ISTAT DATA block, and the
     prompt is the one with ISTAT off."""
     enabled, disabled = _Spy(), _Spy()
@@ -188,7 +188,7 @@ async def test_voce_under_20_delitti_does_not_trigger_istat() -> None:
 
 
 async def test_istat_on_without_rows_is_identical_to_off() -> None:
-    """Review Focus 2: POIs all outside the polygons (or without voci)."""
+    """Review Focus 2: POIs all outside the polygons (or without items)."""
     enabled, disabled = _Spy(), _Spy()
     out = await generate_analysis(_ctx(_poi(), _poi("node/2")), enabled, istat=True)
     await generate_analysis(_ctx(_poi(), _poi("node/2")), disabled, istat=False)
@@ -218,7 +218,7 @@ async def test_figures_check_filters_the_narrativa_and_keeps_the_raw() -> None:
     assert sources_id.ontologia.endswith("le rapine in banca sono in calo.")
 
 
-def test_a_voce_shared_by_two_poi_appears_once() -> None:
+def test_an_item_shared_by_two_poi_appears_once() -> None:
     contesto = build_context(
         _ctx(
             _poi("node/1", istat_poi(BANK_ROBBERIES)),
@@ -274,21 +274,21 @@ async def test_rows_lost_in_truncation_falls_back_to_the_off_branch() -> None:
     assert "POI piu' rilevanti" not in enabled.calls[0][1]  # no POI discarded
 
 
-def test_voci_truncation_note_does_not_touch_the_quoted_figure() -> None:
-    """Fix round 1 - MINOR 2: when ``istat_block_for_zone`` cuts some voci because of
+def test_items_truncation_note_does_not_touch_the_quoted_figure() -> None:
+    """Fix round 1 - MINOR 2: when ``istat_block_for_zone`` cuts some items because of
     the budget, the note "NB: per limiti di lunghezza ..." ends up in the zone
     user_content and its number stays an ALLOWED figure (it appears in the ISTAT
     DATA block itself): a sentence quoting it is not discarded by the figures
     check."""
     pois = [
-        # #365: 22 voci, one more than those that fit in the reserve (rows in words, D7:
-        # shorter than those with the figures).
+        # #365: 22 items, one more than those that fit in the reserve (rows in words,
+        # D7: shorter than those with the figures).
         _poi(f"node/{i}", istat_poi(make_row(f"V{i:02d}", label=f"voce numero {i}")))
         for i in range(22)
     ]
     budget = _estimate_tokens(build_context_str(_ctx(*pois))) + 1200
     contesto = build_context(_ctx(*pois), context_budget_tokens=budget, istat=True)
-    assert contesto.included_poi_count == 22  # no POI discarded, only the voci
+    assert contesto.included_poi_count == 22  # no POI discarded, only the items
     assert contesto.blocco_istat.voci_tagliate == 1
     note = "NB: per limiti di lunghezza 1 voce ISTAT non e' riportata."
     assert note in contesto.testo
@@ -329,7 +329,7 @@ async def test_data_version_from_the_bound_set_without_monkeypatch() -> None:
     assert (out.istat_attivo, out.istat_versione_dati) == (True, "X")
 
 
-# --- #366: the model chooses the voci, the app composes the sentences ---------
+# --- #366: the model chooses the items, the app composes the sentences ---------
 
 _SELECTION = "SCELTA DATI ISTAT:\nRapina in banca | rapine in banca | alto\n"
 

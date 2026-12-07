@@ -428,11 +428,11 @@ def test_ground_computes_the_istat_rows_from_the_poi_coordinates() -> None:
     assert istat.righe[0].collegamenti[0].hazard == "Bank_robbery"
 
 
-def test_ground_without_istat_rows_outside_the_polygons_or_without_voci() -> None:
+def test_ground_without_istat_rows_outside_the_polygons_or_without_items() -> None:
     sea = _ground(_istat_context(41.0, 12.0, ["Bank_robbery"]))
-    without_voci = _ground(_istat_context(41.8902, 12.4922, ["Landslide"]))
+    without_items = _ground(_istat_context(41.8902, 12.4922, ["Landslide"]))
     assert sea["validated_risks"][0].get("istat") is None
-    assert without_voci["validated_risks"][0].get("istat") is None
+    assert without_items["validated_risks"][0].get("istat") is None
 
 
 def test_ground_without_istat_data_does_not_fail(

@@ -869,7 +869,7 @@ def test_anchoring_from_istat_record_splits_the_m1_sentences(raw: str) -> None:
         # Without block, or with the block made only of excluded ISTAT sentences: M1
         # counts it non-attribution, the risk anchoring is 0.
         assert graded == (0, 1)
-        assert r.ancoraggio_rischi == 0.0
+        assert r.risk_anchoring_share == 0.0
 
 
 def test_anchoring_from_record_without_excluded_sentences_measures_the_raw_text() -> (

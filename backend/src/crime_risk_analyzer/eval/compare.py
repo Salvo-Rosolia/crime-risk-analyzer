@@ -662,7 +662,7 @@ def _paired_configured(
     ]
 
 
-def _poi_nel_prompt_mismatch(
+def _prompt_poi_mismatch(
     arm_a: list[RunRecord],
     arm_b: list[RunRecord],
     *,
@@ -704,7 +704,7 @@ def _poi_nel_prompt_mismatch(
 def _poi_subset_note(arm_a: list[RunRecord], arm_b: list[RunRecord]) -> str:
     """Validity warning when the same POIs are a subset of the zone.
 
-    Called only on verified parity (:func:`_poi_nel_prompt_mismatch` empty):
+    Called only on verified parity (:func:`_prompt_poi_mismatch` empty):
     lists the cases in which the points in the prompt are fewer than those of the zone
     (``n_poi``), with N out of M. ``""`` if no case is cut.
     """
@@ -761,7 +761,7 @@ def isolated_variable_note(
     model together, and on that pair the function declares that the variable is NOT
     isolated instead of promising it. The check looks only at the records that
     describe the real setting (:func:`_configured_records`). The same holds
-    for the POIs listed in the prompt (#349, :func:`_poi_nel_prompt_mismatch`): the
+    for the POIs listed in the prompt (#349, :func:`_prompt_poi_mismatch`): the
     full arm truncates by budget, and the variable is isolated only if, case
     by case, the two records save the same set. If it is the same but not
     the whole zone, the note adds the validity warning
@@ -792,7 +792,7 @@ def isolated_variable_note(
     )
     mismatch = _setting_mismatch(
         arm_a, arm_b, label_a=label_a, label_b=label_b
-    ) or _poi_nel_prompt_mismatch(arm_a, arm_b, label_a=label_a, label_b=label_b)
+    ) or _prompt_poi_mismatch(arm_a, arm_b, label_a=label_a, label_b=label_b)
     if mismatch:
         return (
             f"{CONFOUNDED_VARIABLE_HEAD} Tra i due bracci cambia il PROMPT "
@@ -1346,12 +1346,12 @@ def _zone_anchoring(records: list[RunRecord]) -> RiskAnchoringArm:
         except InconsistentExcludedSentencesError as exc:
             # An inconsistent record stays out like the non-reconstructible ones: it
             # must not make the whole report fail.
-            logger.warning("ancoraggio ai rischi: run %s esclusa: %s", r.run_id, exc)
+            logger.warning("risk anchoring: run %s excluded: %s", r.run_id, exc)
             continue
         included.append(r)
     istat_included = [r for r in included if r.istat_metrics is not None]
     graded = [r for r in computed if r is not None]
-    conforming = [r.ancoraggio_rischi for r in graded if r.conforme]
+    conforming = [r.risk_anchoring_share for r in graded if r.conforme]
     measured = sum(r.frasi_misurate for r in graded)
     risk = sum(r.frasi_ancorate_rischio for r in graded)
     poi_only = sum(r.frasi_ancorate_solo_poi for r in graded)
@@ -1366,7 +1366,7 @@ def _zone_anchoring(records: list[RunRecord]) -> RiskAnchoringArm:
         frasi_misurate_media=_mean_or_none([float(r.frasi_misurate) for r in graded]),
         quota_rischio=_share(risk, measured),
         quota_solo_poi=_share(poi_only, measured),
-        ancoraggio_rischi=_mean_or_none([r.ancoraggio_rischi for r in graded]),
+        ancoraggio_rischi=_mean_or_none([r.risk_anchoring_share for r in graded]),
         ancoraggio_rischi_conformi=_mean_or_none(conforming),
         run_istat_escluse=len(ok) - len(included),
         run_istat_incluse=len(istat_included),
@@ -2081,8 +2081,7 @@ def compare_experiments(
             raise
         except OSError:
             logger.exception(
-                "impossibile scrivere il report di nessun-output-utilizzabile "
-                "per '%s' in %s",
+                "cannot write the no-usable-output report for '%s' in %s",
                 resolved_stem,
                 results_dir,
             )

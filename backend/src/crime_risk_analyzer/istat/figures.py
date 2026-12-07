@@ -234,7 +234,7 @@ class BlockSpan(NamedTuple):
     """Per-source block of the narrative: label line and body (offsets in the text)."""
 
     campo: str
-    inizio_riga: int
+    line_start: int
     inizio: int
     fine: int
 
@@ -544,7 +544,7 @@ def measured_block(blocks: Sequence[BlockSpan]) -> BlockSpan | None:
 
 def _block_of(pos: int, blocks: Sequence[BlockSpan]) -> Block:
     for b in blocks:
-        if b.inizio_riga <= pos < b.inizio:
+        if b.line_start <= pos < b.inizio:
             return "intestazione"
         if b.inizio <= pos < b.fine and b.campo in _SOURCE_BLOCKS:
             return b.campo  # pyright: ignore[reportReturnType]
@@ -1283,7 +1283,7 @@ def _orphan_labels(
             cuts += [
                 (s.inizio, s.fine)
                 for s in sentences
-                if s.blocco == "intestazione" and b.inizio_riga <= s.inizio < b.inizio
+                if s.blocco == "intestazione" and b.line_start <= s.inizio < b.inizio
             ]
     return cuts
 
@@ -1301,13 +1301,13 @@ def _prose_in_header(
     adapted: list[BlockSpan] = []
     cuts: dict[int, int] = {}
     for b in blocks:
-        line = narrative[b.inizio_riga : b.inizio].rstrip("\n")
+        line = narrative[b.line_start : b.inizio].rstrip("\n")
         token = _SOURCE_TOKEN.search(line)
         rest = line[token.end() :] if token else ""
         if token is None or not rest.strip(_AFTER_TOKEN):
             adapted.append(b)
             continue
-        token_end = b.inizio_riga + token.end()
+        token_end = b.line_start + token.end()
         prose = token_end + len(rest) - len(rest.lstrip(_AFTER_TOKEN))
         cuts[token_end] = prose
         adapted.append(b._replace(inizio=prose))

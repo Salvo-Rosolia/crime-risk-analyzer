@@ -392,7 +392,7 @@ class RiskAnchoring:
     conforme: bool
 
     @property
-    def ancoraggio_rischi(self) -> float:
+    def risk_anchoring_share(self) -> float:
         """``frasi_ancorate_rischio / frasi_misurate``; 0.0 without measured sentences.
 
         The zero on the unrespected format follows M1, which on the same case gives
