@@ -150,6 +150,12 @@
   }
 </section>
 
-@if (sources.open()) {
-  <cra-sources-page (closed)="sources.closePage()" />
+<!--
+  The Sources page is loaded on first open, out of the initial bundle (#559). `@defer` never
+  unmounts what it has rendered, so the inner `@if` is what closes the page again.
+-->
+@defer (when sources.open()) {
+  @if (sources.open()) {
+    <cra-sources-page (closed)="sources.closePage()" />
+  }
 }

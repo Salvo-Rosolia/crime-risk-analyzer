@@ -91,6 +91,9 @@ describe('App shell - sources (#419)', () => {
     expect(f.nativeElement.querySelector('cra-sources-page')).toBeNull();
     f.nativeElement.querySelector('cra-sources-indicator button').click();
     f.detectChanges();
+    // The page is a deferred chunk (#559): it appears once the chunk has loaded.
+    await tick();
+    f.detectChanges();
     expect(f.nativeElement.querySelector('cra-sources-page')).not.toBeNull();
     f.nativeElement.querySelector('button[aria-label="Chiudi"]').click();
     f.detectChanges();
@@ -118,8 +121,13 @@ describe('App shell - sources (#419)', () => {
     return state;
   }
 
-  function clickInPage(f: ReturnType<typeof TestBed.createComponent<App>>, text: string): void {
+  async function clickInPage(
+    f: ReturnType<typeof TestBed.createComponent<App>>,
+    text: string,
+  ): Promise<void> {
     TestBed.inject(SourcesStore).openPage();
+    f.detectChanges();
+    await tick();
     f.detectChanges();
     Array.from<HTMLButtonElement>(f.nativeElement.querySelectorAll('cra-sources-page button'))
       .find((b) => b.textContent?.includes(text))!
@@ -131,7 +139,7 @@ describe('App shell - sources (#419)', () => {
   it('really changing the sources (example -> default) clears the results', async () => {
     const f = TestBed.createComponent(App);
     const state = await startLoading(f);
-    clickInPage(f, 'Torna al default');
+    await clickInPage(f, 'Torna al default');
     await tick();
     f.detectChanges();
     expect(api['resetSources']).toHaveBeenCalled();
@@ -144,7 +152,7 @@ describe('App shell - sources (#419)', () => {
     api['sourcesStatus'].mockResolvedValue(DEFAULT);
     const f = TestBed.createComponent(App);
     const state = await startLoading(f);
-    clickInPage(f, 'Torna al default');
+    await clickInPage(f, 'Torna al default');
     await tick();
     expect(api['resetSources']).toHaveBeenCalled();
     expect(state.screen()).toBe('LOADING');
@@ -153,7 +161,7 @@ describe('App shell - sources (#419)', () => {
   it("Usa l'esempio with the example already active clears NOTHING", async () => {
     const f = TestBed.createComponent(App);
     const state = await startLoading(f);
-    clickInPage(f, "Usa l'esempio");
+    await clickInPage(f, "Usa l'esempio");
     await tick();
     expect(api['useExampleSources']).toHaveBeenCalled();
     expect(state.screen()).toBe('LOADING');
@@ -165,7 +173,7 @@ describe('App shell - sources (#419)', () => {
     api['useExampleSources'].mockReturnValue(new Promise<SourcesStatus>((r) => (done = r)));
     const f = TestBed.createComponent(App);
     const state = await startLoading(f);
-    clickInPage(f, "Usa l'esempio");
+    await clickInPage(f, "Usa l'esempio");
     // Esc during the operation is ignored: the dialog stays.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     f.detectChanges();
