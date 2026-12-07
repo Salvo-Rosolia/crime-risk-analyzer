@@ -386,7 +386,7 @@ def check_area_size(result: GeoResult, label: str) -> GeoResult:
 def geocode_zone(zone: str, city: str) -> GeoResult:
     """Geocodes ``zone`` inside ``city`` -> ``{lat, lon, bbox}``.
 
-    Composes the query as "zona, city". It is the text -> area path of both
+    Composes the query as "zone, city". It is the text -> area path of both
     two-field consumers: the product's city + zone mode (alternative to the
     drawn circle, :func:`~crime_risk_analyzer.area_search.resolve_zone`) and
     the evaluation harness (``eval/``), which works on fixed pairs for
@@ -479,7 +479,7 @@ def reverse_geocode_label(lat: float, lon: float) -> tuple[str, str]:
 def geocode_freeform(query: str) -> tuple[float, float] | None:
     """Forward geocode of a free query (#318, "go to a place" box).
 
-    Unlike :func:`geocode_zone`: no "zona, city" concatenation, no bbox floor
+    Unlike :func:`geocode_zone`: no "zone, city" concatenation, no bbox floor
     (here only a point is needed to centre the map).
 
     With ``Settings.cache_enabled`` successes are stored by normalised key

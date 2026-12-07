@@ -120,7 +120,7 @@ def _client(llm: object = None, *, settings: Settings | None = None) -> TestClie
 def test_analyze_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
     """#292: the route answers in phase 1 -- structured data, ``narrative`` absent.
 
-    ``narrativa is None`` is not a fallback (``fallback`` stays ``False``): it
+    ``narrative is None`` is not a fallback (``fallback`` stays ``False``): it
     tells the client that the text is on its way from ``POST /analyze/narrative``.
     The distinction is the contract on which the frontend decides whether to show
     the narrative skeleton or the "LLM down" message.
@@ -621,7 +621,7 @@ def _patch_zone_io(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
 
 
 def test_analyze_accepts_city_and_zone(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Citta + zone produce the same structured response as the circle.
+    """City + zone produce the same structured response as the circle.
 
     The labels in the response are the typed ones, not the reverse geocode.
     """

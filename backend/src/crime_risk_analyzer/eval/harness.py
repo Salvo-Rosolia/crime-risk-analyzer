@@ -198,7 +198,7 @@ def _record_from_response(
         # sentences that speak of the ISTAT datum and name neither a POI nor a risk: it
         # is decided by ``compute_metrics`` from the check that the response carries.
         metrics=compute_metrics(resp, mode=config.mode),
-        # ``resp.narrativa`` is ``str | None`` since #259 (phase 1: narrative not
+        # ``resp.narrative`` is ``str | None`` since #259 (phase 1: narrative not
         # yet generated); the harness runs only on ``run_analysis``/``run_baseline``,
         # which today always produce a string (never None) -- the coercion is
         # defensive on the type, not a change of behaviour.

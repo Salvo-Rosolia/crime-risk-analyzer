@@ -90,7 +90,7 @@ class _AreaRequest(BaseModel):
 
     * ``center`` + ``radius_m`` — the circle: bbox computed purely, no network;
     * ``city`` + ``zone`` — the zone inside the city: bbox from Nominatim on
-      "zona, city" with the minimum floor. BOTH are needed: a single half
+      "zone, city" with the minimum floor. BOTH are needed: a single half
       would reach Nominatim as an ambiguous query (a zone without a city across
       all of Italy) or too wide (a whole city).
 

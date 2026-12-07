@@ -80,7 +80,7 @@ frontend/src/app/
 ├── core/                 # layer applicativo puro e testabile
 │   ├── models/           # contratto dati /analyze, tipi FSM, Action union
 │   ├── state/            # macchina a stati pura (transition) + signal store
-│   ├── api/              # ApiService (HttpClient) con fallback su cache demo
+│   ├── api/              # ApiService (HttpClient)
 │   ├── confidence.ts     # livelli di confidence, colore pin, copertura
 │   └── ui-helpers.ts     # funzioni pure di derivazione/validazione UI
 └── ...                   # componenti e mappa Leaflet (in arrivo)

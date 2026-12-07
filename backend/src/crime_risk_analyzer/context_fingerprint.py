@@ -79,7 +79,7 @@ def fingerprint(
 
     Only the fields that feed the POI prompt enter the digest: ``id``,
     ``name``, ``ontology_class`` (zone composition and IT labels) and
-    ``lat``/``lon`` (neighbour distances). ``osm_tags`` and ``city`` stay out,
+    ``lat``/``lon`` (neighbour distances). ``osm_tags`` and ``citta`` stay out,
     as they do not feed it: a re-tag on OSM must not invalidate a still valid
     narrative.
 

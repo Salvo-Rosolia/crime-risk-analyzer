@@ -293,7 +293,7 @@ async def test_run_analysis_fast_filters_by_radius() -> None:
 
 async def test_run_analysis_fast_without_radius_m_is_identical_to_today() -> None:
     """``radius_m=None`` (the default) does not change the pre-#318 behavior:
-    same call as ``test_fast_response_has_no_narrativa_yet``, no filter applied
+    same call as ``test_fast_response_has_no_narrative_yet``, no filter applied
     (explicit regression)."""
     zone_context_cache.clear()
     from crime_risk_analyzer.analyze_narrative import run_analysis_fast
@@ -803,7 +803,7 @@ def test_endpoint_completes_the_narrative_left_open_by_phase_1(
     """The real product path: ``/analyze`` without text, then the text.
 
     The two assertions are in the same test on purpose: it is the sequence the
-    frontend runs, and the ``narrativa=None`` of phase 1 makes sense only if
+    frontend runs, and the ``narrative=None`` of phase 1 makes sense only if
     phase 2 completes it.
     """
     _patch_io(monkeypatch)

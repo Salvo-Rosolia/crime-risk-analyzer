@@ -288,7 +288,7 @@ async def test_fetch_pois_keeps_the_nearest_even_if_emitted_last() -> None:
 
 @respx.mock
 async def test_fetch_pois_maps_contract_fields() -> None:
-    """POI in the retrieval contract: id/name/lat/lon/osm_tags/ontology_class/city."""
+    """POI in the retrieval contract: id/name/lat/lon/osm_tags/ontology_class/citta."""
     respx.post(DEFAULT_OVERPASS_URL).mock(
         return_value=httpx.Response(200, json=_sample())
     )

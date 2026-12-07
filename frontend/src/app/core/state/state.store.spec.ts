@@ -277,7 +277,7 @@ describe('StateStore', () => {
     expect(store.error()).toBe("Zona X non trovata nell'ontologia.");
   });
 
-  it('startBaselineAnalysis failure with 422 "poi_type non riconosciuto" (#143) → error() contains the backend message, not the generic fallback', async () => {
+  it('startBaselineAnalysis failure with 422 "poi_type_unrecognized" (#143) → error() contains the backend message, not the generic fallback', async () => {
     const err = new HttpErrorResponse({
       status: 422,
       error: {
@@ -987,7 +987,7 @@ describe('StateStore', () => {
       llm_used: 'llama-3.3-70b-versatile',
     };
 
-    it('startAnalysis: the fast response carries narrativa null and RESULTS immediately, even before phase 2 resolves', async () => {
+    it('startAnalysis: the fast response carries narrative null and RESULTS immediately, even before phase 2 resolves', async () => {
       api.analyze.mockResolvedValue(fastResp);
       const pending = store.startAnalysis(AREA, null);
       // Phase 2 is not awaited by startAnalysis: as soon as the Promise resolves the FSM is already in

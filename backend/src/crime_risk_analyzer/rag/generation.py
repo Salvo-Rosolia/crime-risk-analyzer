@@ -317,7 +317,7 @@ def _source_tokens(measured_token: str) -> tuple[tuple[str, str], ...]:
 
     ``measured_token`` is the token of the FIRST block, the one that the evaluation
     proxy grades: :data:`ONTOLOGY_TOKEN` in the full arm, another in the
-    ablated arm (#236). It ends up in the ``ontologia`` field in both cases: the
+    ablated arm (#236). It ends up in the ``ontology`` field in both cases: the
     field names the SLOT of the response, not the provenance of the text, which is
     declared by the label and by the ``mode`` of the run.
 
@@ -382,8 +382,8 @@ def _block_header_index(text: str, token: str) -> int:
 class SourceProse(BaseModel):
     """Narrative prose split by source (additive field, display).
 
-    ``overview`` is the initial summary paragraph; ``ontologia``/``contesto``/
-    ``speculativo`` the prose of the respective blocks. Empty string = source absent.
+    ``overview`` is the initial summary paragraph; ``ontology``/``context``/
+    ``speculative`` the prose of the respective blocks. Empty string = source absent.
     It does not enter the eval (which reads the whole ``narrative``): it serves only the
     tabbed rendering.
     """

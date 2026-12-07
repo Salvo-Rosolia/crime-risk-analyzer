@@ -750,7 +750,7 @@ async def test_generate_analysis_question_contributes_to_prompt_hash() -> None:
     assert base.repro.prompt_hash == "base"
     # with question: the hash changes (the question is part of the effective prompt)
     assert q1.repro.prompt_hash != "base"
-    # different domande -> different hashes; same question -> same hash
+    # different questions -> different hashes; same question -> same hash
     # (deterministic)
     assert q1.repro.prompt_hash != q2.repro.prompt_hash
     assert q1b.repro.prompt_hash == q1.repro.prompt_hash

@@ -536,7 +536,7 @@ def split_sentences_m1(
 def measured_block(blocks: Sequence[BlockSpan]) -> BlockSpan | None:
     """The block that M1 measures, or ``None`` if the narrative does not have it.
 
-    It is the ``ontologia`` field: the slot of the first block, with the label of the
+    It is the ``ontology`` field: the slot of the first block, with the label of the
     arm (``[ONTOLOGIA]``, or ``[SINTESI-LLM]`` in the ablated arm, #236).
     """
     return next((b for b in blocks if b.field == "ontology"), None)
@@ -1402,7 +1402,7 @@ def apply_check(
     logic (controller ruling P4: no inline if-ISTAT in ``generate_analysis``).
 
     ``block`` is the one that ACTUALLY ended up in the prompt: it may be ``None``
-    (the caller did not even try to turn ISTAT on) or have empty ``testo`` (ISTAT
+    (the caller did not even try to turn ISTAT on) or have empty ``text`` (ISTAT
     rows requested but none for the included POIs, #345 D-no-righe). In both cases
     the prompt did not carry the block and the check does not apply: ``text`` comes
     back unchanged and the outcome is ``None`` -- the same branch as "ISTAT off".

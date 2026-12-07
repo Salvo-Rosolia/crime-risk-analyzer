@@ -64,7 +64,7 @@ async def resolve_circle(
 async def resolve_zone(city: str, zone: str) -> tuple[str, str, GeoSource]:
     """(city, zone) + a GeoSource for the pair of text fields.
 
-    The area is the bounding box that Nominatim returns for "zona, city", with the
+    The area is the bounding box that Nominatim returns for "zone, city", with the
     minimum floor of :func:`~crime_risk_analyzer.geocoding.geocode_zone` — not
     the current radius around the geocoded point: it is the historical behaviour
     of text search, already tuned, and not a new behaviour.

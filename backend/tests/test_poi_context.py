@@ -92,7 +92,7 @@ def test_zone_composition_declares_it_describes_the_sample() -> None:
     """The line goes into the prompt: it must not assert facts about the ZONE (#254).
 
     The POIs are a selection — the closest to the centre, with a cap per class —
-    so «20 punti di interesse nella zone» would be false as a total and «classi
+    so «20 punti di interesse nella zona» would be false as a total and «classi
     prevalenti» an artifact of the cap, which flattens the counts to a plateau.
     The model must read that it is looking at a sample.
     """

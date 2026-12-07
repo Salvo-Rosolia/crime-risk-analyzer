@@ -300,7 +300,7 @@ def _grade(resp: AnalyzeResponse, mode: Mode) -> tuple[int, int] | None:
     loses instead of winning. A run that emits the header of the OTHER arm also falls
     here: the expected label is that of its ``mode``, not any one.
 
-    ``resp.narrativa`` is ``str | None`` since #259 (phase 1: narrative not yet
+    ``resp.narrative`` is ``str | None`` since #259 (phase 1: narrative not yet
     generated): a ``None`` narrative is treated as empty, same VACUOUS branch --
     the harness runs only on pipelines that today always produce a string.
 
@@ -510,7 +510,7 @@ def compute_metrics(
     pronounce (#236). The harness passes it from the ``ExperimentConfig``, the only
     place that knows it.
 
-    With ISTAT data in the prompt (``resp.controllo_istat``, #345, #369) M1 grades the
+    With ISTAT data in the prompt (``resp.istat_check``, #345, #369) M1 grades the
     raw model text without the sentences that speak of the ISTAT datum and name neither
     a POI nor a risk (:func:`m1_excluded_sentences`). Formula, splitter and
     ``METRICS_VERSION`` are the same; the measured text changes, so the ISTAT

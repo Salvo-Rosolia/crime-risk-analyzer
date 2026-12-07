@@ -119,7 +119,7 @@ describe('ApiService - sources', () => {
       await expect(p).rejects.toThrow(SHAPE_ERROR);
     });
 
-    it('sourcesStatus: an unknown stato or a non-string id rejects', async () => {
+    it('sourcesStatus: an unknown status or a non-string id rejects', async () => {
       const p1 = api.sourcesStatus();
       ctrl.expectOne('/sources').flush({ ...noId, source_set_id: 'default', status: 'boh' });
       await expect(p1).rejects.toThrow(SHAPE_ERROR);

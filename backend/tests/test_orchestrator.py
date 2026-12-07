@@ -360,7 +360,7 @@ def test_structured_response_no_llm() -> None:
 
 
 async def test_structured_response_narrative_none_when_pending() -> None:
-    """``_structured_response`` with ``narrativa=None`` produces a response with a
+    """``_structured_response`` with ``narrative=None`` produces a response with a
     pending narrative (phase 1 of #259): it is not a fallback, ``fallback`` stays
     what the caller passed."""
     from crime_risk_analyzer.rag.grounding import ground
@@ -775,7 +775,7 @@ async def test_run_analysis_without_question_omits_section(
 # --- #196: narrative_sources exposes the prose per source (additive, display) ---
 
 
-async def test_run_analysis_populates_narrative_fonti(
+async def test_run_analysis_populates_narrative_sources(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The LLM's block prose is exposed per source in ``narrative_sources``
@@ -809,11 +809,11 @@ async def test_run_analysis_populates_narrative_fonti(
     assert resp.narrative_sources.speculative == ""
 
 
-async def test_run_analysis_llm_fallback_narrative_fonti_empty(
+async def test_run_analysis_llm_fallback_narrative_sources_empty(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """In the LLM fallback the per-source prose stays empty (default ``SourceProse()``),
-    consistent with ``narrativa == ""``."""
+    consistent with ``narrative == ""``."""
     _patch_io(monkeypatch)
     resp = await run_analysis(
         "Roma",

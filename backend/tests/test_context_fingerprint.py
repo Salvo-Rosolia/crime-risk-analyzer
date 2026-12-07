@@ -79,7 +79,7 @@ def test_empty_list_has_a_stable_digest() -> None:
 
 
 def test_fields_outside_the_fingerprint_do_not_change_the_digest() -> None:
-    """``osm_tags`` and ``city`` do not enter the POI prompt: outside the
+    """``osm_tags`` and ``citta`` do not enter the POI prompt: outside the
     fingerprint, so that an OSM retag does not invalidate a still valid narrative."""
     base = _poi()
     variant: Poi = {**base, "osm_tags": "amenity=bank;atm=yes", "citta": "ROMA"}

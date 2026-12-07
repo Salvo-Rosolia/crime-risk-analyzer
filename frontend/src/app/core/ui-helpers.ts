@@ -159,8 +159,8 @@ export function orderGroupsByTag(groups: Record<string, RiskItem[]>): TagGroup[]
 
 /**
  * Minimum threshold of crimes in the place in the last year for an ISTAT item to count as data
- * (#346, O8, after /code-review): same `SOGLIA_TENDENZA` threshold as
- * `backend/src/crime_risk_analyzer/istat/rows.py`, below which the backend does not even compute
+ * (#346, O8, after /code-review): same threshold as `TREND_THRESHOLD` in
+ * `backend/src/crime_risk_analyzer/istat/rows.py` (mirrored here as `ISTAT_MIN_OFFENCES`), below which the backend does not even compute
  * the trend. Without this threshold 1-19 crimes in the whole municipality (e.g. a single bank
  * robbery in Como, weight 12) would put that risk at the top of the order.
  */

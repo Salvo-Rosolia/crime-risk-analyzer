@@ -136,7 +136,7 @@ describe('sessionInterceptor', () => {
     it.each([
       ['a list detail', '/analyze/baseline', 422, { detail: [{ msg: 'x' }] }],
       [
-        'another object errore',
+        'another object error_code',
         '/analyze/baseline',
         422,
         { detail: { error_code: 'zone_not_geocodable' } },
