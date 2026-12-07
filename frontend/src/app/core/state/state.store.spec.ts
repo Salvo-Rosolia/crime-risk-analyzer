@@ -14,31 +14,31 @@ import {
 } from '@core/models/models';
 
 const data: AnalyzeResponse = {
-  citta: 'Roma',
-  zona_normalizzata: 'Colosseo',
+  city: 'Roma',
+  normalized_zone: 'Colosseo',
   poi: [],
   risk_models: [],
-  narrativa: '',
-  narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+  narrative: '',
+  narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
   confidence_summary: { verificato: 0, da_confermare: 0 },
   llm_used: 'test-model',
-  latenza_ms: 0,
+  latency_ms: 0,
   tokens_input: 0,
   tokens_output: 0,
   repro: { temperature: 0.2, seed: 0, prompt_hash: 'x' },
   cache_hit: false,
   fallback: false,
-  contesto_hash: 'h-ctx',
+  context_hash: 'h-ctx',
 };
 
 const poiResp: PoiNarrativeResponse = {
   poi_id: 'node/1',
-  narrativa: 'narrativa del POI',
-  narrativa_fonti: {
+  narrative: 'narrativa del POI',
+  narrative_sources: {
     overview: '',
-    ontologia: 'rischio rapina',
-    contesto: 'accanto a una scuola',
-    speculativo: '',
+    ontology: 'rischio rapina',
+    context: 'accanto a una scuola',
+    speculative: '',
   },
   risk_models: [
     {
@@ -57,7 +57,7 @@ const poiResp: PoiNarrativeResponse = {
   ],
   tokens_input: 10,
   tokens_output: 20,
-  latenza_ms: 120,
+  latency_ms: 120,
   repro: { temperature: 0, seed: 0, prompt_hash: 'h' },
   fallback: false,
 };
@@ -187,8 +187,8 @@ describe('StateStore', () => {
     describe('narratives in flight across a new run on the same zone', () => {
       const zoneResp = (text: string): ZoneNarrativeResponse =>
         ({
-          narrativa: text,
-          narrativa_fonti: data.narrativa_fonti,
+          narrative: text,
+          narrative_sources: data.narrative_sources,
           fallback: false,
           llm_used: 'm',
         }) as unknown as ZoneNarrativeResponse;
@@ -207,11 +207,11 @@ describe('StateStore', () => {
           old.resolve(zoneResp('OLD'));
           await Promise.resolve();
           await Promise.resolve();
-          expect(store.fullData()?.narrativa).not.toBe('OLD');
+          expect(store.fullData()?.narrative).not.toBe('OLD');
           expect(store.zoneNarrativeLoading()).toBe(true);
           fresh.resolve(zoneResp('NEW'));
           await new Promise((r) => setTimeout(r, 0));
-          expect(store.fullData()?.narrativa).toBe('NEW');
+          expect(store.fullData()?.narrative).toBe('NEW');
           expect(store.zoneNarrativeLoading()).toBe(false);
         },
       );
@@ -265,7 +265,10 @@ describe('StateStore', () => {
     const err = new HttpErrorResponse({
       status: 422,
       error: {
-        detail: { errore: 'ZoneNotFoundError', messaggio: "Zona X non trovata nell'ontologia." },
+        detail: {
+          error_code: 'zone_not_geocodable',
+          message: "Zona X non trovata nell'ontologia.",
+        },
       },
     });
     api.analyze.mockRejectedValue(err);
@@ -274,13 +277,13 @@ describe('StateStore', () => {
     expect(store.error()).toBe("Zona X non trovata nell'ontologia.");
   });
 
-  it('startBaselineAnalysis failure with 422 "tipo_poi non riconosciuto" (#143) → error() contains the backend message, not the generic fallback', async () => {
+  it('startBaselineAnalysis failure with 422 "poi_type non riconosciuto" (#143) → error() contains the backend message, not the generic fallback', async () => {
     const err = new HttpErrorResponse({
       status: 422,
       error: {
         detail: {
-          errore: 'tipo_poi_non_riconosciuto',
-          messaggio: "Tipo POI non riconosciuto: 'banca'",
+          error_code: 'poi_type_unrecognized',
+          message: "Tipo POI non riconosciuto: 'banca'",
         },
       },
     });
@@ -290,14 +293,14 @@ describe('StateStore', () => {
     expect(store.error()).toBe("Tipo POI non riconosciuto: 'banca'");
   });
 
-  it('startBaselineAnalysis failure with standard pydantic 422 (LIST detail, not the {errore, messaggio} shape) does not crash and falls back to the generic fallback', async () => {
+  it('startBaselineAnalysis failure with standard pydantic 422 (LIST detail, not the {error_code, message} shape) does not crash and falls back to the generic fallback', async () => {
     const err = new HttpErrorResponse({
       status: 422,
       error: {
         detail: [
           {
             type: 'string_too_long',
-            loc: ['body', 'tipo_poi'],
+            loc: ['body', 'poi_type'],
             msg: 'String should have at most 100 characters',
           },
         ],
@@ -467,8 +470,8 @@ describe('StateStore', () => {
       store.dispatch({ type: 'TOGGLE_MODE', mode: 'base' });
       const baselineResp: AnalyzeResponse = {
         ...data,
-        citta: 'Milano',
-        zona_normalizzata: 'Duomo',
+        city: 'Milano',
+        normalized_zone: 'Duomo',
       };
       api.analyzeBaseline.mockResolvedValue(baselineResp);
       const baseCenter = { lat: 45.4, lon: 9.2 };
@@ -488,7 +491,7 @@ describe('StateStore', () => {
   describe('POI narrative (#197)', () => {
     /** Brings the store to RESULTS with lastQuery set: `loadPoiNarrative` needs it. */
     async function analyzed(): Promise<void> {
-      api.analyze.mockResolvedValue({ ...data, narrativa: 'narrativa di zona' });
+      api.analyze.mockResolvedValue({ ...data, narrative: 'narrativa di zona' });
       await store.startAnalysis(AREA, null);
     }
 
@@ -506,7 +509,7 @@ describe('StateStore', () => {
     it('loadPoiNarrative does not call the API if the zone response carries no fingerprint (#242)', async () => {
       // Without a fingerprint there is no request the backend can verify: better not to
       // call than to send a request destined for the 409.
-      api.analyze.mockResolvedValue({ ...data, contesto_hash: '' });
+      api.analyze.mockResolvedValue({ ...data, context_hash: '' });
       await store.startAnalysis(AREA, null);
       await store.loadPoiNarrative('node/1');
       expect(api.poiNarrative).not.toHaveBeenCalled();
@@ -514,7 +517,7 @@ describe('StateStore', () => {
 
     it('after a new zone analysis the click on a POI sends the NEW fingerprint (#242)', async () => {
       await analyzed();
-      api.analyze.mockResolvedValue({ ...data, contesto_hash: 'h-ctx-2' });
+      api.analyze.mockResolvedValue({ ...data, context_hash: 'h-ctx-2' });
       await store.startAnalysis(AREA, null);
       await store.loadPoiNarrative('node/1');
       expect(api.poiNarrative).toHaveBeenLastCalledWith('Roma', 'Colosseo', 'node/1', 'h-ctx-2');
@@ -533,7 +536,7 @@ describe('StateStore', () => {
       );
       const inFlight = store.loadPoiNarrative('node/1');
 
-      api.analyze.mockResolvedValue({ ...data, contesto_hash: 'h-ctx-2' });
+      api.analyze.mockResolvedValue({ ...data, context_hash: 'h-ctx-2' });
       await store.startAnalysis(AREA, null);
 
       resolve(poiResp);
@@ -555,7 +558,7 @@ describe('StateStore', () => {
       );
       const inFlight = store.loadPoiNarrative('node/1');
 
-      api.analyze.mockResolvedValue({ ...data, contesto_hash: 'h-ctx-2' });
+      api.analyze.mockResolvedValue({ ...data, context_hash: 'h-ctx-2' });
       await store.startAnalysis(AREA, null);
 
       reject(new Error('boom'));
@@ -572,8 +575,8 @@ describe('StateStore', () => {
           status: 409,
           error: {
             detail: {
-              errore: 'contesto_disallineato',
-              messaggio: 'rilancia l’analisi di zona',
+              error_code: 'context_mismatch',
+              message: 'rilancia l’analisi di zona',
             },
           },
         }),
@@ -739,7 +742,7 @@ describe('StateStore', () => {
       api.poiNarrative.mockRejectedValue(
         new HttpErrorResponse({
           status: 404,
-          error: { detail: { errore: 'poi_non_nel_contesto', messaggio: 'rilancia l’analisi' } },
+          error: { detail: { error_code: 'poi_not_in_context', message: 'rilancia l’analisi' } },
         }),
       );
       await store.loadPoiNarrative('node/1');
@@ -751,7 +754,7 @@ describe('StateStore', () => {
       await store.loadPoiNarrative('node/1');
       store.dispatch({ type: 'SELECT_POI', id: 'node/1' });
       expect(store.currentNarrative()).toBe('narrativa del POI');
-      expect(store.currentNarrativeSources()?.ontologia).toBe('rischio rapina');
+      expect(store.currentNarrativeSources()?.ontology).toBe('rischio rapina');
       store.dispatch({ type: 'DESELECT_POI' });
       expect(store.currentNarrative()).toBe('narrativa di zona');
     });
@@ -823,7 +826,7 @@ describe('StateStore', () => {
         ontology_label_it: 'Banca',
         ontology_label_en: 'Bank',
       };
-      api.analyze.mockResolvedValue({ ...data, narrativa: 'narrativa di zona', poi: [bank] });
+      api.analyze.mockResolvedValue({ ...data, narrative: 'narrativa di zona', poi: [bank] });
       await store.startAnalysis(AREA, null);
       store.dispatch({ type: 'SELECT_POI', id: 'node/1' });
       store.dispatch({ type: 'POI_NARRATIVE_START', poiId: 'node/1' });
@@ -905,7 +908,7 @@ describe('StateStore', () => {
     it('#261: a POI without a name (anonymous OSM feature) names the scope with the class fallback, not an empty string', async () => {
       api.analyze.mockResolvedValue({
         ...data,
-        narrativa: 'narrativa di zona',
+        narrative: 'narrativa di zona',
         poi: [
           {
             id: 'node/1',
@@ -950,7 +953,7 @@ describe('StateStore', () => {
 
     it('the LLM fallback on the POI is exposed as a distinct state', async () => {
       await analyzed();
-      api.poiNarrative.mockResolvedValue({ ...poiResp, narrativa: '', fallback: true });
+      api.poiNarrative.mockResolvedValue({ ...poiResp, narrative: '', fallback: true });
       store.dispatch({ type: 'SELECT_POI', id: 'node/1' });
       await store.loadPoiNarrative('node/1');
       expect(store.poiNarrativeFallback()).toBe(true);
@@ -964,19 +967,19 @@ describe('StateStore', () => {
       expect(store.currentNarrativeFallback()).toBe(false);
     });
 
-    const fastResp: AnalyzeResponse = { ...data, narrativa: null };
+    const fastResp: AnalyzeResponse = { ...data, narrative: null };
 
     const zoneResp: ZoneNarrativeResponse = {
-      narrativa: 'narrativa di zona generata',
-      narrativa_fonti: {
+      narrative: 'narrativa di zona generata',
+      narrative_sources: {
         overview: 'narrativa di zona generata',
-        ontologia: 'rischio ontologico',
-        contesto: '',
-        speculativo: '',
+        ontology: 'rischio ontologico',
+        context: '',
+        speculative: '',
       },
       tokens_input: 30,
       tokens_output: 60,
-      latenza_ms: 300,
+      latency_ms: 300,
       repro: { temperature: 0, seed: 0, prompt_hash: 'z' },
       fallback: false,
       // Different from the phase 1 placeholder (data.llm_used = 'test-model'): proves that the value in
@@ -988,11 +991,11 @@ describe('StateStore', () => {
       api.analyze.mockResolvedValue(fastResp);
       const pending = store.startAnalysis(AREA, null);
       // Phase 2 is not awaited by startAnalysis: as soon as the Promise resolves the FSM is already in
-      // RESULTS with narrativa null and zoneNarrativeLoading already true (dispatched synchronously,
+      // RESULTS with narrative null and zoneNarrativeLoading already true (dispatched synchronously,
       // before the first await inside loadZoneNarrative).
       await pending;
       expect(store.screen()).toBe('RESULTS');
-      expect(store.fullData()?.narrativa).toBeNull();
+      expect(store.fullData()?.narrative).toBeNull();
       expect(store.zoneNarrativeLoading()).toBe(true);
     });
 
@@ -1006,15 +1009,15 @@ describe('StateStore', () => {
       await Promise.resolve();
 
       expect(api.zoneNarrative).toHaveBeenCalledWith('Roma', 'Colosseo', 'h-ctx', 'di sera?');
-      expect(store.fullData()?.narrativa).toBe('narrativa di zona generata');
+      expect(store.fullData()?.narrative).toBe('narrativa di zona generata');
       expect(store.currentNarrative()).toBe('narrativa di zona generata');
-      expect(store.currentNarrativeSources()?.ontologia).toBe('rischio ontologico');
+      expect(store.currentNarrativeSources()?.ontology).toBe('rischio ontologico');
       expect(store.fullData()?.llm_used).toBe('llama-3.3-70b-versatile');
       expect(store.zoneNarrativeLoading()).toBe(false);
     });
 
     it('does not call zoneNarrative if the fast response carries no fingerprint (#242)', async () => {
-      api.analyze.mockResolvedValue({ ...fastResp, contesto_hash: '' });
+      api.analyze.mockResolvedValue({ ...fastResp, context_hash: '' });
       await store.startAnalysis(AREA, null);
       await Promise.resolve();
       expect(api.zoneNarrative).not.toHaveBeenCalled();
@@ -1033,7 +1036,7 @@ describe('StateStore', () => {
       expect(store.zoneNarrativeLoading()).toBe(true);
 
       // A new analysis arrives while the previous phase 2 is still in flight.
-      api.analyze.mockResolvedValue({ ...fastResp, contesto_hash: 'h-ctx-2' });
+      api.analyze.mockResolvedValue({ ...fastResp, context_hash: 'h-ctx-2' });
       api.zoneNarrative.mockReturnValue(new Promise<ZoneNarrativeResponse>(() => undefined));
       await store.startAnalysis(
         { kind: 'circle', center: { lat: 41.85, lon: 12.48 }, radiusM: 600 },
@@ -1044,7 +1047,7 @@ describe('StateStore', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(store.fullData()?.narrativa).toBeNull();
+      expect(store.fullData()?.narrative).toBeNull();
       expect(store.zoneNarrativeError()).toBeNull();
     });
 
@@ -1058,7 +1061,7 @@ describe('StateStore', () => {
       );
       await store.startAnalysis(AREA, null);
 
-      api.analyze.mockResolvedValue({ ...fastResp, contesto_hash: 'h-ctx-2' });
+      api.analyze.mockResolvedValue({ ...fastResp, context_hash: 'h-ctx-2' });
       api.zoneNarrative.mockReturnValue(new Promise<ZoneNarrativeResponse>(() => undefined));
       await store.startAnalysis(
         { kind: 'circle', center: { lat: 41.85, lon: 12.48 }, radiusM: 600 },
@@ -1096,7 +1099,7 @@ describe('StateStore', () => {
       expect(store.currentNarrativeLoading()).toBe(true);
       expect(store.currentNarrativeError()).toBeNull();
 
-      resolve({ ...zoneResp, fallback: true, narrativa: '' });
+      resolve({ ...zoneResp, fallback: true, narrative: '' });
       await Promise.resolve();
       await Promise.resolve();
 

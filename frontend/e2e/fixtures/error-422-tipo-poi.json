@@ -1,6 +1,6 @@
 {
   "detail": {
-    "errore": "tipo_poi_non_riconosciuto",
-    "messaggio": "Tipo POI non riconosciuto: 'banca'"
+    "error_code": "poi_type_unrecognized",
+    "message": "Tipo POI non riconosciuto: 'banca'"
   }
 }

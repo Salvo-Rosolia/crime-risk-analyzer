@@ -12,7 +12,7 @@ import { Mode } from '@core/models/models';
  * Cosmetic phases aligned with the real pipeline of phase 1 of `POST /analyze`
  * (backend/orchestrator.md): geocoding → OSM/Overpass → SPARQL → grounding. No LLM
  * generation here (#259/#292): the narrative arrives later, in the background, from a second call
- * (`POST /analyze/narrativa`) that this overlay does not cover — by then the FSM is already in RESULTS.
+ * (`POST /analyze/narrative`) that this overlay does not cover — by then the FSM is already in RESULTS.
  * No streaming/SSE: progress is purely client-side (spec-frontend.md §Loading State).
  */
 export const LOADING_STEPS: readonly string[] = Object.freeze([

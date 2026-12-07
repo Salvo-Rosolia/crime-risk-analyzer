@@ -5,9 +5,9 @@ import { istatPoi, istatRow } from '@core/testing/istat-fixtures';
 
 const narrativeSources: SourceProse = {
   overview: 'Sintesi generale della zona.',
-  ontologia: 'Prosa ancorata alla ontologia formale.',
-  contesto: 'Prosa dal contesto ambientale osservato.',
-  speculativo: 'Ipotesi speculativa non ancorata.',
+  ontology: 'Prosa ancorata alla ontologia formale.',
+  context: 'Prosa dal contesto ambientale osservato.',
+  speculative: 'Ipotesi speculativa non ancorata.',
 };
 
 const ANTI_HALLUCINATION_TEXT = 'supporto decisionale · valuta con fonti primarie';
@@ -201,7 +201,7 @@ describe('NarrativeSheetComponent', () => {
   it('without risk_models and without narrativeSources it does not fail and shows no tab', () => {
     expect(() =>
       setup({
-        narrativeSources: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+        narrativeSources: { overview: '', ontology: '', context: '', speculative: '' },
       }),
     ).not.toThrow();
     expect(fixture.nativeElement.querySelectorAll('[role="tab"]').length).toBe(0);
@@ -211,9 +211,9 @@ describe('NarrativeSheetComponent', () => {
     setup({
       narrativeSources: {
         overview: '',
-        ontologia: 'Prosa ancorata alla ontologia formale.',
-        contesto: 'Prosa dal contesto ambientale osservato.',
-        speculativo: 'Ipotesi speculativa non ancorata.',
+        ontology: 'Prosa ancorata alla ontologia formale.',
+        context: 'Prosa dal contesto ambientale osservato.',
+        speculative: 'Ipotesi speculativa non ancorata.',
       },
       narrative: 'Testo narrativo di prova.',
     });
@@ -234,9 +234,9 @@ describe('NarrativeSheetComponent', () => {
     // New data set: only SPECULATIVO (CONTESTO, the active tag, disappears).
     fixture.componentRef.setInput('narrativeSources', {
       overview: '',
-      ontologia: '',
-      contesto: '',
-      speculativo: 'Nuova prosa speculativa.',
+      ontology: '',
+      context: '',
+      speculative: 'Nuova prosa speculativa.',
     });
     fixture.detectChanges();
 
@@ -253,7 +253,7 @@ describe('NarrativeSheetComponent', () => {
 
   it('fallback: without overview/prose it shows the legacy narrative() and no tab', () => {
     setup({
-      narrativeSources: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+      narrativeSources: { overview: '', ontology: '', context: '', speculative: '' },
       narrative: 'Narrativa legacy senza fonti strutturate.',
     });
     expect(fixture.nativeElement.textContent).toContain(
@@ -281,9 +281,9 @@ describe('NarrativeSheetComponent', () => {
     setup({
       narrativeSources: {
         overview: 'Sintesi.',
-        ontologia: 'Prosa onto.',
-        contesto: 'Prosa ctx.',
-        speculativo: '',
+        ontology: 'Prosa onto.',
+        context: 'Prosa ctx.',
+        speculative: '',
         istat: 'I furti sono 134.169 (fonte ISTAT, Comune di Roma, 2024).',
       },
     });
@@ -301,13 +301,13 @@ describe('NarrativeSheetComponent', () => {
   describe('#365: inline ISTAT indicators in the ONTOLOGIA tab', () => {
     const NOTE =
       "I riquadri ISTAT sono calcolati dall'app dai dati ufficiali, non scritti dal modello.";
-    const makeSources = (ontologia: string, contesto = 'Il Furto di contesto.'): SourceProse => ({
+    const makeSources = (ontology: string, context = 'Il Furto di contesto.'): SourceProse => ({
       overview: '',
-      ontologia,
-      contesto,
-      speculativo: '',
+      ontology,
+      context,
+      speculative: '',
     });
-    const data = istatPoi(istatRow('THEFT', ['Theft'], { voce_label: 'furti', variazione_pct: 5 }));
+    const data = istatPoi(istatRow('THEFT', ['Theft'], { item_label: 'furti', change_pct: 5 }));
     const occ = [{ hazardLabel: 'Furto', hazard: 'Theft', istat: data }];
 
     function withIstat(f: SourceProse, occurrences = occ): void {
@@ -353,9 +353,9 @@ describe('NarrativeSheetComponent', () => {
       setup({
         narrativeSources: {
           overview: 'Sintesi con **grassetto** e *corsivo*.',
-          ontologia: 'L’**impennata** e *Aggressione* con **il furto cala** e furto.',
-          contesto: '* **Luce** – scarsa\n* *Strade* buie',
-          speculativo: '***x*** e __y__ e _z_',
+          ontology: 'L’**impennata** e *Aggressione* con **il furto cala** e furto.',
+          context: '* **Luce** – scarsa\n* *Strade* buie',
+          speculative: '***x*** e __y__ e _z_',
           istat: '## Titolo\n**dato** ISTAT',
         },
       });
@@ -375,7 +375,7 @@ describe('NarrativeSheetComponent', () => {
         {
           hazardLabel: 'Danno',
           hazard: 'Damage',
-          istat: istatPoi(istatRow('DAMAGE', ['Damage'], { voce_label: 'danni' })),
+          istat: istatPoi(istatRow('DAMAGE', ['Damage'], { item_label: 'danni' })),
         },
       ];
       withIstat(makeSources(`Il furto ${pua} qui e il${pua} danno cala.`), twoRisks);

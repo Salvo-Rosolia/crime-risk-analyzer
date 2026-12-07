@@ -72,21 +72,21 @@ function makePoi(overrides: Partial<Poi> = {}): Poi {
 
 function makeResp(pois: Poi[]): AnalyzeResponse {
   return {
-    citta: 'Roma',
-    zona_normalizzata: 'Centro',
+    city: 'Roma',
+    normalized_zone: 'Centro',
     poi: pois,
     risk_models: [],
-    narrativa: '',
-    narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+    narrative: '',
+    narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
     confidence_summary: { verificato: 0, da_confermare: 0 },
     llm_used: '',
-    latenza_ms: 0,
+    latency_ms: 0,
     tokens_input: 0,
     tokens_output: 0,
     repro: { temperature: 0, seed: 0, prompt_hash: '' },
     cache_hit: false,
     fallback: false,
-    contesto_hash: 'h-ctx',
+    context_hash: 'h-ctx',
   };
 }
 
@@ -164,8 +164,8 @@ describe('MapComponent', () => {
     const MESSAGE = 'Zona geocodificata, ma nessun punto trovato.';
     const emptyResp = (): AnalyzeResponse => ({
       ...makeResp([]),
-      zona_geo: ZONA_GEO,
-      messaggio: MESSAGE,
+      zone_geo: ZONA_GEO,
+      message: MESSAGE,
     });
     const notice = (): HTMLElement | null => fixture.nativeElement.querySelector('.cra-map-notice');
 
@@ -189,8 +189,8 @@ describe('MapComponent', () => {
     it('does not show the message or recenter when there are POIs', () => {
       fixture.componentRef.setInput('activeResponse', {
         ...makeResp([makePoi()]),
-        zona_geo: ZONA_GEO,
-        messaggio: MESSAGE,
+        zone_geo: ZONA_GEO,
+        message: MESSAGE,
       });
       fixture.detectChanges();
       expect(notice()).toBeNull();
@@ -205,7 +205,7 @@ describe('MapComponent', () => {
       expect(notice()).not.toBeNull();
     });
 
-    it('tolerates a response without zona_geo/messaggio (no recenter, no message)', () => {
+    it('tolerates a response without zone_geo/message (no recenter, no message)', () => {
       fixture.componentRef.setInput('activeResponse', makeResp([]));
       fixture.detectChanges();
       expect(mockMap.flyToBounds).not.toHaveBeenCalled();
@@ -216,7 +216,7 @@ describe('MapComponent', () => {
       const first = emptyResp();
       fixture.componentRef.setInput('activeResponse', first);
       fixture.detectChanges();
-      fixture.componentRef.setInput('activeResponse', { ...first, narrativa: 'testo' });
+      fixture.componentRef.setInput('activeResponse', { ...first, narrative: 'testo' });
       fixture.detectChanges();
       expect(mockMap.flyToBounds).toHaveBeenCalledTimes(1);
     });
@@ -231,7 +231,7 @@ describe('MapComponent', () => {
       expect(mockMap.flyToBounds).toHaveBeenCalledTimes(1);
       expect(mockLayerGroup.clearLayers).toHaveBeenCalledTimes(1);
 
-      fixture.componentRef.setInput('data', { ...first, narrativa: 'testo', llm_used: 'x' });
+      fixture.componentRef.setInput('data', { ...first, narrative: 'testo', llm_used: 'x' });
       fixture.detectChanges();
       expect(mockMap.flyToBounds).toHaveBeenCalledTimes(1);
       expect(mockLayerGroup.clearLayers).toHaveBeenCalledTimes(1);

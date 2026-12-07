@@ -15,5 +15,5 @@ test('INPUT→ERROR shows the backend message, not the generic fallback', async 
 
   // ERROR state: same cra-input-panel, with [serverError]=store.error() shown inline.
   await expect(S.inputPanel(page)).toBeVisible();
-  await expect(S.inputError(page)).toHaveText(error422.detail.messaggio);
+  await expect(S.inputError(page)).toHaveText(error422.detail.message);
 });

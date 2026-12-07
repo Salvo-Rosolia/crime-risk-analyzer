@@ -51,8 +51,8 @@ test.describe('Toggle→BASE: POI·Hazard·Categoria table from the drawn circle
       await expect(cells.nth(2)).toHaveText(expectedRows[i].category);
     }
     await expect(S.baseResultsHeader(page)).toContainText(`${expectedRows.length}`);
-    await expect(S.baseResultsHeader(page)).toContainText(baseline.citta);
-    await expect(S.baseResultsHeader(page)).toContainText(baseline.zona_normalizzata);
+    await expect(S.baseResultsHeader(page)).toContainText(baseline.city);
+    await expect(S.baseResultsHeader(page)).toContainText(baseline.normalized_zone);
 
     // Still no narrative/confidence after the search: the Base State never introduces them.
     await expect(S.narrativeSheet(page)).toHaveCount(0);
@@ -85,9 +85,9 @@ test.describe('Rigenera (narrative bottom sheet): replaces the data, does not su
     await expect(S.narrativeHeader(page)).toHaveAttribute('aria-expanded', 'false');
     await S.narrativeHeader(page).press('Enter');
     await expect(S.narrativeHeader(page)).toHaveAttribute('aria-expanded', 'true');
-    // With `narrativa_fonti` populated the lead shows the per-source overview (`leadText`,
-    // narrative-sheet.component.ts), no longer the legacy flat `narrativa`.
-    await expect(S.narrativeLead(page)).toHaveText(analyze.narrativa_fonti.overview);
+    // With `narrative_sources` populated the lead shows the per-source overview (`leadText`,
+    // narrative-sheet.component.ts), no longer the legacy flat `narrative`.
+    await expect(S.narrativeLead(page)).toHaveText(analyze.narrative_sources.overview);
 
     // Two DIFFERENT /analyze responses are needed to prove the replacement (not the sum):
     // the route of the initial analysis (registered by mockApi above) is replaced HERE, right
@@ -96,19 +96,19 @@ test.describe('Rigenera (narrative bottom sheet): replaces the data, does not su
     // final count would be 5 (3+2) instead of 2.
     await page.unroute('**/analyze');
     await page.route('**/analyze', (route) => route.fulfill({ json: regenerate }));
-    // `/analyze/narrativa` (#259 phase 2, #292) must be remapped with the same fixture: the default ECHO of
+    // `/analyze/narrative` (#259 phase 2, #292) must be remapped with the same fixture: the default ECHO of
     // `mockApi` was registered only once, on the INITIAL fixture (`analyze`), and
     // does not follow this manual swap — without the updated route phase 2 of Rigenera would
     // still serve the text of the first analysis.
-    await page.unroute('**/analyze/narrativa');
-    await page.route('**/analyze/narrativa', (route) =>
+    await page.unroute('**/analyze/narrative');
+    await page.route('**/analyze/narrative', (route) =>
       route.fulfill({
         json: {
-          narrativa: regenerate.narrativa ?? '',
-          narrativa_fonti: regenerate.narrativa_fonti,
+          narrative: regenerate.narrative ?? '',
+          narrative_sources: regenerate.narrative_sources,
           tokens_input: regenerate.tokens_input,
           tokens_output: regenerate.tokens_output,
-          latenza_ms: regenerate.latenza_ms,
+          latency_ms: regenerate.latency_ms,
           repro: regenerate.repro,
           fallback: regenerate.fallback,
           llm_used: regenerate.llm_used,
@@ -120,7 +120,7 @@ test.describe('Rigenera (narrative bottom sheet): replaces the data, does not su
 
     await expect(S.mapMarkers(page)).toHaveCount(regenerate.poi.length);
     await expect(S.poiCards(page)).toHaveCount(regenerate.poi.length);
-    await expect(S.narrativeLead(page)).toHaveText(regenerate.narrativa_fonti.overview);
+    await expect(S.narrativeLead(page)).toHaveText(regenerate.narrative_sources.overview);
   });
 });
 
@@ -130,7 +130,7 @@ test.describe('Per-source tab narrative: opening, tab list and panel switch', ()
   }) => {
     // Payload really reachable from the backend post-#229: the [SPECULATIVO] block was
     // removed from the prompt (always empty by design, `grounding.py`/`rag/generation.py`), so
-    // `narrativa_fonti.speculativo` of the fixture is empty and here we also filter the SPECULATIVO/untagged
+    // `narrative_sources.speculative` of the fixture is empty and here we also filter the SPECULATIVO/untagged
     // hazards of `analyze.happy.json` (single bucket via `risk.tag || 'SPECULATIVO'`,
     // `core/ui-helpers.ts`): that combination stays in the shared fixture only for the
     // defensive fallback test of the POI detail in `detail-filter.spec.ts`, it does not reflect an output that
@@ -163,7 +163,7 @@ test.describe('Per-source tab narrative: opening, tab list and panel switch', ()
     await expect(S.narrativeTabs(page).nth(0)).toHaveAttribute('aria-selected', 'true');
     await expect(S.narrativeTabPanels(page).nth(0)).toBeVisible();
     await expect(S.narrativeTabPanels(page).nth(0)).toContainText(
-      twoSourceAnalyze.narrativa_fonti.ontologia,
+      twoSourceAnalyze.narrative_sources.ontology,
     );
 
     // Click on the second tab (CONTESTO): its own panel becomes visible with its prose,
@@ -174,7 +174,7 @@ test.describe('Per-source tab narrative: opening, tab list and panel switch', ()
     await expect(S.narrativeTabs(page).nth(0)).toHaveAttribute('aria-selected', 'false');
     await expect(S.narrativeTabPanels(page).nth(1)).toBeVisible();
     await expect(S.narrativeTabPanels(page).nth(1)).toContainText(
-      twoSourceAnalyze.narrativa_fonti.contesto,
+      twoSourceAnalyze.narrative_sources.context,
     );
     await expect(S.narrativeTabPanels(page).nth(0)).toBeHidden();
   });

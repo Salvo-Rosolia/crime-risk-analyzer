@@ -17,41 +17,41 @@ const poiTypes = [
 ];
 
 const resp: AnalyzeResponse = {
-  citta: 'Roma',
-  zona_normalizzata: 'Colosseo',
+  city: 'Roma',
+  normalized_zone: 'Colosseo',
   poi: [],
   risk_models: [],
-  narrativa: '',
-  narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+  narrative: '',
+  narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
   confidence_summary: { verificato: 0, da_confermare: 0 },
   llm_used: 'test-model',
-  latenza_ms: 100,
+  latency_ms: 100,
   tokens_input: 0,
   tokens_output: 0,
   repro: { temperature: 0.2, seed: 0, prompt_hash: 'x' },
   cache_hit: false,
   fallback: false,
-  contesto_hash: 'h-ctx',
+  context_hash: 'h-ctx',
 };
 
 const poiResp: PoiNarrativeResponse = {
   poi_id: 'node/1',
-  narrativa: 'Sintesi.',
-  narrativa_fonti: { overview: 'Sintesi.', ontologia: '', contesto: '', speculativo: '' },
+  narrative: 'Sintesi.',
+  narrative_sources: { overview: 'Sintesi.', ontology: '', context: '', speculative: '' },
   risk_models: [],
   tokens_input: 10,
   tokens_output: 20,
-  latenza_ms: 120,
+  latency_ms: 120,
   repro: { temperature: 0, seed: 0, prompt_hash: 'h' },
   fallback: false,
 };
 
 const zoneNarrativeResp: ZoneNarrativeResponse = {
-  narrativa: 'Sintesi di zona.',
-  narrativa_fonti: { overview: 'Sintesi di zona.', ontologia: '', contesto: '', speculativo: '' },
+  narrative: 'Sintesi di zona.',
+  narrative_sources: { overview: 'Sintesi di zona.', ontology: '', context: '', speculative: '' },
   tokens_input: 30,
   tokens_output: 60,
-  latenza_ms: 300,
+  latency_ms: 300,
   repro: { temperature: 0, seed: 0, prompt_hash: 'z' },
   fallback: false,
   llm_used: 'test-model',
@@ -84,7 +84,7 @@ function isValidBaselineRequestPayload(body: unknown): boolean {
     typeof center['lat'] === 'number' &&
     typeof center['lon'] === 'number' &&
     typeof b['radius_m'] === 'number' &&
-    (b['tipo_poi'] === undefined || typeof b['tipo_poi'] === 'string')
+    (b['poi_type'] === undefined || typeof b['poi_type'] === 'string')
   );
 }
 
@@ -109,10 +109,10 @@ describe('ApiService', () => {
     await promise;
   });
 
-  it('analyze sends citta+zona when the area is in city/zone mode', async () => {
+  it('analyze sends city+zone when the area is in city/zone mode', async () => {
     const promise = api.analyze({ kind: 'zone', city: 'Roma', zone: 'Colosseo' });
     const req = http.expectOne('/analyze');
-    expect(req.request.body).toEqual({ citta: 'Roma', zona: 'Colosseo' });
+    expect(req.request.body).toEqual({ city: 'Roma', zone: 'Colosseo' });
     req.flush(resp);
     await promise;
   });
@@ -216,15 +216,15 @@ describe('ApiService', () => {
     expect(await promise).toEqual({ lat: 41.9, lon: 12.5 });
   });
 
-  it('poiNarrative: POST /analyze/poi with citta, zona, poi_id and context fingerprint (#242)', async () => {
+  it('poiNarrative: POST /analyze/poi with city, zone, poi_id and context fingerprint (#242)', async () => {
     const p = api.poiNarrative('Roma', 'Colosseo', 'node/1', 'h-ctx');
     const req = http.expectOne('/analyze/poi');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
-      citta: 'Roma',
-      zona: 'Colosseo',
+      city: 'Roma',
+      zone: 'Colosseo',
       poi_id: 'node/1',
-      contesto_hash: 'h-ctx',
+      context_hash: 'h-ctx',
     });
     req.flush(poiResp);
     await expect(p).resolves.toEqual(poiResp);
@@ -236,35 +236,35 @@ describe('ApiService', () => {
     await expect(p).rejects.toBeTruthy();
   });
 
-  it('zoneNarrative: POST /analyze/narrativa with citta, zona and context fingerprint (#259/#292)', async () => {
+  it('zoneNarrative: POST /analyze/narrative with city, zone and context fingerprint (#259/#292)', async () => {
     const p = api.zoneNarrative('Roma', 'Colosseo', 'h-ctx');
-    const req = http.expectOne('/analyze/narrativa');
+    const req = http.expectOne('/analyze/narrative');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ citta: 'Roma', zona: 'Colosseo', contesto_hash: 'h-ctx' });
+    expect(req.request.body).toEqual({ city: 'Roma', zone: 'Colosseo', context_hash: 'h-ctx' });
     req.flush(zoneNarrativeResp);
     await expect(p).resolves.toEqual(zoneNarrativeResp);
   });
 
-  it('zoneNarrative: includes domanda only if non-empty (it goes to phase 2, not phase 1)', async () => {
+  it('zoneNarrative: includes question only if non-empty (it goes to phase 2, not phase 1)', async () => {
     const p = api.zoneNarrative('Roma', 'Colosseo', 'h-ctx', '  di sera?  ');
-    const req = http.expectOne('/analyze/narrativa');
+    const req = http.expectOne('/analyze/narrative');
     expect(req.request.body).toEqual({
-      citta: 'Roma',
-      zona: 'Colosseo',
-      contesto_hash: 'h-ctx',
-      domanda: 'di sera?',
+      city: 'Roma',
+      zone: 'Colosseo',
+      context_hash: 'h-ctx',
+      question: 'di sera?',
     });
     req.flush(zoneNarrativeResp);
     await p;
   });
 
-  it('zoneNarrative: on error /analyze/narrativa rejects the Promise', async () => {
+  it('zoneNarrative: on error /analyze/narrative rejects the Promise', async () => {
     const p = api.zoneNarrative('Roma', 'Colosseo', 'h-ctx');
-    http.expectOne('/analyze/narrativa').flush('boom', { status: 409, statusText: 'Conflict' });
+    http.expectOne('/analyze/narrative').flush('boom', { status: 409, statusText: 'Conflict' });
     await expect(p).rejects.toBeTruthy();
   });
 
-  it('analyzeBaseline: POST /analyze/baseline with center, radius_m and optional tipo_poi', async () => {
+  it('analyzeBaseline: POST /analyze/baseline with center, radius_m and optional poi_type', async () => {
     const params: BaselineParams = {
       area: { kind: 'circle', center: { lat: 41.9, lon: 12.5 }, radiusM: 500 },
     };
@@ -276,7 +276,7 @@ describe('ApiService', () => {
     await p;
   });
 
-  it('analyzeBaseline: includes tipo_poi if present', async () => {
+  it('analyzeBaseline: includes poi_type if present', async () => {
     const params: BaselineParams = {
       area: { kind: 'circle', center: { lat: 41.9, lon: 12.5 }, radiusM: 500 },
       poiType: 'museo',
@@ -286,7 +286,7 @@ describe('ApiService', () => {
     expect(req.request.body).toEqual({
       center: { lat: 41.9, lon: 12.5 },
       radius_m: 500,
-      tipo_poi: 'museo',
+      poi_type: 'museo',
     });
     req.flush(resp);
     await p;
@@ -365,9 +365,9 @@ describe('ApiService', () => {
       await expect(p).rejects.toThrow(SHAPE_ERROR);
     });
 
-    it('analyze: a renamed key (zona_normalizzata) rejects', async () => {
-      const renamed: Record<string, unknown> = { ...resp, zona: 'Colosseo' };
-      delete renamed['zona_normalizzata'];
+    it('analyze: a renamed key (normalized_zone) rejects', async () => {
+      const renamed: Record<string, unknown> = { ...resp, zone: 'Colosseo' };
+      delete renamed['normalized_zone'];
       const p = api.analyze(circle);
       http.expectOne('/analyze').flush(renamed);
       await expect(p).rejects.toThrow(SHAPE_ERROR);

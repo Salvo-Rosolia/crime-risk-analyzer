@@ -3,8 +3,8 @@ import { HeaderControlsComponent } from './header-controls.component';
 import type { AnalyzeResponse, Confidence } from '@core/models/models';
 
 const data: AnalyzeResponse = {
-  citta: 'Roma',
-  zona_normalizzata: 'Colosseo',
+  city: 'Roma',
+  normalized_zone: 'Colosseo',
   poi: [
     {
       id: '1',
@@ -66,17 +66,17 @@ const data: AnalyzeResponse = {
       ],
     },
   ],
-  narrativa: '',
-  narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+  narrative: '',
+  narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
   confidence_summary: { verificato: 4, da_confermare: 1 },
   llm_used: '',
-  latenza_ms: 0,
+  latency_ms: 0,
   tokens_input: 0,
   tokens_output: 0,
   repro: { temperature: 0, seed: 0, prompt_hash: '' },
   cache_hit: false,
   fallback: false,
-  contesto_hash: 'h-ctx',
+  context_hash: 'h-ctx',
 };
 
 describe('HeaderControlsComponent', () => {

@@ -6,8 +6,8 @@ import { SOURCES_CHANGED_DURING_ANALYSIS } from '@core/state/transition';
 import type { AnalyzeResponse } from '@core/models/models';
 
 const dataWithRows: AnalyzeResponse = {
-  citta: 'Roma',
-  zona_normalizzata: 'Colosseo',
+  city: 'Roma',
+  normalized_zone: 'Colosseo',
   poi: [
     {
       id: '1',
@@ -43,17 +43,17 @@ const dataWithRows: AnalyzeResponse = {
       ],
     },
   ],
-  narrativa: '',
-  narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+  narrative: '',
+  narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
   confidence_summary: { verificato: 1, da_confermare: 0 },
   llm_used: '',
-  latenza_ms: 0,
+  latency_ms: 0,
   tokens_input: 0,
   tokens_output: 0,
   repro: { temperature: 0, seed: 0, prompt_hash: '' },
   cache_hit: false,
   fallback: false,
-  contesto_hash: 'h-ctx',
+  context_hash: 'h-ctx',
 };
 
 const poiTypesFixture = [
@@ -93,8 +93,8 @@ describe('BasePanelComponent', () => {
       poiTypes: jest.fn().mockResolvedValue(poiTypesFixture),
       uploadSources: jest.fn(),
       sourcesStatus: jest.fn().mockResolvedValue({
-        stato: 'default',
-        scade_tra_secondi: null,
+        status: 'default',
+        expires_in_seconds: null,
         set: null,
         source_set_id: 'default',
       }),
@@ -159,16 +159,16 @@ describe('BasePanelComponent', () => {
 
     describe('identity of the set carried by the list (#473)', () => {
       const CUSTOM = {
-        stato: 'attivo',
-        scade_tra_secondi: 900,
+        status: 'active',
+        expires_in_seconds: 900,
         source_set_id: 'custom-aaaaaaaaaaaaaaaa',
         set: {
           kind: 'custom',
-          classi: 2,
-          selettori_osm: 3,
-          versione_dati: null,
-          luoghi: [],
-          avvisi: [],
+          classes: 2,
+          osm_selectors: 3,
+          data_version: null,
+          places: [],
+          warnings: [],
         },
       };
       const settle = async (): Promise<void> => {

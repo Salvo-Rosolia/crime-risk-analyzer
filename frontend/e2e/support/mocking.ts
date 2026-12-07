@@ -42,13 +42,13 @@ export interface MockOpts {
    */
   poiNarrativeStatus?: number;
   /**
-   * Explicit response of `POST /analyze/narrativa` (#259 phase 2, #292): ZONE narrative
+   * Explicit response of `POST /analyze/narrative` (#259 phase 2, #292): ZONE narrative
    * generated in the background after phase 1 of `/analyze`. If omitted but `analyze` is provided, it is
-   * derived from there (same narrativa/narrativa_fonti/fallback/llm_used): the existing "happy" fixtures
+   * derived from there (same narrative/narrative_sources/fallback/llm_used): the existing "happy" fixtures
    * stay valid without having to duplicate them, as if the text had "already arrived" at phase 2.
    */
   zoneNarrative?: unknown;
-  /** HTTP status of the `/analyze/narrativa` response (default 200; 409 = context misaligned). */
+  /** HTTP status of the `/analyze/narrative` response (default 200; 409 = context misaligned). */
   zoneNarrativeStatus?: number;
 }
 
@@ -85,7 +85,7 @@ export async function mockApi(page: Page, opts: MockOpts = {}): Promise<SourcesM
     );
   }
 
-  // `/analyze/narrativa` (#259 phase 2, #292): same treatment as `/analyze/poi` above, with
+  // `/analyze/narrative` (#259 phase 2, #292): same treatment as `/analyze/poi` above, with
   // the default ECHO described on the `zoneNarrative` option.
   const analyzeObj = opts.analyze as Partial<AnalyzeResponse> | undefined;
   if (
@@ -93,23 +93,23 @@ export async function mockApi(page: Page, opts: MockOpts = {}): Promise<SourcesM
     opts.zoneNarrativeStatus !== undefined ||
     analyzeObj !== undefined
   ) {
-    await page.route('**/analyze/narrativa', (route) =>
+    await page.route('**/analyze/narrative', (route) =>
       route.fulfill({
         status: opts.zoneNarrativeStatus ?? 200,
         json:
           opts.zoneNarrative ??
           (analyzeObj
             ? {
-                narrativa: analyzeObj.narrativa ?? '',
-                narrativa_fonti: analyzeObj.narrativa_fonti ?? {
+                narrative: analyzeObj.narrative ?? '',
+                narrative_sources: analyzeObj.narrative_sources ?? {
                   overview: '',
-                  ontologia: '',
-                  contesto: '',
-                  speculativo: '',
+                  ontology: '',
+                  context: '',
+                  speculative: '',
                 },
                 tokens_input: analyzeObj.tokens_input ?? 0,
                 tokens_output: analyzeObj.tokens_output ?? 0,
-                latenza_ms: analyzeObj.latenza_ms ?? 0,
+                latency_ms: analyzeObj.latency_ms ?? 0,
                 repro: analyzeObj.repro ?? { temperature: 0, seed: 0, prompt_hash: '' },
                 fallback: analyzeObj.fallback ?? false,
                 llm_used: analyzeObj.llm_used ?? '',
@@ -138,8 +138,8 @@ export interface SourcesMock {
 }
 
 const DEFAULT_SOURCES: Readonly<SourcesStatus> = Object.freeze({
-  stato: 'default',
-  scade_tra_secondi: null,
+  status: 'default',
+  expires_in_seconds: null,
   set: null,
   source_set_id: 'default',
 });
@@ -149,16 +149,16 @@ const SET_IDS = { example: 'example', custom: 'custom-0123456789abcdef' } as con
 
 function activeSet(kind: 'example' | 'custom'): SourcesStatus {
   return {
-    stato: 'attivo',
+    status: 'active',
     source_set_id: SET_IDS[kind],
-    scade_tra_secondi: 900,
+    expires_in_seconds: 900,
     set: {
       kind,
-      classi: 7,
-      selettori_osm: 12,
-      versione_dati: '2024',
-      luoghi: ['Roma'],
-      avvisi: [],
+      classes: 7,
+      osm_selectors: 12,
+      data_version: '2024',
+      places: ['Roma'],
+      warnings: [],
     },
   };
 }
@@ -178,8 +178,8 @@ export async function mockSources(page: Page, opts: MockSourcesOpts = {}): Promi
           status: 422,
           json: {
             detail: {
-              errore: 'fonti_non_valide',
-              messaggio: 'i file caricati non sono validi: correggi e riprova',
+              error_code: 'invalid_sources',
+              message: 'i file caricati non sono validi: correggi e riprova',
               errors: opts.rejectUpload.errors,
               warnings: opts.rejectUpload.warnings ?? [],
             },
@@ -200,7 +200,7 @@ export async function mockSources(page: Page, opts: MockSourcesOpts = {}): Promi
     active: () => current,
     // Every element carries the id of the set served, as the backend does (#473).
     poiTypes: () =>
-      current.stato === 'attivo'
+      current.status === 'active'
         ? examplePoiTypes.map((t) => ({ ...t, source_set_id: current.source_set_id }))
         : poiTypes,
     restart: () => {

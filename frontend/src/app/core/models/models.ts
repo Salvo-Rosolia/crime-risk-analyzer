@@ -37,42 +37,42 @@ export interface OntologyItem {
 
 /** Match between a hazard and an ISTAT item (#345, D3): the item measures the risk exactly,
  * includes it together with others, or covers only a part of it. (Values come from the backend.) */
-export type IstatMatchKind = 'esatta' | 'piu_larga' | 'piu_stretta';
+export type IstatMatchKind = 'exact' | 'broader' | 'narrower';
 
 export interface IstatLink {
   hazard: string;
   hazard_label_it: string;
-  corrispondenza: IstatMatchKind;
+  match_kind: IstatMatchKind;
 }
 
 /** Values of an ISTAT item (or of the total) in the POI's place, already computed by the backend (#345). */
 export interface IstatRow {
-  luogo_codice: string;
-  luogo_nome: string;
-  luogo_breve: string;
-  luogo_tipo: 'comune' | 'provincia';
-  voce: string;
-  voce_label: string;
-  anno: number;
-  anno_confronto: number;
-  delitti: number | null;
-  delitti_confronto: number | null;
-  tasso: number | null;
-  /** ISTAT publishes "less than 0.1": `tasso` is null but the datum exists. */
-  tasso_sotto_soglia: boolean;
-  tasso_italia: number | null;
-  tasso_italia_sotto_soglia: boolean;
-  variazione_pct: number | null;
-  motivo_senza_variazione: string | null;
-  rottura_2016: boolean;
-  collegamenti: IstatLink[];
+  place_code: string;
+  place_name: string;
+  place_short: string;
+  place_type: 'municipality' | 'province';
+  item: string;
+  item_label: string;
+  year: number;
+  comparison_year: number;
+  offences: number | null;
+  comparison_offences: number | null;
+  rate: number | null;
+  /** ISTAT publishes "less than 0.1": `rate` is null but the datum exists. */
+  rate_below_threshold: boolean;
+  italy_rate: number | null;
+  italy_rate_below_threshold: boolean;
+  change_pct: number | null;
+  no_change_reason: string | null;
+  break_2016: boolean;
+  links: IstatLink[];
 }
 
-/** ISTAT data of a POI (#345/#346): `cornice` is the total of crimes of the place, `righe` the
+/** ISTAT data of a POI (#345/#346): `frame` is the total of crimes of the place, `rows` the
  * items linked to its hazards. The datum belongs to the municipality or province, never to the POI. */
 export interface IstatPoi {
-  cornice: IstatRow;
-  righe: IstatRow[];
+  frame: IstatRow;
+  rows: IstatRow[];
 }
 
 export interface Poi {
@@ -148,9 +148,9 @@ export interface Repro {
 
 export interface SourceProse {
   overview: string;
-  ontologia: string;
-  contesto: string;
-  speculativo: string;
+  ontology: string;
+  context: string;
+  speculative: string;
   /** Prose of the [ISTAT] block (#345). Optional: absent in responses without ISTAT data from
    * older backends and in existing fixtures. */
   istat?: string;
@@ -166,23 +166,23 @@ export interface GeoZone {
   bbox_max_lon: number;
 }
 
-/** Backend response: field names are the API contract (Italian), do not rename. */
+/** Backend response: field names are the API contract (English), do not rename. */
 export interface AnalyzeResponse {
-  citta: string;
-  zona_normalizzata: string;
+  city: string;
+  normalized_zone: string;
   poi: Poi[];
   risk_models: RiskModel[];
   /**
    * `null` if not yet generated (phase 1 of `/analyze`, #259/#292): it arrives later from
-   * `POST /analyze/narrativa`. Empty string in baseline or when the LLM failed (fallback).
+   * `POST /analyze/narrative`. Empty string in baseline or when the LLM failed (fallback).
    */
-  narrativa: string | null;
+  narrative: string | null;
   /** Narrative prose split by source (display, additive; empty in baseline/fallback/awaiting
    * phase 2). */
-  narrativa_fonti: SourceProse;
+  narrative_sources: SourceProse;
   confidence_summary: ConfidenceSummary;
   llm_used: string;
-  latenza_ms: number;
+  latency_ms: number;
   /** Billed input tokens (0 in baseline/fallback). */
   tokens_input: number;
   /** Generated output tokens (0 in baseline/fallback). */
@@ -196,57 +196,57 @@ export interface AnalyzeResponse {
    * backend answers 409 if the context it would use is not this one. It guarantees that a point's
    * narrative is born on the context shown, not on a different rebuilt one.
    */
-  contesto_hash: string;
+  context_hash: string;
   /** Geocoded zone (#260). Always sent by the backend; optional here only for older fixtures. */
-  zona_geo?: GeoZone;
+  zone_geo?: GeoZone;
   /** Explicit explanation when `poi` is empty and no narrative covers the case (#260). */
-  messaggio?: string | null;
+  message?: string | null;
 }
 
 /** Response of `POST /analyze/poi` (#197): narrative of the single selected POI. */
 export interface PoiNarrativeResponse {
   poi_id: string;
-  narrativa: string;
-  narrativa_fonti: SourceProse;
+  narrative: string;
+  narrative_sources: SourceProse;
   /** Risks of the requested POI ONLY (a single entry), for the citations in the panel. */
   risk_models: RiskModel[];
   tokens_input: number;
   tokens_output: number;
-  latenza_ms: number;
+  latency_ms: number;
   repro: Repro;
-  /** True if the LLM failed: structured data only, empty `narrativa`. */
+  /** True if the LLM failed: structured data only, empty `narrative`. */
   fallback: boolean;
   /** True if the prompt contained ISTAT data (#345); absent = false. */
-  istat_attivo?: boolean;
+  istat_enabled?: boolean;
   /** Extraction date of the ISTAT data used (#345); `null` if not active. */
-  istat_versione_dati?: string | null;
+  istat_data_version?: string | null;
   /** Sentences removed by the figures check (#345). */
-  istat_frasi_scartate?: number;
+  istat_discarded_sentences?: number;
 }
 
 /**
- * Response of `POST /analyze/narrativa` (#259 phase 2, #292): ZONE narrative generated in the
- * background after `/analyze` has already answered with `narrativa: null`. Twin of
+ * Response of `POST /analyze/narrative` (#259 phase 2, #292): ZONE narrative generated in the
+ * background after `/analyze` has already answered with `narrative: null`. Twin of
  * `PoiNarrativeResponse` without `poi_id`/`risk_models`: the zone risks are already in phase 1
  * (`AnalyzeResponse.risk_models`), only the text arrives here.
  */
 export interface ZoneNarrativeResponse {
-  narrativa: string;
-  narrativa_fonti: SourceProse;
+  narrative: string;
+  narrative_sources: SourceProse;
   tokens_input: number;
   tokens_output: number;
-  latenza_ms: number;
+  latency_ms: number;
   repro: Repro;
-  /** True if the LLM failed: empty `narrativa`. */
+  /** True if the LLM failed: empty `narrative`. */
   fallback: boolean;
   /** Model that wrote the narrative (phase 2, #292). */
   llm_used: string;
   /** True if the prompt contained ISTAT data (#345); absent = false. */
-  istat_attivo?: boolean;
+  istat_enabled?: boolean;
   /** Extraction date of the ISTAT data used (#345); `null` if not active. */
-  istat_versione_dati?: string | null;
+  istat_data_version?: string | null;
   /** Sentences removed by the figures check (#345). */
-  istat_frasi_scartate?: number;
+  istat_discarded_sentences?: number;
 }
 
 /**
@@ -301,7 +301,7 @@ export type Mode = 'full' | 'base';
 export interface LastQuery {
   area: SearchArea;
   /**
-   * Labels for /analyze/poi and /analyze/narrativa. In circle mode they are the reverse geocode
+   * Labels for /analyze/poi and /analyze/narrative. In circle mode they are the reverse geocode
    * of the center (the backend resolves them itself, the client has no name to propose). In
    * city/zone mode they are exactly what was typed — same value as `area.city`/`area.zone`, not
    * a reverse geocode — because the backend, in that mode, reports in the response the user's
@@ -345,7 +345,7 @@ export interface AppState {
   poiNarrativeError: string | null;
   /**
    * ZONE narrative (phase 2, #259/#292) loading in the background after `/analyze` has already
-   * answered with `narrativa: null`. Cleared by every new ANALYZE (new context in flight).
+   * answered with `narrative: null`. Cleared by every new ANALYZE (new context in flight).
    */
   zoneNarrativeLoading: boolean;
   /** Error message of the last failed ZONE narrative generation (#292). */
@@ -421,17 +421,17 @@ export interface SourceProblem {
 /** Summary of the active set; `kind` tells "Example" from "Custom". */
 export interface SourceSetSummary {
   kind: 'example' | 'custom';
-  classi: number;
-  selettori_osm: number;
-  versione_dati: string | null;
-  luoghi: string[];
-  avvisi: SourceProblem[];
+  classes: number;
+  osm_selectors: number;
+  data_version: string | null;
+  places: string[];
+  warnings: SourceProblem[];
 }
 
 /** Response of all `/sources` routes (session state). */
 export interface SourcesStatus {
-  stato: 'default' | 'attivo' | 'scaduto';
-  scade_tra_secondi: number | null;
+  status: 'default' | 'active' | 'expired';
+  expires_in_seconds: number | null;
   set: SourceSetSummary | null;
   /** Identity of the set the server serves: `default`, `example` or `custom-<hex>`; `default` also when expired (#473). */
   source_set_id: string;

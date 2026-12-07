@@ -2,8 +2,8 @@ import { initialState, SOURCES_CHANGED_DURING_ANALYSIS, transition } from '@core
 import { AnalyzeResponse, AppState, PoiNarrative } from '@core/models/models';
 
 const data: AnalyzeResponse = {
-  citta: 'Roma',
-  zona_normalizzata: 'Colosseo',
+  city: 'Roma',
+  normalized_zone: 'Colosseo',
   poi: [
     {
       id: '1',
@@ -29,17 +29,17 @@ const data: AnalyzeResponse = {
     },
   ],
   risk_models: [],
-  narrativa: '',
-  narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+  narrative: '',
+  narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
   confidence_summary: { verificato: 1, da_confermare: 1 },
   llm_used: 'test-model',
-  latenza_ms: 0,
+  latency_ms: 0,
   tokens_input: 0,
   tokens_output: 0,
   repro: { temperature: 0.2, seed: 0, prompt_hash: 'x' },
   cache_hit: false,
   fallback: false,
-  contesto_hash: 'h-ctx',
+  context_hash: 'h-ctx',
 };
 
 describe('transition (FSM)', () => {
@@ -75,11 +75,11 @@ describe('transition (FSM)', () => {
     expect(s.lastQuery).toEqual(withPreviousQuery.lastQuery);
   });
 
-  it('LOAD_SUCCESS (full) populates lastQuery from center/radiusM/question of the action + citta/zona_normalizzata of the response (#318)', () => {
+  it('LOAD_SUCCESS (full) populates lastQuery from center/radiusM/question of the action + city/normalized_zone of the response (#318)', () => {
     const dataWithResolvedLabels: AnalyzeResponse = {
       ...data,
-      citta: 'Roma',
-      zona_normalizzata: 'Trastevere',
+      city: 'Roma',
+      normalized_zone: 'Trastevere',
     };
     const s = transition(initialState, {
       type: 'LOAD_SUCCESS',
@@ -128,7 +128,7 @@ describe('transition (FSM)', () => {
   });
 
   it('LOAD_SUCCESS base pipeline does NOT overwrite a pre-existing fullData (the two fields stay independent)', () => {
-    const fullResult: AnalyzeResponse = { ...data, citta: 'Milano' };
+    const fullResult: AnalyzeResponse = { ...data, city: 'Milano' };
     const loadingBase: AppState = {
       ...initialState,
       screen: 'LOADING',
@@ -356,7 +356,7 @@ describe('transition (FSM)', () => {
   describe('POI narrative (#197)', () => {
     const cachedNarrative: PoiNarrative = {
       narrative: 'testo',
-      sources: { overview: '', ontologia: 'testo', contesto: '', speculativo: '' },
+      sources: { overview: '', ontology: 'testo', context: '', speculative: '' },
       riskModels: [],
       fallback: false,
     };
@@ -511,7 +511,7 @@ describe('transition (FSM)', () => {
       expect(s.zoneNarrativeError).toBeNull();
     });
 
-    it('ZONE_NARRATIVE_SUCCESS updates ONLY narrativa/narrativa_fonti/fallback/llm_used of fullData, without changing screen', () => {
+    it('ZONE_NARRATIVE_SUCCESS updates ONLY narrative/narrative_sources/fallback/llm_used of fullData, without changing screen', () => {
       const results: AppState = {
         ...initialState,
         screen: 'RESULTS',
@@ -523,16 +523,16 @@ describe('transition (FSM)', () => {
         narrative: 'narrativa di zona generata',
         narrativeSources: {
           overview: 'narrativa di zona generata',
-          ontologia: 'x',
-          contesto: 'y',
-          speculativo: 'z',
+          ontology: 'x',
+          context: 'y',
+          speculative: 'z',
         },
         fallback: false,
         llmUsed: 'llama-3.3-70b-versatile',
       });
       expect(s.screen).toBe('RESULTS');
-      expect(s.fullData?.narrativa).toBe('narrativa di zona generata');
-      expect(s.fullData?.narrativa_fonti.ontologia).toBe('x');
+      expect(s.fullData?.narrative).toBe('narrativa di zona generata');
+      expect(s.fullData?.narrative_sources.ontology).toBe('x');
       expect(s.fullData?.fallback).toBe(false);
       // Different from the phase 1 placeholder (`data.llm_used = 'test-model'`): proves that the value
       // really reflects who wrote the narrative, it did not stay the phase 1 one.
@@ -547,7 +547,7 @@ describe('transition (FSM)', () => {
       const s = transition(initialState, {
         type: 'ZONE_NARRATIVE_SUCCESS',
         narrative: 'x',
-        narrativeSources: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+        narrativeSources: { overview: '', ontology: '', context: '', speculative: '' },
         fallback: false,
         llmUsed: 'llama-3.3-70b-versatile',
       });
@@ -557,13 +557,13 @@ describe('transition (FSM)', () => {
     it('ZONE_NARRATIVE_ERROR keeps the narrative already shown', () => {
       const before: AppState = {
         ...initialState,
-        fullData: { ...data, narrativa: 'narrativa già mostrata' },
+        fullData: { ...data, narrative: 'narrativa già mostrata' },
         zoneNarrativeLoading: true,
       };
       const s = transition(before, { type: 'ZONE_NARRATIVE_ERROR', message: 'boom' });
       expect(s.zoneNarrativeError).toBe('boom');
       expect(s.zoneNarrativeLoading).toBe(false);
-      expect(s.fullData?.narrativa).toBe('narrativa già mostrata');
+      expect(s.fullData?.narrative).toBe('narrativa già mostrata');
     });
 
     it('ANALYZE invalidates the in-flight zone narrative: the context has changed', () => {

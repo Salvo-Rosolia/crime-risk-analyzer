@@ -541,8 +541,8 @@ describe('DetailPanelComponent', () => {
 
   it('#346: orders the group risks with the ISTAT datum and shows the note with place and year', () => {
     const data = istatPoi(
-      istatRow('LOW', ['h-b'], { tasso: 50 }),
-      istatRow('HIGH', ['h-c'], { tasso: 300 }),
+      istatRow('LOW', ['h-b'], { rate: 50 }),
+      istatRow('HIGH', ['h-c'], { rate: 300 }),
     );
     setup(makePoi({ istat: data }), ontoModels);
     expect(labels()).toEqual(['H-C', 'H-B', 'H-A']);
@@ -562,7 +562,7 @@ describe('DetailPanelComponent', () => {
   });
 
   it('#346: note only on the groups that have at least one risk with data', () => {
-    setup(makePoi({ istat: istatPoi(istatRow('HIGH', ['h-onto'], { tasso: 300 })) }), riskModels);
+    setup(makePoi({ istat: istatPoi(istatRow('HIGH', ['h-onto'], { rate: 300 })) }), riskModels);
     const groups = Array.from(
       fixture.nativeElement.querySelectorAll('.cra-source-group') as NodeListOf<HTMLElement>,
     );
@@ -574,7 +574,7 @@ describe('DetailPanelComponent', () => {
   it('#346 (O9): mixed group (data + no data) shows "Dato ISTAT assente o troppo esiguo" between two distinct lists, the tail in arrival order', () => {
     // Only h-c has an ISTAT item: h-a and h-b stay "without data", in the order in which they arrive
     // from ontoModels (h-a before h-b).
-    setup(makePoi({ istat: istatPoi(istatRow('HIGH', ['h-c'], { tasso: 300 })) }), ontoModels);
+    setup(makePoi({ istat: istatPoi(istatRow('HIGH', ['h-c'], { rate: 300 })) }), ontoModels);
 
     const lists = factorLists();
     expect(lists.length).toBe(2);
@@ -592,9 +592,9 @@ describe('DetailPanelComponent', () => {
     setup(
       makePoi({
         istat: istatPoi(
-          istatRow('A', ['h-a'], { tasso: 50 }),
-          istatRow('B', ['h-b'], { tasso: 80 }),
-          istatRow('C', ['h-c'], { tasso: 300 }),
+          istatRow('A', ['h-a'], { rate: 50 }),
+          istatRow('B', ['h-b'], { rate: 80 }),
+          istatRow('C', ['h-c'], { rate: 300 }),
         ),
       }),
       ontoModels,
@@ -621,12 +621,12 @@ describe('DetailPanelComponent', () => {
   it('#347: full row — whole indicator text, decorative arrow', () => {
     const data = istatPoi(
       istatRow('THEFT', ['h-c'], {
-        voce_label: 'furti',
-        delitti: 134169,
-        delitti_confronto: 22,
-        tasso: 4876.4,
-        tasso_italia: 1673.26,
-        variazione_pct: 2114,
+        item_label: 'furti',
+        offences: 134169,
+        comparison_offences: 22,
+        rate: 4876.4,
+        italy_rate: 1673.26,
+        change_pct: 2114,
       }),
     );
     setup(makePoi({ istat: data }), ontoModels);
@@ -640,7 +640,7 @@ describe('DetailPanelComponent', () => {
   });
 
   it('#347 (a11y): in the DOM the badge comes right after the label and before the indicator; the tail has the same structure without an indicator', () => {
-    setup(makePoi({ istat: istatPoi(istatRow('HIGH', ['h-c'], { tasso: 300 })) }), ontoModels);
+    setup(makePoi({ istat: istatPoi(istatRow('HIGH', ['h-c'], { rate: 300 })) }), ontoModels);
 
     const [ranked, tail] = factorLists();
     expect(rowStructure(ranked.querySelector('.cra-factor-row')!)).toEqual([
@@ -656,10 +656,10 @@ describe('DetailPanelComponent', () => {
   it('#347: two risks on the same ISTAT item → the first full, the second "stessa voce ISTAT: …"', () => {
     const data = istatPoi(
       istatRow('DAMAGE', ['h-a', 'h-b'], {
-        voce_label: 'danneggiamenti',
-        collegamenti: [
-          { hazard: 'h-a', hazard_label_it: 'A', corrispondenza: 'esatta' },
-          { hazard: 'h-b', hazard_label_it: 'B', corrispondenza: 'piu_larga' },
+        item_label: 'danneggiamenti',
+        links: [
+          { hazard: 'h-a', hazard_label_it: 'A', match_kind: 'exact' },
+          { hazard: 'h-b', hazard_label_it: 'B', match_kind: 'broader' },
         ],
       }),
     );
@@ -676,8 +676,8 @@ describe('DetailPanelComponent', () => {
 
   it('#347: istat present but no risk with weight (all items under 20 crimes) → no indicator, note or tail', () => {
     const data = istatPoi(
-      istatRow('A', ['h-a'], { delitti: 19 }),
-      istatRow('C', ['h-c'], { delitti: 3 }),
+      istatRow('A', ['h-a'], { offences: 19 }),
+      istatRow('C', ['h-c'], { offences: 3 }),
     );
     setup(makePoi({ istat: data }), ontoModels);
 

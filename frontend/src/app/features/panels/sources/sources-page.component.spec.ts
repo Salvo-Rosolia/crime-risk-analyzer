@@ -5,11 +5,11 @@ import { SourcesBusy, SourcesReport, SourcesStore } from '@core/state/sources.st
 import type { SourceProblem, SourcesStatus } from '@core/models/models';
 import { SourcesPageComponent } from './sources-page.component';
 
-const status = (kind: 'example' | 'custom', avvisi: SourceProblem[] = []): SourcesStatus => ({
-  stato: 'attivo',
+const status = (kind: 'example' | 'custom', warnings: SourceProblem[] = []): SourcesStatus => ({
+  status: 'active',
   source_set_id: kind === 'example' ? 'example' : 'custom-aaaaaaaaaaaaaaaa',
-  scade_tra_secondi: 900,
-  set: { kind, classi: 7, selettori_osm: 12, versione_dati: '2024', luoghi: ['Roma'], avvisi },
+  expires_in_seconds: 900,
+  set: { kind, classes: 7, osm_selectors: 12, data_version: '2024', places: ['Roma'], warnings },
 });
 
 describe('SourcesPageComponent', () => {
@@ -55,7 +55,7 @@ describe('SourcesPageComponent', () => {
                 ? { label: 'Personalizzate', kind: 'custom' }
                 : { label: 'Predefinite', kind: 'default' },
             ),
-            activeWarnings: computed(() => current()?.set?.avvisi ?? []),
+            activeWarnings: computed(() => current()?.set?.warnings ?? []),
             upload,
             useExample,
             reset,
@@ -157,9 +157,9 @@ describe('SourcesPageComponent', () => {
   it('with mass vocabulary errors it suggests the Impostazioni avanzate without hiding the errors', () => {
     report.set({
       errors: [
-        { code: 'ontologia_senza_restrizioni', file: 'ontology', message: 'nessuna', line: null },
+        { code: 'ontology_without_restrictions', file: 'ontology', message: 'nessuna', line: null },
         ...[2, 3, 4].map((line) => ({
-          code: 'classe_assente_dall_ontologia',
+          code: 'class_missing_from_ontology',
           file: 'osm_table' as const,
           message: `la classe ${line} non esiste`,
           line,
@@ -176,7 +176,7 @@ describe('SourcesPageComponent', () => {
 
   it('an error of another kind does not show the vocabulary hint', () => {
     report.set({
-      errors: [{ code: 'colonna_mancante', file: 'data', message: 'manca anno', line: 1 }],
+      errors: [{ code: 'missing_column', file: 'data', message: 'manca anno', line: 1 }],
       warnings: [],
     });
     fixture.detectChanges();
@@ -187,7 +187,7 @@ describe('SourcesPageComponent', () => {
     const dump =
       "ontologia non leggibile come turtle: at line 2 of <>: Bad syntax (Keyword 'this' was ancient N3.) at ^ in:\n\"b'@prefix : <x> .\\n '^b'this is not turtle ;;;\\n'\"";
     report.set({
-      errors: [{ code: 'ontologia_illeggibile', file: 'ontology', message: dump, line: null }],
+      errors: [{ code: 'unreadable_ontology', file: 'ontology', message: dump, line: null }],
       warnings: [],
     });
     fixture.detectChanges();

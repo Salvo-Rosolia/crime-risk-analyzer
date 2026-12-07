@@ -8,28 +8,28 @@ import type { AnalyzeResponse, ZoneNarrativeResponse } from '../src/app/core/mod
 
 /**
  * ZONE narrative generated in two phases (#259, #292): `/analyze` answers IMMEDIATELY with map/POIs/
- * risks/Copertura badge and `narrativa: null`; the text arrives shortly after from a separate call
- * to `/analyze/narrativa`. On top of the same `analyze.happy.json` fixture of `results.spec.ts`, with
- * `narrativa`/`narrativa_fonti` cleared to faithfully represent phase 1: phase 2 uses a
+ * risks/Copertura badge and `narrative: null`; the text arrives shortly after from a separate call
+ * to `/analyze/narrative`. On top of the same `analyze.happy.json` fixture of `results.spec.ts`, with
+ * `narrative`/`narrative_sources` cleared to faithfully represent phase 1: phase 2 uses a
  * DISTINCT fixture (`analyze.narrative.json`) on purpose, so an assertion on the final text proves
  * that it really arrived from the second call, not that it was already there from the first.
  */
 const fastAnalyze: AnalyzeResponse = {
   ...(analyzeFixture as AnalyzeResponse),
-  narrativa: null,
-  narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+  narrative: null,
+  narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
 };
 const zoneNarrative = zoneNarrativeFixture as ZoneNarrativeResponse;
 
 test.describe('ZONE narrative in two phases (#259, #292)', () => {
-  test('ACCEPTANCE: map/POIs/risks are immediately visible with narrativa=null, the text arrives shortly after from phase 2', async ({
+  test('ACCEPTANCE: map/POIs/risks are immediately visible with narrative=null, the text arrives shortly after from phase 2', async ({
     page,
   }) => {
     await mockApi(page, { analyze: fastAnalyze });
     // Overrides the zone route with an artificial delay (#292): it makes observable the
     // window in which the narrative is still null, without relying on the implicit timing of the mock.
-    await page.unroute('**/analyze/narrativa');
-    await page.route('**/analyze/narrativa', async (route) => {
+    await page.unroute('**/analyze/narrative');
+    await page.route('**/analyze/narrative', async (route) => {
       await new Promise((r) => setTimeout(r, 300));
       await route.fulfill({ json: zoneNarrative });
     });
@@ -49,7 +49,7 @@ test.describe('ZONE narrative in two phases (#259, #292)', () => {
     await expect(S.narrativeError(page)).toHaveCount(0);
 
     // Phase 2 resolved: the text arrives, the loading indicator disappears.
-    await expect(S.narrativeLead(page)).toHaveText(zoneNarrative.narrativa_fonti.overview);
+    await expect(S.narrativeLead(page)).toHaveText(zoneNarrative.narrative_sources.overview);
     await expect(S.narrativeLoading(page)).toHaveCount(0);
   });
 
@@ -59,7 +59,7 @@ test.describe('ZONE narrative in two phases (#259, #292)', () => {
     await mockApi(page, { analyze: fastAnalyze, zoneNarrative });
 
     const [request] = await Promise.all([
-      page.waitForRequest((r) => r.url().endsWith('/analyze/narrativa') && r.method() === 'POST'),
+      page.waitForRequest((r) => r.url().endsWith('/analyze/narrative') && r.method() === 'POST'),
       (async () => {
         await page.goto('/');
         await drawSearchCircle(page);
@@ -68,9 +68,9 @@ test.describe('ZONE narrative in two phases (#259, #292)', () => {
     ]);
 
     expect(request.postDataJSON()).toEqual({
-      citta: fastAnalyze.citta,
-      zona: fastAnalyze.zona_normalizzata,
-      contesto_hash: fastAnalyze.contesto_hash,
+      city: fastAnalyze.city,
+      zone: fastAnalyze.normalized_zone,
+      context_hash: fastAnalyze.context_hash,
     });
   });
 
@@ -79,14 +79,14 @@ test.describe('ZONE narrative in two phases (#259, #292)', () => {
   }) => {
     const withIstat: ZoneNarrativeResponse = {
       ...zoneNarrative,
-      narrativa_fonti: {
-        ...zoneNarrative.narrativa_fonti,
+      narrative_sources: {
+        ...zoneNarrative.narrative_sources,
         istat:
           'I furti nel Comune di Roma sono 134.169 nel 2024 (fonte ISTAT, Comune di Roma, 2024).',
       },
-      istat_attivo: true,
-      istat_versione_dati: '2026-10-06',
-      istat_frasi_scartate: 0,
+      istat_enabled: true,
+      istat_data_version: '2026-10-06',
+      istat_discarded_sentences: 0,
     };
     await mockApi(page, { analyze: fastAnalyze, zoneNarrative: withIstat });
     await page.goto('/');

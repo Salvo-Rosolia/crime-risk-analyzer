@@ -166,8 +166,8 @@ export const S = {
    * OUTSIDE the collapsible body (`@if (open())`) — by construction it stays in the DOM both collapsed
    * and expanded (`narrative-sheet.component.ts`, class comment). */
   narrativeBanner: (p: Page): Locator => p.locator('cra-narrative-sheet .cra-hallucination-banner'),
-  /** Narrative bottom sheet: discursive paragraph (`.cra-narr-lead`) — shows `narrativa_fonti.overview`
-   * when present, otherwise the legacy flat `narrativa()` only if there are no per-source tabs
+  /** Narrative bottom sheet: discursive paragraph (`.cra-narr-lead`) — shows `narrative_sources.overview`
+   * when present, otherwise the legacy flat `narrative()` only if there are no per-source tabs
    * (`leadText`, `narrative-sheet.component.ts`). Absent in BASE State by construction (the
    * panel does not mount `cra-narrative-sheet`). */
   narrativeLead: (p: Page): Locator => p.locator('cra-narrative-sheet .cra-narr-lead'),

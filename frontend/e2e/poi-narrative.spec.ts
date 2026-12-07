@@ -32,23 +32,23 @@ test.describe('POI-specific narrative (#197)', () => {
     await gotoResults(page, { poiNarrative });
 
     // In RESULTS the panel shows the ZONE narrative.
-    await expect(S.narrativeLead(page)).toHaveText(analyze.narrativa_fonti.overview);
+    await expect(S.narrativeLead(page)).toHaveText(analyze.narrative_sources.overview);
 
     await S.poiCards(page).nth(0).click();
 
     // In DETAIL the same area shows the POINT narrative, regenerated for the selection,
     // and the heading declares the scope instead of passing it off as a zone narrative.
     await expect(S.detailPanel(page)).toBeVisible();
-    await expect(S.narrativeLead(page)).toHaveText(poiNarrative.narrativa_fonti.overview);
+    await expect(S.narrativeLead(page)).toHaveText(poiNarrative.narrative_sources.overview);
     await expect(S.narrativeHeader(page)).toContainText(analyze.poi[0].name);
 
     // The POI's per-source prose feeds the tabs like the zone one.
     await expect(S.narrativeTabPanels(page).first()).toContainText(
-      poiNarrative.narrativa_fonti.ontologia,
+      poiNarrative.narrative_sources.ontology,
     );
 
     await S.detailBack(page).click();
-    await expect(S.narrativeLead(page)).toHaveText(analyze.narrativa_fonti.overview);
+    await expect(S.narrativeLead(page)).toHaveText(analyze.narrative_sources.overview);
   });
 
   test('the POI narrative is requested from the backend with the point id and the context fingerprint', async ({
@@ -64,10 +64,10 @@ test.describe('POI-specific narrative (#197)', () => {
     // The fingerprint is the one received from the zone analysis, sent back verbatim (#242): the backend
     // compares it with the context it would use, so the narrative cannot be born on another neighborhood.
     expect(request.postDataJSON()).toEqual({
-      citta: analyze.citta,
-      zona: analyze.zona_normalizzata,
+      city: analyze.city,
+      zone: analyze.normalized_zone,
       poi_id: analyze.poi[0].id,
-      contesto_hash: analyze.contesto_hash,
+      context_hash: analyze.context_hash,
     });
   });
 
@@ -79,10 +79,10 @@ test.describe('POI-specific narrative (#197)', () => {
     });
 
     await S.poiCards(page).nth(0).click();
-    await expect(S.narrativeLead(page)).toHaveText(poiNarrative.narrativa_fonti.overview);
+    await expect(S.narrativeLead(page)).toHaveText(poiNarrative.narrative_sources.overview);
     await S.detailBack(page).click();
     await S.poiCards(page).nth(0).click();
-    await expect(S.narrativeLead(page)).toHaveText(poiNarrative.narrativa_fonti.overview);
+    await expect(S.narrativeLead(page)).toHaveText(poiNarrative.narrative_sources.overview);
 
     expect(calls).toBe(1);
   });
@@ -90,7 +90,7 @@ test.describe('POI-specific narrative (#197)', () => {
   test('«Rigenera» in Detail view requests a new narrative for THAT point', async ({ page }) => {
     await gotoResults(page, { poiNarrative });
     await S.poiCards(page).nth(0).click();
-    await expect(S.narrativeLead(page)).toHaveText(poiNarrative.narrativa_fonti.overview);
+    await expect(S.narrativeLead(page)).toHaveText(poiNarrative.narrative_sources.overview);
 
     const [request] = await Promise.all([
       page.waitForRequest((r) => r.url().endsWith('/analyze/poi') && r.method() === 'POST'),
@@ -107,14 +107,14 @@ test.describe('POI-specific narrative (#197)', () => {
     await gotoResults(page, {
       poiNarrativeStatus: 404,
       poiNarrative: {
-        detail: { errore: 'poi_non_nel_contesto', messaggio: 'rilancia l’analisi di zona' },
+        detail: { error_code: 'poi_not_in_context', message: 'rilancia l’analisi di zona' },
       },
     });
 
     await S.poiCards(page).nth(0).click();
 
     await expect(S.narrativeError(page)).toContainText('rilancia l’analisi di zona');
-    await expect(S.narrativeLead(page)).toHaveText(analyze.narrativa_fonti.overview);
+    await expect(S.narrativeLead(page)).toHaveText(analyze.narrative_sources.overview);
   });
 
   test('a 409 of misaligned context is shown in the panel without losing the zone narrative', async ({
@@ -124,8 +124,8 @@ test.describe('POI-specific narrative (#197)', () => {
       poiNarrativeStatus: 409,
       poiNarrative: {
         detail: {
-          errore: 'contesto_disallineato',
-          messaggio: 'il contesto della zona è cambiato: rilancia l’analisi di zona',
+          error_code: 'context_mismatch',
+          message: 'il contesto della zona è cambiato: rilancia l’analisi di zona',
         },
       },
     });
@@ -135,6 +135,6 @@ test.describe('POI-specific narrative (#197)', () => {
     // The point narrative does not arrive: in its place the panel declares the conflict and the
     // ZONE narrative stays readable, instead of being replaced by unverified prose.
     await expect(S.narrativeError(page)).toContainText('rilancia l’analisi di zona');
-    await expect(S.narrativeLead(page)).toHaveText(analyze.narrativa_fonti.overview);
+    await expect(S.narrativeLead(page)).toHaveText(analyze.narrative_sources.overview);
   });
 });

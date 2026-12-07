@@ -20,14 +20,14 @@ import {
 } from '@core/models/models';
 
 /**
- * Serializes the area into the body expected by the backend (whose field names are Italian: the
- * API contract). The one place where the shape is decided: `/analyze` and `/analyze/baseline`
+ * Serializes the area into the body expected by the backend. Field names are the API contract (the
+ * same English names as the model). The one place where the shape is decided: `/analyze` and `/analyze/baseline`
  * share the same area contract, and two copies would diverge as soon as one is touched.
  */
 function areaBody(area: SearchArea): Record<string, unknown> {
   return area.kind === 'circle'
     ? { center: area.center, radius_m: area.radiusM }
-    : { citta: area.city, zona: area.zone };
+    : { city: area.city, zone: area.zone };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -97,7 +97,7 @@ export class ApiService {
 
   analyzeBaseline(params: BaselineParams): Promise<AnalyzeResponse> {
     const body: Record<string, unknown> = { ...areaBody(params.area) };
-    if (params.poiType) body['tipo_poi'] = params.poiType;
+    if (params.poiType) body['poi_type'] = params.poiType;
     return firstValueFrom(this.http.post<unknown>('/analyze/baseline', body)).then((res) =>
       expectShape(res, isAnalyzeResponse),
     );
@@ -123,16 +123,16 @@ export class ApiService {
   ): Promise<PoiNarrativeResponse> {
     return firstValueFrom(
       this.http.post<PoiNarrativeResponse>('/analyze/poi', {
-        citta: city,
-        zona: zone,
+        city,
+        zone,
         poi_id: poiId,
-        contesto_hash: contextHash,
+        context_hash: contextHash,
       }),
     );
   }
 
   /**
-   * ZONE narrative in phase 2 (`POST /analyze/narrativa`, #259/#292): phase 1 of `/analyze`
+   * ZONE narrative in phase 2 (`POST /analyze/narrative`, #259/#292): phase 1 of `/analyze`
    * no longer calls the LLM, so `question` goes here — sending it to phase 1 would have no
    * effect, the backend would silently ignore it. `contextHash` is the fingerprint received from
    * phase 1, sent back verbatim (#242): the backend compares it, never uses it to build the prompt.
@@ -143,14 +143,14 @@ export class ApiService {
     contextHash: string,
     question: string | null = null,
   ): Promise<ZoneNarrativeResponse> {
-    const payload: { citta: string; zona: string; domanda?: string; contesto_hash: string } = {
-      citta: city,
-      zona: zone,
-      contesto_hash: contextHash,
+    const payload: { city: string; zone: string; question?: string; context_hash: string } = {
+      city,
+      zone,
+      context_hash: contextHash,
     };
-    if (question && question.trim()) payload.domanda = question.trim();
+    if (question && question.trim()) payload.question = question.trim();
 
-    return firstValueFrom(this.http.post<ZoneNarrativeResponse>('/analyze/narrativa', payload));
+    return firstValueFrom(this.http.post<ZoneNarrativeResponse>('/analyze/narrative', payload));
   }
 
   /** State of the session's sources (`GET /sources`): default, active or expired. */

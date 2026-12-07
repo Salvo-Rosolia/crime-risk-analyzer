@@ -31,9 +31,9 @@ test('rejected upload: the errors appear under the file and the sources do not c
     sources: {
       rejectUpload: {
         errors: [
-          { code: 'colonna_mancante', file: 'data', message: 'Manca la colonna anno', line: 1 },
+          { code: 'missing_column', file: 'data', message: 'Manca la colonna anno', line: 1 },
         ],
-        warnings: [{ code: 'riga_vuota', file: 'osm_table', message: 'Riga vuota', line: 3 }],
+        warnings: [{ code: 'malformed_row', file: 'osm_table', message: 'Riga vuota', line: 3 }],
       },
     },
   });

@@ -28,16 +28,16 @@ import type { AnalyzeResponse, SourcesStatus } from '@core/models/models';
 import { App } from './app';
 
 const EXAMPLE: SourcesStatus = {
-  stato: 'attivo',
+  status: 'active',
   source_set_id: 'example',
-  scade_tra_secondi: 900,
+  expires_in_seconds: 900,
   set: {
     kind: 'example',
-    classi: 3,
-    selettori_osm: 5,
-    versione_dati: null,
-    luoghi: [],
-    avvisi: [],
+    classes: 3,
+    osm_selectors: 5,
+    data_version: null,
+    places: [],
+    warnings: [],
   },
 };
 
@@ -51,8 +51,8 @@ describe('App shell - sources (#419)', () => {
       sourcesStatus: jest.fn().mockResolvedValue(EXAMPLE),
       useExampleSources: jest.fn().mockResolvedValue(EXAMPLE),
       resetSources: jest.fn().mockResolvedValue({
-        stato: 'default',
-        scade_tra_secondi: null,
+        status: 'default',
+        expires_in_seconds: null,
         set: null,
         source_set_id: 'default',
       }),
@@ -101,8 +101,8 @@ describe('App shell - sources (#419)', () => {
   });
 
   const DEFAULT: SourcesStatus = {
-    stato: 'default',
-    scade_tra_secondi: null,
+    status: 'default',
+    expires_in_seconds: null,
     set: null,
     source_set_id: 'default',
   };
@@ -198,27 +198,27 @@ describe('App shell - set identity changed by the server (#473)', () => {
     set: { ...EXAMPLE.set!, kind: 'custom' },
   };
   const LOST: SourcesStatus = {
-    stato: 'default',
-    scade_tra_secondi: null,
+    status: 'default',
+    expires_in_seconds: null,
     set: null,
     source_set_id: 'default',
   };
   const results = {
-    citta: 'Roma',
-    zona_normalizzata: 'Centro',
+    city: 'Roma',
+    normalized_zone: 'Centro',
     poi: [],
     risk_models: [],
-    narrativa: '',
-    narrativa_fonti: { overview: '', ontologia: '', contesto: '', speculativo: '' },
+    narrative: '',
+    narrative_sources: { overview: '', ontology: '', context: '', speculative: '' },
     confidence_summary: { verificato: 0, da_confermare: 0 },
     llm_used: '',
-    latenza_ms: 0,
+    latency_ms: 0,
     tokens_input: 0,
     tokens_output: 0,
     repro: { temperature: 0, seed: 0, prompt_hash: '' },
     cache_hit: false,
     fallback: false,
-    contesto_hash: 'h',
+    context_hash: 'h',
   } as AnalyzeResponse;
   const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
   let api: Record<string, jest.Mock>;
@@ -341,7 +341,7 @@ describe('App shell - set identity changed by the server (#473)', () => {
   });
 });
 
-describe('App shell - 410 fonti_scadute (#419)', () => {
+describe('App shell - 410 expired_sources (#419)', () => {
   it('a 410 that answers an analysis brings the indicator to Scadute', async () => {
     await TestBed.configureTestingModule({
       imports: [App],
@@ -355,8 +355,8 @@ describe('App shell - 410 fonti_scadute (#419)', () => {
     f.detectChanges();
     ctrl.match('/sources').forEach((r) =>
       r.flush({
-        stato: 'default',
-        scade_tra_secondi: null,
+        status: 'default',
+        expires_in_seconds: null,
         set: null,
         source_set_id: 'default',
       }),
@@ -369,7 +369,7 @@ describe('App shell - 410 fonti_scadute (#419)', () => {
     ctrl
       .expectOne('/analyze')
       .flush(
-        { detail: { errore: 'fonti_scadute', messaggio: 'Le fonti sono scadute.' } },
+        { detail: { error_code: 'expired_sources', message: 'Le fonti sono scadute.' } },
         { status: 410, statusText: 'Gone' },
       );
     await tick2();

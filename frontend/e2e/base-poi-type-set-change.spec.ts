@@ -67,7 +67,7 @@ test('silent backend restart (#467): the first 422 reloads the list of the set t
   const sources = await mockApi(page);
   let sentType: string | undefined;
   await page.route('**/analyze/baseline', (route) => {
-    sentType = (route.request().postDataJSON() as { tipo_poi?: string } | null)?.tipo_poi;
+    sentType = (route.request().postDataJSON() as { poi_type?: string } | null)?.poi_type;
     const served = sources.poiTypes().map((t) => t.ontology_class);
     if (sentType && !served.includes(sentType)) {
       return route.fulfill({ status: 422, json: error422PoiType });
@@ -84,7 +84,7 @@ test('silent backend restart (#467): the first 422 reloads the list of the set t
   await S.basePoiTypeField(page).selectOption({ label: exampleOnly.label_it });
   await S.baseSubmitButton(page).click();
 
-  await expect(S.baseServerError(page)).toHaveText(error422PoiType.detail.messaggio);
+  await expect(S.baseServerError(page)).toHaveText(error422PoiType.detail.message);
   await expect(S.basePoiTypeOptions(page)).toHaveText(labels(defaultTypes));
   await expect(S.basePoiTypeField(page)).toHaveValue('');
   await expect(indicator(page)).toContainText('Fonti: Predefinite');
