@@ -85,3 +85,11 @@ updates:
       - dependency-name: "typescript-eslint"
         update-types:
           - "version-update:semver-major"
+      # @angular/core 20.x declares the optional peer zone.js "~0.15.0" (0.16 is only
+      # allowed from Angular 21.1+). A bump to 0.16.x (a "minor" under 0.x semver)
+      # makes `npm audit fix` fail with ERESOLVE (issue #558).
+      # Patch updates of the 0.15.x line are still proposed. Remove with the Angular 21 upgrade.
+      - dependency-name: "zone.js"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
