@@ -233,10 +233,10 @@ _SOURCE_BLOCKS: frozenset[str] = frozenset(
 class BlockSpan(NamedTuple):
     """Per-source block of the narrative: label line and body (offsets in the text)."""
 
-    campo: str
+    field: str
     line_start: int
-    inizio: int
-    fine: int
+    start: int
+    end: int
 
 
 class Number(NamedTuple):
@@ -539,15 +539,15 @@ def measured_block(blocks: Sequence[BlockSpan]) -> BlockSpan | None:
     It is the ``ontologia`` field: the slot of the first block, with the label of the
     arm (``[ONTOLOGIA]``, or ``[SINTESI-LLM]`` in the ablated arm, #236).
     """
-    return next((b for b in blocks if b.campo == "ontologia"), None)
+    return next((b for b in blocks if b.field == "ontologia"), None)
 
 
 def _block_of(pos: int, blocks: Sequence[BlockSpan]) -> Block:
     for b in blocks:
-        if b.line_start <= pos < b.inizio:
+        if b.line_start <= pos < b.start:
             return "intestazione"
-        if b.inizio <= pos < b.fine and b.campo in _SOURCE_BLOCKS:
-            return b.campo  # pyright: ignore[reportReturnType]
+        if b.start <= pos < b.end and b.field in _SOURCE_BLOCKS:
+            return b.field  # pyright: ignore[reportReturnType]
     return "overview"
 
 
@@ -1184,9 +1184,9 @@ def _istat_sentences_m1(
     adapted_block = measured_block(adapted)
     if measured is None or adapted_block is None:
         return ()
-    everything = split_sentences_m1(narrative, measured.inizio, measured.fine)
+    everything = split_sentences_m1(narrative, measured.start, measured.end)
     sentences = [(a, b) for a, b in everything if not _list_number(narrative, a, b)]
-    prose = split_sentences_m1(narrative, adapted_block.inizio, measured.inizio)
+    prose = split_sentences_m1(narrative, adapted_block.start, measured.start)
     evaluated = _evaluate_paragraphs(
         narrative,
         [(_after_marker(narrative, a, b), b) for a, b in prose + sentences],
@@ -1272,18 +1272,16 @@ def _orphan_labels(
     removed (C5): left alone, they would announce an empty block."""
     cuts: list[tuple[int, int]] = []
     for b in blocks:
-        if b.campo != "istat":
+        if b.field != "istat":
             continue
         body = [
-            s
-            for s in sentences
-            if s.blocco == "istat" and b.inizio <= s.inizio < b.fine
+            s for s in sentences if s.blocco == "istat" and b.start <= s.inizio < b.end
         ]
         if body and all(s.motivo for s in body):
             cuts += [
                 (s.inizio, s.fine)
                 for s in sentences
-                if s.blocco == "intestazione" and b.line_start <= s.inizio < b.inizio
+                if s.blocco == "intestazione" and b.line_start <= s.inizio < b.start
             ]
     return cuts
 
@@ -1301,7 +1299,7 @@ def _prose_in_header(
     adapted: list[BlockSpan] = []
     cuts: dict[int, int] = {}
     for b in blocks:
-        line = narrative[b.line_start : b.inizio].rstrip("\n")
+        line = narrative[b.line_start : b.start].rstrip("\n")
         token = _SOURCE_TOKEN.search(line)
         rest = line[token.end() :] if token else ""
         if token is None or not rest.strip(_AFTER_TOKEN):
@@ -1310,7 +1308,7 @@ def _prose_in_header(
         token_end = b.line_start + token.end()
         prose = token_end + len(rest) - len(rest.lstrip(_AFTER_TOKEN))
         cuts[token_end] = prose
-        adapted.append(b._replace(inizio=prose))
+        adapted.append(b._replace(start=prose))
     return adapted, cuts
 
 

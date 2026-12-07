@@ -913,7 +913,7 @@ def test_anchoring_with_excluded_sentences_removes_one_sentence_per_item() -> No
 
 
 def test_anchoring_excluded_sentence_absent_from_the_block_raises() -> None:
-    with pytest.raises(InconsistentExcludedSentencesError, match="frase esclusa"):
+    with pytest.raises(InconsistentExcludedSentencesError, match="sentence excluded"):
         risk_anchoring(
             _narrative(_ANCHORED),
             mode="analyze",

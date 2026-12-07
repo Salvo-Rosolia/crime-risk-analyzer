@@ -178,7 +178,7 @@ def _measured_spans(narrativa: str, mode: Mode) -> list[tuple[int, int]]:
     block = measured_block(spans)
     if block is None:
         return []
-    return split_sentences_m1(narrativa, block.inizio, block.fine)
+    return split_sentences_m1(narrativa, block.start, block.end)
 
 
 def _measured_sentences(narrativa: str | None, mode: Mode) -> list[str]:
@@ -422,8 +422,8 @@ def _without_excluded_sentences(
     for excluded_sentence in excluded:
         if excluded_sentence not in remaining:
             raise InconsistentExcludedSentencesError(
-                "frase esclusa da M1 che non e' fra le frasi del blocco misurato "
-                f"del grezzo: {excluded_sentence!r}"
+                "sentence excluded from M1 that is not among the sentences of the "
+                f"measured block of the raw text: {excluded_sentence!r}"
             )
         remaining.remove(excluded_sentence)
     return remaining

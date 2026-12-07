@@ -74,12 +74,12 @@ def test_narratives_without_istat_remain_identical() -> None:
 
 def test_block_spans() -> None:
     spans = source_block_spans(_NARRATIVE)
-    assert [s.campo for s in spans] == ["ontologia", "contesto", "istat"]
+    assert [s.field for s in spans] == ["ontologia", "contesto", "istat"]
     assert all(isinstance(s, BlockSpan) for s in spans)
     istat = spans[2]
-    assert _NARRATIVE[istat.line_start : istat.inizio] == f"{ISTAT_BLOCK_HEADER}\n"
-    assert istat.fine == len(_NARRATIVE)
-    assert spans[0].fine == spans[1].line_start
+    assert _NARRATIVE[istat.line_start : istat.start] == f"{ISTAT_BLOCK_HEADER}\n"
+    assert istat.end == len(_NARRATIVE)
+    assert spans[0].end == spans[1].line_start
     assert source_block_spans("solo testo") == []
 
 

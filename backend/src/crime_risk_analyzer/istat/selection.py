@@ -281,12 +281,12 @@ def insert_sentences(
     if not sentences:
         return text
     prose = " ".join(sentences)
-    ontology = next((s for s in spans if s.campo == "ontologia"), None)
+    ontology = next((s for s in spans if s.field == "ontologia"), None)
     if ontology is None:
         return f"{text.rstrip()}\n\nRischi da ontologia [ONTOLOGIA]\n{prose}"
-    body = text[ontology.inizio : ontology.fine]
+    body = text[ontology.start : ontology.end]
     full = body.rstrip()
     return (
-        f"{text[: ontology.inizio]}{full}\n{prose}"
-        f"{body[len(full) :]}{text[ontology.fine :]}"
+        f"{text[: ontology.start]}{full}\n{prose}"
+        f"{body[len(full) :]}{text[ontology.end :]}"
     )
