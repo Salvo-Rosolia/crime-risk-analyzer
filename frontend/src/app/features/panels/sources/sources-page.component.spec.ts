@@ -97,13 +97,13 @@ describe('SourcesPageComponent', () => {
 
   it('the legends list the columns and the allowed values', () => {
     const hazard = q(`[data-slot=hazard_table] details.cra-legend`)!;
-    expect(hazard.textContent).toContain('corrispondenza');
-    for (const value of ['esatta', 'piu_larga', 'piu_stretta']) {
+    expect(hazard.textContent).toContain('match_kind');
+    for (const value of ['exact', 'broader', 'narrower']) {
       expect(hazard.textContent).toContain(value);
     }
-    expect(q('[data-slot=data] details.cra-legend')!.textContent).toContain('tasso_sotto_soglia');
+    expect(q('[data-slot=data] details.cra-legend')!.textContent).toContain('rate_below_threshold');
     expect(q('[data-slot=osm_table] details.cra-legend')!.textContent).toContain('amenity=bank');
-    expect(q('[data-slot=boundaries] details.cra-legend')!.textContent).toContain('nome_breve');
+    expect(q('[data-slot=boundaries] details.cra-legend')!.textContent).toContain('short_name');
     expect(q('[data-slot=ontology] details.cra-legend')!.textContent).toContain('havingHazard');
   });
 
@@ -116,7 +116,7 @@ describe('SourcesPageComponent', () => {
 
   it('explains how the files link to each other', () => {
     const chain = q('.cra-chain')!;
-    expect(chain.textContent).toMatch(/OSM[\s\S]*classe[\s\S]*hazard[\s\S]*voce[\s\S]*dati/);
+    expect(chain.textContent).toMatch(/OSM[\s\S]*class[\s\S]*hazard[\s\S]*item[\s\S]*dati/);
   });
 
   it('Carica stays disabled until the mandatory files are there', () => {
