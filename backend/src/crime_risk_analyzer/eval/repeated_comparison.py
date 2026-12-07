@@ -329,8 +329,7 @@ def build_repeated_report(
             raise
         except OSError:
             logger.exception(
-                "impossibile scrivere il report di nessun-output-utilizzabile "
-                "per '%s' in %s",
+                "cannot write the no-usable-output report for '%s' in %s",
                 resolved,
                 results_dir,
             )

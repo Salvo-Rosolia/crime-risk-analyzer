@@ -421,10 +421,10 @@ def source_block_spans(
     found.sort(key=lambda t: t[1])
     return [
         BlockSpan(
-            campo=field,
-            inizio_riga=line_start,
-            inizio=content_start,
-            fine=found[i + 1][1] if i + 1 < len(found) else len(text),
+            field=field,
+            line_start=line_start,
+            start=content_start,
+            end=found[i + 1][1] if i + 1 < len(found) else len(text),
         )
         for i, (field, line_start, content_start) in enumerate(found)
     ]
@@ -457,9 +457,9 @@ def parse_source_prose(
     spans = source_block_spans(text, measured_token=measured_token)
     if not spans:
         return SourceProse(overview=text.strip())
-    values: dict[str, str] = {"overview": text[: spans[0].inizio_riga].strip()}
+    values: dict[str, str] = {"overview": text[: spans[0].line_start].strip()}
     for span in spans:
-        values[span.campo] = text[span.inizio : span.fine].strip()
+        values[span.field] = text[span.start : span.end].strip()
     return SourceProse(**values)
 
 

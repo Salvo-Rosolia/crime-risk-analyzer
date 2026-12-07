@@ -58,14 +58,14 @@ def test_sentence_with_italian_risk_label() -> None:
         frasi_ancorate_poi_e_rischio=0,
         conforme=True,
     )
-    assert r.ancoraggio_rischi == 1.0
+    assert r.risk_anchoring_share == 1.0
 
 
 def test_sentence_with_only_the_poi_name() -> None:
     r = _calc(_onto("La Banca X attira molte persone."))
     assert r is not None
     assert (r.frasi_ancorate_rischio, r.frasi_ancorate_solo_poi) == (0, 1)
-    assert r.ancoraggio_rischi == 0.0
+    assert r.risk_anchoring_share == 0.0
 
 
 def test_sentence_with_risk_and_poi_counts_as_risk() -> None:
@@ -79,7 +79,7 @@ def test_sentence_without_anchors() -> None:
     assert r is not None
     assert r.frasi_misurate == 2
     assert (r.frasi_ancorate_rischio, r.frasi_ancorate_solo_poi) == (1, 0)
-    assert r.ancoraggio_rischi == pytest.approx(0.5)
+    assert r.risk_anchoring_share == pytest.approx(0.5)
 
 
 def test_risk_identifier_anchors() -> None:
@@ -111,7 +111,7 @@ def test_without_measured_block_not_conforming() -> None:
         frasi_ancorate_poi_e_rischio=0,
         conforme=False,
     )
-    assert r.ancoraggio_rischi == 0.0
+    assert r.risk_anchoring_share == 0.0
 
 
 def test_other_arms_block_not_conforming() -> None:

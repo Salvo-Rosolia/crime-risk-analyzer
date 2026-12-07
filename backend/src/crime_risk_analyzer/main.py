@@ -226,7 +226,7 @@ async def analyze(
 
 
 @router.post("/analyze/narrativa", dependencies=_SESSION)
-async def analyze_narrativa(
+async def analyze_narrative(
     request: ZoneNarrativeRequest,
     executor: Annotated[RiskQueryExecutor, Depends(current_executor)],
     llm_client: Annotated[LLMClient, Depends(get_llm_client)],
