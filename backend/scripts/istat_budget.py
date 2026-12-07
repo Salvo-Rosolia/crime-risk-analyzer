@@ -113,8 +113,8 @@ def measure(
         ),
         pois_included=context.included_poi_count,
         pois_total=len(ctx.get("validated_risks", [])),
-        istat_items=sum(1 for r in context.blocco_istat.righe if r.voce != TOTAL_ITEM),
-        items_cut=context.blocco_istat.voci_tagliate,
+        istat_items=sum(1 for r in context.blocco_istat.rows if r.item != TOTAL_ITEM),
+        items_cut=context.blocco_istat.cut_items,
     )
 
 

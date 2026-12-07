@@ -16,7 +16,7 @@ Map (orchestrator.md):
     the interactive path, #509)
   * :class:`PoiNotFoundError`   -> ``404`` (POI outside the current analysis, #197)
   * :class:`ContextMismatchError` -> ``409`` (zone context out of sync, #242)
-  * :class:`UnknownPoiTypeError` -> ``422`` (``tipo_poi`` outside the catalogue, #143)
+  * :class:`UnknownPoiTypeError` -> ``422`` (``poi_type`` outside the catalogue, #143)
   * :class:`SourceValidationError` -> ``422`` (invalid source files, #416)
   * :class:`SourcesExpiredError` -> ``410`` (session sources expired, #416)
 
@@ -76,8 +76,8 @@ async def _handle_zone_not_found(
         status_code=422,
         content={
             "detail": {
-                "errore": "zona_non_geocodificabile",
-                "messaggio": str(exc),
+                "error_code": "zone_not_geocodable",
+                "message": str(exc),
             }
         },
     )
@@ -89,7 +89,7 @@ async def _handle_area_too_large(
     """``AreaTooLargeError`` -> ``422`` (city/zone area above the cap, #497)."""
     return JSONResponse(
         status_code=422,
-        content={"detail": {"errore": "area_troppo_estesa", "messaggio": str(exc)}},
+        content={"detail": {"error_code": "area_too_large", "message": str(exc)}},
     )
 
 
@@ -100,7 +100,7 @@ async def _handle_geocoding_error(
     return JSONResponse(
         status_code=503,
         content={
-            "detail": {"errore": "geocoding_non_disponibile", "messaggio": str(exc)}
+            "detail": {"error_code": "geocoding_unavailable", "message": str(exc)}
         },
     )
 
@@ -113,7 +113,7 @@ async def _handle_overpass_error(_request: Request, exc: OverpassError) -> JSONR
     interactive mode it costs up to 4 attempts across the mirrors, ~2 minutes at
     worst (#509).
 
-    The ``messaggio`` is addressed to the user (the frontend shows it as is): the
+    The ``message`` is addressed to the user (the frontend shows it as is): the
     technical reason carried by the exception (status, last endpoint host) goes
     to the log, not to the screen. The invitation to retry shortly is only for
     transient failures (``exc.transient``, #509).
@@ -123,8 +123,8 @@ async def _handle_overpass_error(_request: Request, exc: OverpassError) -> JSONR
         status_code=503,
         content={
             "detail": {
-                "errore": "overpass_non_disponibile",
-                "messaggio": (
+                "error_code": "overpass_unavailable",
+                "message": (
                     OVERPASS_TRANSIENT_MESSAGE
                     if exc.transient
                     else OVERPASS_PERMANENT_MESSAGE
@@ -146,7 +146,7 @@ async def _handle_poi_not_found(
     """
     return JSONResponse(
         status_code=404,
-        content={"detail": {"errore": "poi_non_nel_contesto", "messaggio": str(exc)}},
+        content={"detail": {"error_code": "poi_not_in_context", "message": str(exc)}},
     )
 
 
@@ -162,14 +162,14 @@ async def _handle_context_mismatch(
     """
     return JSONResponse(
         status_code=409,
-        content={"detail": {"errore": "contesto_disallineato", "messaggio": str(exc)}},
+        content={"detail": {"error_code": "context_mismatch", "message": str(exc)}},
     )
 
 
 async def _handle_unknown_poi_type(
     _request: Request, exc: UnknownPoiTypeError
 ) -> JSONResponse:
-    """``UnknownPoiTypeError`` -> ``422`` (``tipo_poi`` outside the catalogue, #143).
+    """``UnknownPoiTypeError`` -> ``422`` (``poi_type`` outside the catalogue, #143).
 
     Before, an unrecognised type gave an empty list indistinguishable from "no
     POI of that type in the area". The valid catalogue is ``GET /poi-types``.
@@ -177,7 +177,7 @@ async def _handle_unknown_poi_type(
     return JSONResponse(
         status_code=422,
         content={
-            "detail": {"errore": "tipo_poi_non_riconosciuto", "messaggio": str(exc)}
+            "detail": {"error_code": "poi_type_unrecognized", "message": str(exc)}
         },
     )
 
@@ -194,8 +194,8 @@ async def _handle_source_validation(
         status_code=422,
         content={
             "detail": {
-                "errore": "fonti_non_valide",
-                "messaggio": "i file caricati non sono validi: correggi e riprova",
+                "error_code": "invalid_sources",
+                "message": "i file caricati non sono validi: correggi e riprova",
                 "errors": [p.model_dump() for p in exc.report.errors],
                 "warnings": [p.model_dump() for p in exc.report.warnings],
             }
@@ -213,7 +213,7 @@ async def _handle_sources_expired(
     """
     return JSONResponse(
         status_code=410,
-        content={"detail": {"errore": "fonti_scadute", "messaggio": str(exc)}},
+        content={"detail": {"error_code": "expired_sources", "message": str(exc)}},
     )
 
 

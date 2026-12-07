@@ -51,15 +51,15 @@ def test_names_for_the_narrative() -> None:
     assert (rome.nome, rome.nome_breve, rome.tipo) == (
         "Comune di Roma",
         "Roma",
-        "comune",
+        "municipality",
     )
-    assert (province.nome, province.tipo) == ("Provincia di Roma", "provincia")
+    assert (province.nome, province.tipo) == ("Provincia di Roma", "province")
 
 
 def test_every_capital_falls_in_its_municipality_and_province() -> None:
     data = istat_data()
-    provinces = {x.codice: x for x in data.luoghi if x.tipo == "provincia"}
-    for municipality in (x for x in data.luoghi if x.tipo == "comune"):
+    provinces = {x.codice: x for x in data.luoghi if x.tipo == "province"}
+    for municipality in (x for x in data.luoghi if x.tipo == "municipality"):
         lon, lat = municipality.punto_interno
         found = place_of(lat, lon, data=data)
         assert found is not None and found.codice == municipality.codice
@@ -102,9 +102,9 @@ def test_place_of_overlaps_holes_and_bbox() -> None:
             valori={},
         ),
         luoghi=(
-            _place("000001", "comune", (0.2, 0.2, 0.8, 0.8)),
-            _place("ITX01", "provincia", (0.0, 0.0, 2.0, 2.0)),
-            _place("ITX02", "provincia", (1.0, 0.0, 3.0, 2.0)),
+            _place("000001", "municipality", (0.2, 0.2, 0.8, 0.8)),
+            _place("ITX01", "province", (0.0, 0.0, 2.0, 2.0)),
+            _place("ITX02", "province", (1.0, 0.0, 3.0, 2.0)),
         ),
     )
 

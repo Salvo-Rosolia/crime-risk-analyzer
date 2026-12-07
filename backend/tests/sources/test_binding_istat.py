@@ -70,7 +70,7 @@ def _bankrob_crimes(poi_set: SourceSet | None) -> int | None:
     def compute() -> int | None:
         istat = istat_for_poi(*ROME, ["Bank_robbery"])
         assert istat is not None
-        return istat.righe[0].delitti
+        return istat.rows[0].offences
 
     if poi_set is None:
         return compute()
@@ -115,7 +115,7 @@ def test_default_identical() -> None:
         inside = compute()
     assert inside == outside
     assert outside[0] is not None
-    assert any(r.rottura_2016 for r in outside[1])  # type: ignore[attr-defined]
+    assert any(r.break_2016 for r in outside[1])  # type: ignore[attr-defined]
     assert inside[2] == outside[2]  # byte-identical fingerprint
 
 
@@ -137,7 +137,7 @@ def test_mapping_from_the_set() -> None:
     mapping = {
         "Landslide": HazardMapping(
             voce_istat="BANKROB",
-            corrispondenza="piu_stretta",
+            corrispondenza="narrower",
             rottura_2016=False,
             nota="",
         )
@@ -146,8 +146,8 @@ def test_mapping_from_the_set() -> None:
         assert istat_for_poi(*ROME, ["Bank_robbery"]) is None  # it is not in the set
         istat = istat_for_poi(*ROME, ["Landslide"])
     assert istat is not None
-    assert [r.voce for r in istat.righe] == ["BANKROB"]
-    assert istat.righe[0].collegamenti[0].corrispondenza == "piu_stretta"
+    assert [r.item for r in istat.rows] == ["BANKROB"]
+    assert istat.rows[0].links[0].match_kind == "narrower"
     assert istat_for_poi(*ROME, ["Landslide"]) is None  # default unchanged
 
 
@@ -155,14 +155,14 @@ def test_break_series_items_from_the_set() -> None:
     data = istat_data()
     rome = place_of(*ROME, data=data)
     assert rome is not None
-    assert not istat_row(data, rome, "BANKROB").rottura_2016
+    assert not istat_row(data, rome, "BANKROB").break_2016
     with bind(_set("c4", data=data, break_items=frozenset({"BANKROB"}))):
         row = istat_row(data, rome, "BANKROB")
         via_poi = istat_for_poi(*ROME, ["Bank_robbery"])
-    assert row.rottura_2016
-    assert row.motivo_senza_variazione == REASON_BREAK_2016
-    assert via_poi is not None and via_poi.righe[0].rottura_2016
-    assert not istat_row(data, rome, "BANKROB").rottura_2016
+    assert row.break_2016
+    assert row.no_change_reason == REASON_BREAK_2016
+    assert via_poi is not None and via_poi.rows[0].break_2016
+    assert not istat_row(data, rome, "BANKROB").break_2016
 
 
 def test_fingerprint_changes_with_the_set_version() -> None:
@@ -208,10 +208,10 @@ def test_explicit_data_with_mapping_and_breaks_of_the_active_set() -> None:
     with bind(custom):
         istat = istat_for_poi(*ROME, ["Bank_robbery"], data=real)
     assert istat is not None
-    row = istat.righe[0]
-    assert row.delitti == _bankrob_crimes(
+    row = istat.rows[0]
+    assert row.offences == _bankrob_crimes(
         None
     )  # data from the argument, not from the set
-    assert row.delitti != 7
-    assert row.rottura_2016  # breaks from the active set
+    assert row.offences != 7
+    assert row.break_2016  # breaks from the active set
     assert istat_for_poi(*ROME, ["Bank_robbery"], data=real) is not None

@@ -24,7 +24,7 @@ Sviluppo incrementale per story. In sintesi:
   provider-agnostico (Claude/Groq) e pipeline RAG (retrieval → grounding → generation).
   Endpoint attivi: `GET /health`, `GET /geocode` (forward-geocode per la casella "vai
   a un luogo" del frontend, fuori dal contratto di ricerca), `POST /analyze` +
-  `POST /analyze/narrativa` (le due fasi dell'analisi di zona: dati strutturati subito,
+  `POST /analyze/narrative` (le due fasi dell'analisi di zona: dati strutturati subito,
   narrativa dell'LLM a parte) e `POST /analyze/baseline` (variante senza LLM per
   l'ablation) e `POST /analyze/poi` (narrativa del singolo punto selezionato).
   L'input di ricerca è un cerchio disegnato sulla mappa (centro + raggio in metri),

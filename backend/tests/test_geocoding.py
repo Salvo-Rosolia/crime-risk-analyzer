@@ -115,7 +115,7 @@ def test_geocode_zone_returns_lat_lon_bbox(monkeypatch: pytest.MonkeyPatch) -> N
 def test_geocode_zone_query_includes_zone_and_city(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The query passed to Nominatim contains zona and citta."""
+    """The query passed to Nominatim contains zone and city."""
     fake = _FakeGeocoder(_FakeLocation(45.46, 9.19, ["45.45", "45.47", "9.18", "9.20"]))
     _patch_geocoder(monkeypatch, fake)
 
@@ -126,7 +126,7 @@ def test_geocode_zone_query_includes_zone_and_city(
 
 
 def test_geocode_zone_not_found_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Nominatim returns None -> ZoneNotFoundError (zona+citta in the message)."""
+    """Nominatim returns None -> ZoneNotFoundError (zone+city in the message)."""
     _patch_geocoder(monkeypatch, _FakeGeocoder(location=None))
 
     with pytest.raises(ZoneNotFoundError, match="Duomo"):
@@ -310,7 +310,7 @@ def test_geocode_zone_does_not_cache_zone_not_found(
 
     It catches the "negative caching" mutation: if the first ZoneNotFoundError
     ended up in the store, the second call (with a geocoder now valid) on the same
-    (zona, citta) would be served from the cache without really querying the
+    (zone, city) would be served from the cache without really querying the
     service, staying stuck on a transient error.
     """
     monkeypatch.setenv("GEOCODING_MIN_DELAY_SECONDS", "0.001")
@@ -405,8 +405,8 @@ def test_cache_evicts_oldest_when_full(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     _patch_geocoder(monkeypatch, fake)
 
-    for zona in ("A", "B", "C", "D"):
-        geocode_zone(zona, "Roma")
+    for zone in ("A", "B", "C", "D"):
+        geocode_zone(zone, "Roma")
 
     cache = _geo_mod._CACHE  # pyright: ignore[reportPrivateUsage]
     assert len(cache) == 3
@@ -667,9 +667,9 @@ def test_reverse_geocode_label_from_address(monkeypatch: pytest.MonkeyPatch) -> 
 
     geocoding._get_rate_limited_call.cache_clear()  # pyright: ignore[reportPrivateUsage]
     monkeypatch.setattr(geocoding, "_get_rate_limited_call", lambda: _fake_dispatch)
-    citta, zona = geocoding.reverse_geocode_label(41.8, 12.5)
-    assert citta == "Roma"
-    assert zona == "Trastevere"
+    city, zone = geocoding.reverse_geocode_label(41.8, 12.5)
+    assert city == "Roma"
+    assert zone == "Trastevere"
 
 
 def test_reverse_geocode_label_fallback_on_none(
@@ -679,9 +679,9 @@ def test_reverse_geocode_label_fallback_on_none(
         return None
 
     monkeypatch.setattr(geocoding, "_get_rate_limited_call", lambda: _none_dispatch)
-    citta, zona = geocoding.reverse_geocode_label(41.8, 12.5)
-    assert citta == "area 41.8000,12.5000"
-    assert zona == "zona non identificata"
+    city, zone = geocoding.reverse_geocode_label(41.8, 12.5)
+    assert city == "area 41.8000,12.5000"
+    assert zone == "zona non identificata"
 
 
 def test_reverse_geocode_label_fallback_on_service_error(
@@ -691,9 +691,9 @@ def test_reverse_geocode_label_fallback_on_service_error(
         raise GeocoderServiceError("down")
 
     monkeypatch.setattr(geocoding, "_get_rate_limited_call", lambda: _boom)
-    citta, zona = geocoding.reverse_geocode_label(41.8, 12.5)
-    assert citta == "area 41.8000,12.5000"
-    assert zona == "zona non identificata"
+    city, zone = geocoding.reverse_geocode_label(41.8, 12.5)
+    assert city == "area 41.8000,12.5000"
+    assert zone == "zona non identificata"
 
 
 def test_geocode_freeform_success(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1218,10 +1218,10 @@ def test_reverse_geocode_label_goes_through_the_real_nominatim_dispatch(
     fake = _FakeGeocoder(loc)
     _patch_geocoder(monkeypatch, fake)
 
-    citta, zona = geocoding.reverse_geocode_label(41.8, 12.5)
+    city, zone = geocoding.reverse_geocode_label(41.8, 12.5)
 
-    assert citta == "Roma"
-    assert zona == "Trastevere"
+    assert city == "Roma"
+    assert zone == "Trastevere"
     assert fake.reverse_queries == [(41.8, 12.5)]
     assert fake.reverse_calls[0]["exactly_one"] is True
     assert fake.reverse_calls[0]["addressdetails"] is True

@@ -38,10 +38,10 @@ FILE_NAMES: tuple[FileName, ...] = (
 
 #: Report caps: a broken file must not produce millions of messages. Beyond
 #: the cap (per file, or per code inside a file) the problems are not listed:
-#: a single ``altri_problemi`` line per file remains with the real count.
+#: a single ``other_problems`` line per file remains with the real count.
 MAX_PROBLEMS_PER_FILE = 100
 MAX_PROBLEMS_PER_CODE = 50
-CODE_OTHER_PROBLEMS = "altri_problemi"
+CODE_OTHER_PROBLEMS = "other_problems"
 
 
 class Problem(BaseModel):
@@ -90,7 +90,7 @@ class ValidationReport(BaseModel):
         message: str,
         line: int | None,
     ) -> None:
-        """Adds the problem, or counts it in the ``altri_problemi`` line of the file."""
+        """Adds the problem, or counts it in the ``other_problems`` line of the file."""
         per_code = self._counts.get((kind, file, code), 0)
         per_file = self._per_file.get((kind, file), 0)
         self._counts[(kind, file, code)] = per_code + 1

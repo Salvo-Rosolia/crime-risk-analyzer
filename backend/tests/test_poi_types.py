@@ -1,4 +1,4 @@
-"""Tests for the POI type catalog and the normalization of ``tipo_poi`` (#143).
+"""Tests for the POI type catalog and the normalization of ``poi_type`` (#143).
 
 The catalog is the TERMINUS classes that the OSM mapping can actually produce
 (the distinct values of ``OSM_TO_TERMINUS``), with the IT label from the #77
@@ -143,21 +143,21 @@ _CIRCLE: dict[str, object] = {
 }
 
 
-def test_baseline_request_strips_tipo_poi_and_blank_is_none() -> None:
+def test_baseline_request_strips_poi_type_and_blank_is_none() -> None:
     assert (
-        BaselineRequest.model_validate({**_CIRCLE, "tipo_poi": "  bank "}).tipo_poi
+        BaselineRequest.model_validate({**_CIRCLE, "poi_type": "  bank "}).poi_type
         == "bank"
     )
     # Strip before the cap: only spaces beyond max_length stay "absent".
     assert (
-        BaselineRequest.model_validate({**_CIRCLE, "tipo_poi": " " * 300}).tipo_poi
+        BaselineRequest.model_validate({**_CIRCLE, "poi_type": " " * 300}).poi_type
         is None
     )
 
 
-def test_baseline_request_rejects_overlong_tipo_poi() -> None:
+def test_baseline_request_rejects_overlong_poi_type() -> None:
     with pytest.raises(ValidationError):
-        BaselineRequest.model_validate({**_CIRCLE, "tipo_poi": "x" * 101})
+        BaselineRequest.model_validate({**_CIRCLE, "poi_type": "x" * 101})
 
 
 # --- review #143: immutability, fail-fast, vocabulary, apostrophes ---

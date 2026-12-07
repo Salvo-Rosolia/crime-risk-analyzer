@@ -55,7 +55,7 @@ class ZoneContext(TypedDict):
 _STORE: dict[tuple[str, str, str, str], tuple[float, ZoneContext]] = {}
 
 
-def _key(citta: str, zona: str) -> tuple[str, str, str, str]:
+def _key(city: str, zone: str) -> tuple[str, str, str, str]:
     """Tolerant key: the client sends the zone back as it received it.
 
     The key is the LABEL, not the area: a circle whose reverse-geocode label
@@ -63,7 +63,7 @@ def _key(citta: str, zona: str) -> tuple[str, str, str, str]:
     typed share the same slot, although they are different areas. Pre-existing
     since #318 (two different circles with the same label already collided). It
     does not produce narratives on a wrong area: phase 2 compares
-    ``contesto_hash`` with the fingerprint of the context in the slot, and a
+    ``context_hash`` with the fingerprint of the context in the slot, and a
     context overwritten by the other area gives ``ContextMismatchError`` -> 409,
     which invites re-running the analysis.
 
@@ -77,12 +77,12 @@ def _key(citta: str, zona: str) -> tuple[str, str, str, str]:
     return (
         current_session_id(),
         current_id(),
-        citta.strip().casefold(),
-        zona.strip().casefold(),
+        city.strip().casefold(),
+        zone.strip().casefold(),
     )
 
 
-def put(citta: str, zona: str, ctx: ZoneContext, *, now: float | None = None) -> None:
+def put(city: str, zone: str, ctx: ZoneContext, *, now: float | None = None) -> None:
     """Stores the context, evicting the oldest entry beyond the cap.
 
     No-op without a session id (#541).
@@ -90,14 +90,14 @@ def put(citta: str, zona: str, ctx: ZoneContext, *, now: float | None = None) ->
     if not current_session_id():
         return
     stamp = time.monotonic() if now is None else now
-    key = _key(citta, zona)
+    key = _key(city, zone)
     if len(_STORE) >= MAX_ZONES and key not in _STORE:
         oldest = min(_STORE, key=lambda k: _STORE[k][0])
         _STORE.pop(oldest)
     _STORE[key] = (stamp, ctx)
 
 
-def get(citta: str, zona: str, *, now: float | None = None) -> ZoneContext | None:
+def get(city: str, zone: str, *, now: float | None = None) -> ZoneContext | None:
     """The context if present and not expired, otherwise ``None`` (miss).
 
     Always a miss without a session id (#541).
@@ -105,7 +105,7 @@ def get(citta: str, zona: str, *, now: float | None = None) -> ZoneContext | Non
     if not current_session_id():
         return None
     stamp = time.monotonic() if now is None else now
-    key = _key(citta, zona)
+    key = _key(city, zone)
     entry = _STORE.get(key)
     if entry is None:
         return None

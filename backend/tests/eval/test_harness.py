@@ -1407,18 +1407,18 @@ def test_record_from_response_copies_risk_models() -> None:
     risk_model = RiskModel(poi_id="node/1", poi="Banca A", risks=[])
 
     resp = AnalyzeResponse(
-        citta="Roma",
-        zona_normalizzata="Centro",
+        city="Roma",
+        normalized_zone="Centro",
         poi=[],
         risk_models=[risk_model],
-        narrativa="Analisi.",
+        narrative="Analisi.",
         confidence_summary=ConfidenceSummary(verificato=0, da_confermare=0),
         llm_used="claude-sonnet-4-6",
-        latenza_ms=100,
+        latency_ms=100,
         repro=Repro(temperature=0.0, seed=0, prompt_hash="p"),
         cache_hit=False,
-        contesto_hash="h",
-        zona_geo=GeoZone(
+        context_hash="h",
+        zone_geo=GeoZone(
             lat=41.0,
             lon=12.0,
             bbox_min_lat=40.9,

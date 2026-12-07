@@ -57,9 +57,9 @@ class IstatBlock(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    testo: str = ""
-    righe: tuple[IstatRow, ...] = ()
-    voci_tagliate: int = 0
+    text: str = ""
+    rows: tuple[IstatRow, ...] = ()
+    cut_items: int = 0
 
 
 def truncation_note(n: int) -> str:
@@ -71,12 +71,12 @@ def truncation_note(n: int) -> str:
 
 def _in_block(row: IstatRow) -> bool:
     """The item has enough offences in the latest year to enter the block."""
-    return row.delitti is not None and row.delitti >= TREND_THRESHOLD
+    return row.offences is not None and row.offences >= TREND_THRESHOLD
 
 
 def _istat(poi: Mapping[str, Any]) -> IstatPoi | None:
     value = poi.get("istat")
-    return value if isinstance(value, IstatPoi) and value.righe else None
+    return value if isinstance(value, IstatPoi) and value.rows else None
 
 
 def has_istat_rows(pois: Sequence[Mapping[str, Any]]) -> bool:
@@ -94,18 +94,16 @@ def _aggregate(
         istat = _istat(poi)
         if istat is None:
             continue
-        frames.setdefault(istat.cornice.luogo_codice, istat.cornice)
-        for row in filter(_in_block, istat.righe):
-            key = (row.luogo_codice, row.voce)
+        frames.setdefault(istat.frame.place_code, istat.frame)
+        for row in filter(_in_block, istat.rows):
+            key = (row.place_code, row.item)
             existing = items.get(key)
             if existing is None:
                 items[key] = row
             else:
-                already = {c.hazard for c in existing.collegamenti}
-                new = tuple(c for c in row.collegamenti if c.hazard not in already)
-                items[key] = existing.model_copy(
-                    update={"collegamenti": existing.collegamenti + new}
-                )
+                already = {c.hazard for c in existing.links}
+                new = tuple(c for c in row.links if c.hazard not in already)
+                items[key] = existing.model_copy(update={"links": existing.links + new})
             involved.setdefault(key, set()).add(str(poi.get("poi_id", "")))
     order = sorted(items, key=lambda k: (-len(involved[k]), k[1], k[0]))
     return list(frames.values()), [(items[k], len(involved[k])) for k in order]
@@ -114,8 +112,8 @@ def _aggregate(
 def _render(
     frames: list[IstatRow], items: list[tuple[IstatRow, int]], cut: int
 ) -> tuple[str, tuple[IstatRow, ...]]:
-    places = {row.luogo_codice for row, _ in items}
-    rendered_frames = [f for f in frames if f.luogo_codice in places]
+    places = {row.place_code for row, _ in items}
+    rendered_frames = [f for f in frames if f.place_code in places]
     lines = [ISTAT_DATA_HEADER]
     lines.extend(format_row(f) for f in rendered_frames)
     lines.extend(format_row(row) for row, _ in items)
@@ -136,16 +134,16 @@ def istat_block_for_zone(
     while items:
         text, rows = _render(frames, items, total - len(items))
         if token_limit is None or estimate_tokens(text) <= token_limit:
-            return IstatBlock(testo=text, righe=rows, voci_tagliate=total - len(items))
+            return IstatBlock(text=text, rows=rows, cut_items=total - len(items))
         items = items[:-1]
-    return IstatBlock(voci_tagliate=total)
+    return IstatBlock(cut_items=total)
 
 
 def istat_block_for_poi(istat: IstatPoi | None) -> IstatBlock:
     """Block of a single POI: frame and items, without a POI count."""
-    items = tuple(filter(_in_block, istat.righe)) if istat is not None else ()
+    items = tuple(filter(_in_block, istat.rows)) if istat is not None else ()
     if istat is None or not items:
         return IstatBlock()
-    rows = (istat.cornice, *items)
+    rows = (istat.frame, *items)
     text = "\n".join([ISTAT_DATA_HEADER, *(format_row(r) for r in rows)])
-    return IstatBlock(testo=text, righe=rows)
+    return IstatBlock(text=text, rows=rows)

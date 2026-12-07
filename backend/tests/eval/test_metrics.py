@@ -40,8 +40,8 @@ def _resp(
     tokens: tuple[int, int] = (10, 20),
 ) -> AnalyzeResponse:
     return AnalyzeResponse(
-        citta="Roma",
-        zona_normalizzata="Centro",
+        city="Roma",
+        normalized_zone="Centro",
         poi=[
             PoiOut(
                 id="1",
@@ -68,18 +68,18 @@ def _resp(
                 ],
             )
         ],
-        narrativa=narrativa,
+        narrative=narrativa,
         confidence_summary=ConfidenceSummary(verificato=1),
         llm_used="claude-sonnet-4-6",
-        latenza_ms=120,
+        latency_ms=120,
         repro=Repro(temperature=0.0, seed=0, prompt_hash="ph"),
         cache_hit=False,
         fallback=False,
         # Fake value: here the metrics are measured on the narrative, the context
         # fingerprint (#242) is irrelevant and a literal declares it.
-        contesto_hash="h-ctx",
+        context_hash="h-ctx",
         # Same for the zone's geo (#260): irrelevant for the metrics tested here.
-        zona_geo=GeoZone(
+        zone_geo=GeoZone(
             lat=41.0,
             lon=12.0,
             bbox_min_lat=40.9,
@@ -468,15 +468,15 @@ def _resp_istat(raw: str, *, poi: str = "Banca A") -> AnalyzeResponse:
     outcome = check_figures(
         raw,
         blocks=source_block_spans(raw),
-        istat_block=_ISTAT_BLOCK.testo,
+        istat_block=_ISTAT_BLOCK.text,
         context_without_istat="ZONA: Colosseo",
-        rows=_ISTAT_BLOCK.righe,
+        rows=_ISTAT_BLOCK.rows,
     )
     resp = _resp(outcome.testo_filtrato)
     return resp.model_copy(
         update={
-            "narrativa_grezza": raw,
-            "controllo_istat": outcome,
+            "raw_narrative": raw,
+            "istat_check": outcome,
             "poi": [resp.poi[0].model_copy(update={"name": poi})],
             "risk_models": [resp.risk_models[0].model_copy(update={"poi": poi})],
         }
@@ -657,7 +657,7 @@ def test_m1_istat_grades_the_raw_text_not_the_filtered_one() -> None:
     """The filter removes the sentence with an invented number, M1 measures it
     (#345)."""
     resp = _resp_istat(_narrative(f"{_ANCHORED} Si stimano 999 episodi l'anno."))
-    assert "999" not in (resp.narrativa or "")
+    assert "999" not in (resp.narrative or "")
     assert _m1(resp) == (0.5, 0.5, False)
     assert grounding(resp) == 0.5 and hallucination(resp) == 0.5
 
@@ -667,7 +667,7 @@ def test_m1_istat_raw_text_emptied_by_the_filter_is_non_attribution() -> None:
     narrative is empty, but the model wrote. M1 looks at the raw text, so it is
     non-attribution and not the empty case with a perfect score."""
     resp = _resp_istat("Secondo l'ISTAT nel Comune di Roma i furti sono in aumento.\n")
-    assert (resp.narrativa or "").strip() == ""
+    assert (resp.narrative or "").strip() == ""
     assert _m1(resp) == (0.0, 1.0, False)
 
 
@@ -726,9 +726,9 @@ def test_m1_istat_prose_on_the_label_row_is_never_excluded() -> None:
         f"Comune di Roma (2024) indicano:\n- furti: in calo;\n{_ANCHORED}\n"
     )
     resp = _resp_istat(raw)
-    assert resp.controllo_istat is not None
+    assert resp.istat_check is not None
     block_start = raw.index("\n", raw.index("[ONTOLOGIA]")) + 1
-    intervals = resp.controllo_istat.frasi_istat_m1
+    intervals = resp.istat_check.frasi_istat_m1
     assert intervals and all(a >= block_start for a, _ in intervals)
     excluded = m1_excluded_sentences(resp)
     assert excluded is not None
@@ -740,11 +740,11 @@ def test_m1_istat_without_raw_text_raises() -> None:
     """#369, C3: the offsets of the ISTAT sentences are those of the raw text; without
     the raw text M1 does not silently fall back on the filtered narrative."""
     resp = _resp_istat(_narrative(f"{_ANCHORED} {_ISTAT}")).model_copy(
-        update={"narrativa_grezza": None}
+        update={"raw_narrative": None}
     )
-    with pytest.raises(ValueError, match="narrativa_grezza"):
+    with pytest.raises(ValueError, match="raw_narrative"):
         compute_metrics(resp)
-    with pytest.raises(ValueError, match="narrativa_grezza"):
+    with pytest.raises(ValueError, match="raw_narrative"):
         m1_excluded_sentences(resp)
 
 
@@ -800,8 +800,8 @@ def _m1_and_istat_sentences(
     raw: str,
 ) -> tuple[list[tuple[int, int]], tuple[tuple[int, int], ...]]:
     resp = _resp_istat(raw)
-    assert resp.controllo_istat is not None
-    return _measured_spans(raw, "analyze"), resp.controllo_istat.frasi_istat_m1
+    assert resp.istat_check is not None
+    return _measured_spans(raw, "analyze"), resp.istat_check.frasi_istat_m1
 
 
 @pytest.mark.parametrize("raw", _ALL_ISTAT)

@@ -66,15 +66,15 @@ _CONTEXT = (
     "gli altri sono comunque in mappa e nella lista."
 )
 _HEADERS = {
-    "ontologia": "Rischi da ontologia [ONTOLOGIA]",
-    "contesto": "Rischi dal contesto [CONTESTO]",
-    "speculativo": "Ipotesi speculative [SPECULATIVO]",
+    "ontology": "Rischi da ontologia [ONTOLOGIA]",
+    "context": "Rischi dal contesto [CONTESTO]",
+    "speculative": "Ipotesi speculative [SPECULATIVO]",
     "istat": "Dati statistici ISTAT [ISTAT]",
 }
 _TOKEN = {
-    "ontologia": "[ONTOLOGIA]",
-    "contesto": "[CONTESTO]",
-    "speculativo": "[SPECULATIVO]",
+    "ontology": "[ONTOLOGIA]",
+    "context": "[CONTESTO]",
+    "speculative": "[SPECULATIVO]",
     "istat": "[ISTAT]",
 }
 
@@ -103,9 +103,9 @@ def _check(text: str) -> CheckOutcome:
     return check_figures(
         text,
         blocks=_spans(text),
-        istat_block=_BLOCK.testo,
+        istat_block=_BLOCK.text,
         context_without_istat=_CONTEXT,
-        rows=_BLOCK.righe,
+        rows=_BLOCK.rows,
     )
 
 
@@ -131,99 +131,99 @@ _CASES: list[tuple[str, str, Reason | None]] = [
     ),
     ("istat", "Il totale dei delitti denunciati e' 217.536 nel 2024.", _FIGURE),
     ("istat", "Nel 2024 si contano 19.843 casi.", _FIGURE),
-    ("ontologia", "Il Colosseo concentra 134.169 furti.", _FIGURE),
-    ("contesto", "La zona ha 4.876,4 visitatori.", _FIGURE),
+    ("ontology", "Il Colosseo concentra 134.169 furti.", _FIGURE),
+    ("context", "La zona ha 4.876,4 visitatori.", _FIGURE),
     (
-        "speculativo",
+        "speculative",
         "Forse i furti potrebbero essere collegati ai 134.169 casi denunciati.",
         _FIGURE,
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo i dati ISTAT del Comune di Roma i furti sono 134.169.",
         _FIGURE,
     ),
     # equivalent formats: always the same ISTAT figure
-    ("ontologia", "I furti sono 134169 nel 2024.", _FIGURE),
-    ("ontologia", "I furti sono 134 169 nel 2024.", _FIGURE),
-    ("ontologia", "I furti sono 134\xa0169 nel 2024.", _FIGURE),
-    ("ontologia", "I furti sono 134 169 nel 2024.", _FIGURE),
-    ("ontologia", "I furti sono 4876.4 ogni 100.000 abitanti.", _FIGURE),
-    ("ontologia", "Le rapine in esercizi commerciali calano del -16%.", _FIGURE),
-    ("ontologia", "Le rapine in esercizi commerciali variano del –16%.", _FIGURE),
+    ("ontology", "I furti sono 134169 nel 2024.", _FIGURE),
+    ("ontology", "I furti sono 134 169 nel 2024.", _FIGURE),
+    ("ontology", "I furti sono 134\xa0169 nel 2024.", _FIGURE),
+    ("ontology", "I furti sono 134 169 nel 2024.", _FIGURE),
+    ("ontology", "I furti sono 4876.4 ogni 100.000 abitanti.", _FIGURE),
+    ("ontology", "Le rapine in esercizi commerciali calano del -16%.", _FIGURE),
+    ("ontology", "Le rapine in esercizi commerciali variano del –16%.", _FIGURE),
     # roundings and invented numbers: the reason stays the first one
     (
-        "ontologia",
+        "ontology",
         "I furti sono circa 134.000 (fonte ISTAT, Comune di Roma, 2024).",
         "numero_non_ammesso",
     ),
-    ("ontologia", "I furti sono 4.876 ogni 100.000 abitanti.", "numero_non_ammesso"),
-    ("ontologia", "Nel 2023 i furti erano 134.169.", "numero_non_ammesso"),
-    ("ontologia", "Tre banche su 9 sono esposte.", "numero_non_ammesso"),
+    ("ontology", "I furti sono 4.876 ogni 100.000 abitanti.", "numero_non_ammesso"),
+    ("ontology", "Nel 2023 i furti erano 134.169.", "numero_non_ammesso"),
+    ("ontology", "Tre banche su 9 sono esposte.", "numero_non_ammesso"),
     # years, period and numbers of the context remain allowed
-    ("ontologia", "I dati coprono il periodo 2014-2024.", None),
-    ("ontologia", "I dati coprono il periodo 2014\u20132024.", None),
+    ("ontology", "I dati coprono il periodo 2014-2024.", None),
+    ("ontology", "I dati coprono il periodo 2014\u20132024.", None),
     # C3: a sentence in a residual [ISTAT] always talks about the datum, so it needs the place
     ("istat", "I dati coprono il periodo 2014-2024.", "luogo_mancante"),
     ("istat", "Nel Comune di Roma i dati coprono il periodo 2014-2024.", None),
     # B1: national "livello"/"valore" do not make a sentence talk about ISTAT
     (
-        "ontologia",
+        "ontology",
         "Il Colosseo e' un luogo di interesse a livello nazionale esposto a furti.",
         None,
     ),
-    ("contesto", "La zona attira flussi di livello nazionale.", None),
+    ("context", "La zona attira flussi di livello nazionale.", None),
     # B2: comparison words only count near the term of comparison
-    ("ontologia", "Secondo l'ISTAT a Roma i furti e reati simili sono in calo.", None),
+    ("ontology", "Secondo l'ISTAT a Roma i furti e reati simili sono in calo.", None),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma i furti al piano superiore sono in calo.",
         None,
     ),
     (
-        "ontologia",
+        "ontology",
         "In linea con l'ontologia, secondo l'ISTAT nel Comune di Roma i furti hanno un tasso più basso di quello italiano.",
         "confronto_contrario",
     ),
     (
-        "ontologia",
+        "ontology",
         "In linea con l'ontologia, secondo l'ISTAT nel Comune di Roma i furti hanno un tasso più alto di quello italiano.",
         None,
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma i furti sono al di sopra della media italiana.",
         None,
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma i furti hanno un tasso maggiore di quello italiano.",
         None,
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma i furti hanno un tasso più contenuto di quello italiano.",
         "confronto_contrario",
     ),
     # two classes in the same sentence: not verifiable, removed
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma i furti sono sopra la media italiana e i danneggiamenti sotto la media italiana.",
         "confronto_contrario",
     ),
     # C1: the item is resolved from the name of the linked risk
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma il furto di beni ha un tasso più basso di quello italiano.",
         "confronto_contrario",
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma il furto di beni ha un tasso più alto di quello italiano.",
         None,
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma il furto di beni e' in calo.",
         # C-1: the furto di beni is linked to furti (declining), danneggiamenti (without
         # trend) and robberies in shops (growing): it must hold for all
@@ -231,119 +231,119 @@ _CASES: list[tuple[str, str, Reason | None]] = [
     ),
     # no item even from the risks: comparison or trend not verifiable
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma il fenomeno ha un tasso più alto di quello italiano.",
         "confronto_contrario",
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma il fenomeno e' in calo.",
         "direzione_contraria",
     ),
-    ("ontologia", "Tra i 12 POI analizzati, Bar 2000 e' esposto a rapina.", None),
-    ("ontologia", "1. Rischio di rapina per Bar 2000.", None),
+    ("ontology", "Tra i 12 POI analizzati, Bar 2000 e' esposto a rapina.", None),
+    ("ontology", "1. Rischio di rapina per Bar 2000.", None),
     # a variation is an ISTAT figure only with '%': "10 anni" is the period
     (
-        "ontologia",
+        "ontology",
         "Nel Comune di Roma il totale dei delitti denunciati e' cambiato negli ultimi 10 anni.",
         None,
     ),
     # #365 D3 (a): a sentence that talks about the ISTAT datum names a place of the rows
     (
-        "ontologia",
+        "ontology",
         "Secondo i dati ISTAT i furti hanno un tasso piu' alto di quello italiano.",
         "luogo_mancante",
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo i dati ISTAT del Comune di Roma, i furti hanno un tasso più alto di quello italiano e sono in calo dal 2014 (voce più ampia del rischio).",
         None,
     ),
-    ("ontologia", "Per l'ISTAT a Roma i furti sono sopra la media italiana.", None),
-    ("ontologia", "I furti sono sotto la media nazionale.", "luogo_mancante"),
-    ("ontologia", "Rispetto all'Italia i furti sono in calo.", "luogo_mancante"),
-    ("ontologia", "Rispetto all’Italia i furti sono in calo.", "luogo_mancante"),
-    ("ontologia", "I delitti denunciati per furti sono in calo.", "luogo_mancante"),
-    ("ontologia", "Secondo l'ISTAT i furti sono in aumento.", "luogo_mancante"),
+    ("ontology", "Per l'ISTAT a Roma i furti sono sopra la media italiana.", None),
+    ("ontology", "I furti sono sotto la media nazionale.", "luogo_mancante"),
+    ("ontology", "Rispetto all'Italia i furti sono in calo.", "luogo_mancante"),
+    ("ontology", "Rispetto all’Italia i furti sono in calo.", "luogo_mancante"),
+    ("ontology", "I delitti denunciati per furti sono in calo.", "luogo_mancante"),
+    ("ontology", "Secondo l'ISTAT i furti sono in aumento.", "luogo_mancante"),
     (
-        "speculativo",
+        "speculative",
         "Forse i delitti denunciati di furti sono in aumento.",
         "luogo_mancante",
     ),
     (
-        "ontologia",
+        "ontology",
         "Il totale dei delitti denunciati e' stabile negli ultimi 10 anni.",
         "luogo_mancante",
     ),
     # R1 (review 2): the place name alone does not make a sentence talk about ISTAT,
     # not even with comparison or direction words
     (
-        "ontologia",
+        "ontology",
         "Nel Comune di Roma i furti sono piu' alti nelle zone turistiche.",
         None,
     ),
-    ("contesto", "Nel Comune di Roma i furti sono in aumento.", None),
+    ("context", "Nel Comune di Roma i furti sono in aumento.", None),
     (
-        "ontologia",
+        "ontology",
         "Il furto di beni domina la zona e i furti sono in aumento per la folla.",
         None,
     ),
-    ("ontologia", "A Roma la folla aumenta le occasioni di furti nelle scuole.", None),
-    ("ontologia", "La visibilita' ridotta favorisce i danneggiamenti a Roma.", None),
-    ("contesto", "Le sale giochi di Roma attirano furti.", None),
-    ("contesto", "Bar 2000 e' esposto a furti di notte.", None),
+    ("ontology", "A Roma la folla aumenta le occasioni di furti nelle scuole.", None),
+    ("ontology", "La visibilita' ridotta favorisce i danneggiamenti a Roma.", None),
+    ("context", "Le sale giochi di Roma attirano furti.", None),
+    ("context", "Bar 2000 e' esposto a furti di notte.", None),
     # #365 D3 (b): the comparison agrees with the classification of the row
     # (thefts, damage and robberies of the fixture: all "piu' alto")
     (
-        "ontologia",
+        "ontology",
         "Secondo i dati ISTAT del Comune di Roma, i furti hanno un tasso più basso di quello italiano.",
         "confronto_contrario",
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, a Roma i furti sono inferiori alla media nazionale.",
         "confronto_contrario",
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, a Roma i danneggiamenti sono in linea con il dato nazionale.",
         "confronto_contrario",
     ),
     (
-        "contesto",
+        "context",
         "Secondo l'ISTAT, a Roma i danneggiamenti sono superiori alla media italiana.",
         None,
     ),
     ("overview", "Nel Comune di Roma i furti sono sopra la media italiana.", None),
     # D7: the total has its comparison too (higher in the fixture)
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma il totale dei delitti e' piu' alto della media italiana.",
         None,
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT, nel Comune di Roma il totale dei delitti e' piu' basso della media italiana.",
         "confronto_contrario",
     ),
     # direction contrary to the sign (or without a computed trend)
     (
-        "ontologia",
+        "ontology",
         "Secondo i dati ISTAT del Comune di Roma, le rapine in esercizi commerciali mostrano un calo.",
         "direzione_contraria",
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT nel Comune di Roma le rapine in esercizi commerciali sono scese.",
         "direzione_contraria",
     ),
     (
-        "ontologia",
+        "ontology",
         "Secondo l'ISTAT nel Comune di Roma i danneggiamenti sono in aumento.",
         "direzione_contraria",
     ),
     (
-        "contesto",
+        "context",
         "Nel Comune di Roma i delitti denunciati per furti sono in aumento.",
         "direzione_contraria",
     ),
@@ -377,7 +377,7 @@ def test_missing_istat_header_removes_the_figures_in_the_synthesis() -> None:
         ("overview", None),
         ("overview", "cifra_istat_fuori_blocco"),
         ("intestazione", None),
-        ("ontologia", None),
+        ("ontology", None),
     ]
     assert (
         outcome.testo_filtrato
@@ -398,7 +398,7 @@ def test_contrary_direction_outside_the_istat_block() -> None:
     assert [(f.blocco, f.motivo) for f in outcome.frasi] == [
         ("overview", "luogo_mancante"),
         ("intestazione", None),
-        ("ontologia", "direzione_contraria"),
+        ("ontology", "direzione_contraria"),
     ]
 
 
@@ -455,7 +455,7 @@ def test_istat_sentences_m1_are_m1_sentences_of_the_measured_block() -> None:
         "Secondo l'ISTAT a Roma i furti sono in calo.\n"
     )
     outcome = _check(text)
-    ontology = [f for f in outcome.frasi if f.blocco == "ontologia"]
+    ontology = [f for f in outcome.frasi if f.blocco == "ontology"]
     assert len(ontology) == 1 and ontology[0].parla_di_istat
     assert _istat_sentences_m1(text, outcome) == [
         "Secondo l'ISTAT a Roma i furti sono in calo"
@@ -678,7 +678,7 @@ def test_per_sentence_comparison_metrics() -> None:
         "furti sono sopra la media italiana. Secondo l'ISTAT a Roma i furti sono "
         "sotto la media italiana. Il furto di beni domina.\n"
     )
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontologia"]
+    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
     assert [
         (f.parla_di_istat, f.confronto, f.confronto_coerente, f.motivo)
         for f in sentences
@@ -731,7 +731,7 @@ def test_comparison_per_place_and_item_without_classification() -> None:
     province = make_row(
         place="ITE43",
         name="Provincia di Roma",
-        kind="provincia",
+        kind="province",
         rate=1000.0,
         variation=5,
     )
@@ -742,10 +742,10 @@ def test_comparison_per_place_and_item_without_classification() -> None:
             {
                 "poi_id": "b",
                 "istat": IstatPoi(
-                    cornice=make_frame(
-                        place="ITE43", name="Provincia di Roma", kind="provincia"
+                    frame=make_frame(
+                        place="ITE43", name="Provincia di Roma", kind="province"
                     ),
-                    righe=(province,),
+                    rows=(province,),
                 ),
             },
         ],
@@ -763,7 +763,7 @@ def test_comparison_per_place_and_item_without_classification() -> None:
     for sentence, expected in cases.items():
         text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
         outcome = _check_with(text, block)
-        assert [f.motivo for f in outcome.frasi if f.blocco == "ontologia"] == [
+        assert [f.motivo for f in outcome.frasi if f.blocco == "ontology"] == [
             expected
         ], sentence
 
@@ -825,9 +825,9 @@ def test_apply_check_with_active_block_filters_and_returns_outcome() -> None:
     assert outcome == check_figures(
         text,
         blocks=_spans(text),
-        istat_block=_BLOCK.testo,
+        istat_block=_BLOCK.text,
         context_without_istat=_CONTEXT,
-        rows=_BLOCK.righe,
+        rows=_BLOCK.rows,
     )
 
 
@@ -841,11 +841,11 @@ def test_year_span_is_an_allowed_number_not_an_istat_figure() -> None:
     outcome = check_figures(
         text,
         blocks=_spans(text),
-        istat_block=block.testo,
+        istat_block=block.text,
         context_without_istat=_CONTEXT,
-        rows=block.righe,
+        rows=block.rows,
     )
-    sentence = [f for f in outcome.frasi if f.blocco == "ontologia"][0]
+    sentence = [f for f in outcome.frasi if f.blocco == "ontology"][0]
     assert sentence.motivo is None
     # 10 coincides with the absolute value of the variation (-10%): without '%' it is the period
     assert sentence.cifre_istat == 0
@@ -889,9 +889,9 @@ def _check_with(text: str, block: IstatBlock, context: str = _CONTEXT) -> CheckO
     return check_figures(
         text,
         blocks=_spans(text),
-        istat_block=block.testo,
+        istat_block=block.text,
         context_without_istat=context,
-        rows=block.righe,
+        rows=block.rows,
     )
 
 
@@ -944,7 +944,7 @@ def test_user_question_number_not_allowed_in_the_synthesis() -> None:
     assert [(f.blocco, f.motivo) for f in outcome.frasi] == [
         ("overview", "numero_non_ammesso"),
         ("intestazione", None),
-        ("contesto", None),
+        ("context", None),
     ]
 
 
@@ -974,11 +974,11 @@ def test_legal_reference_neither_splits_the_sentence_nor_is_a_figure() -> None:
     )
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check_with(text, _DAMAGE_AND_SEVEN)
-    assert [r.tasso for r in _DAMAGE_AND_SEVEN.righe if r.voce == "BANKROB"] == [7.0]
+    assert [r.rate for r in _DAMAGE_AND_SEVEN.rows if r.item == "BANKROB"] == [7.0]
     assert [
         (f.testo, f.motivo, f.cifre_istat)
         for f in outcome.frasi
-        if f.blocco == "ontologia"
+        if f.blocco == "ontology"
     ] == [(sentence, None, 0)]
     assert outcome.testo_filtrato == text
 
@@ -998,7 +998,7 @@ _PROVINCE = make_row(
     place="ITE43",
     name="Provincia di Roma",
     short="Roma",
-    kind="provincia",
+    kind="province",
     offences=200000,
     comparison=190000,
     rate=4700.1,
@@ -1011,13 +1011,13 @@ _TWO_PLACES = istat_block_for_zone(
         {
             "poi_id": "b",
             "istat": IstatPoi(
-                cornice=make_frame(
+                frame=make_frame(
                     place="ITE43",
                     name="Provincia di Roma",
                     short="Roma",
-                    kind="provincia",
+                    kind="province",
                 ),
-                righe=(_PROVINCE,),
+                rows=(_PROVINCE,),
             ),
         },
     ],
@@ -1057,7 +1057,7 @@ def test_direction_per_place_and_item(sentence: str, expected: Reason | None) ->
     """R6 (review 2): if the sentence names a place of the rows its values apply."""
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check_with(text, _TWO_PLACES)
-    assert [(f.testo, f.motivo) for f in outcome.frasi if f.blocco == "ontologia"] == [
+    assert [(f.testo, f.motivo) for f in outcome.frasi if f.blocco == "ontology"] == [
         (sentence, expected)
     ]
 
@@ -1101,7 +1101,7 @@ def test_the_variation_of_the_total_is_no_longer_an_allowed_figure() -> None:
     istat = istat_for_poi(45.4642, 9.19, ["Property_theft"])
     assert istat is not None
     block = istat_block_for_poi(istat)
-    assert "-13%" not in block.testo
+    assert "-13%" not in block.text
     text = (
         "Sintesi.\n\nDati statistici ISTAT [ISTAT]\n"
         "Nel Comune di Milano il totale dei delitti denunciati e' in calo del -13% "
@@ -1110,9 +1110,9 @@ def test_the_variation_of_the_total_is_no_longer_an_allowed_figure() -> None:
     outcome = check_figures(
         text,
         blocks=_spans(text),
-        istat_block=block.testo,
+        istat_block=block.text,
         context_without_istat=_CONTEXT,
-        rows=block.righe,
+        rows=block.rows,
     )
     assert "-13%" not in outcome.testo_filtrato
     citing = [f for f in outcome.frasi if "-13%" in text[f.inizio : f.fine]]
@@ -1128,7 +1128,7 @@ def test_item_from_the_risk_with_typographic_apostrophe() -> None:
         rate=100.0,
         italy=200.0,
         variation=5,
-        links=(make_link("Car_theft", "Furto d'auto", "esatta"),),
+        links=(make_link("Car_theft", "Furto d'auto", "exact"),),
     )
     block = istat_block_for_poi(istat_poi(auto))
     base = "Secondo l'ISTAT, nel Comune di Roma il furto {} ha un tasso più {} di quello italiano."
@@ -1140,7 +1140,7 @@ def test_item_from_the_risk_with_typographic_apostrophe() -> None:
     for sentence, expected in cases.items():
         text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
         outcome = _check_with(text, block)
-        assert [f.motivo for f in outcome.frasi if f.blocco == "ontologia"] == [
+        assert [f.motivo for f in outcome.frasi if f.blocco == "ontology"] == [
             expected
         ], sentence
 
@@ -1155,7 +1155,7 @@ def test_the_prompt_example_sentence_passes_the_check() -> None:
     assert [
         (f.motivo, f.confronto_coerente, f.direzione_coerente)
         for f in outcome.frasi
-        if f.blocco == "ontologia"
+        if f.blocco == "ontology"
     ] == [(None, True, True)]
 
 
@@ -1167,7 +1167,7 @@ _COMPUTER = make_row(
     rate=120.0,
     italy=80.0,
     variation=12,
-    links=(make_link("Cyber_attack", "Attacco informatico", "piu_larga"),),
+    links=(make_link("Cyber_attack", "Attacco informatico", "broader"),),
 )
 _STREET = make_row(
     "STREETROB",
@@ -1175,7 +1175,7 @@ _STREET = make_row(
     rate=90.0,
     italy=40.0,
     variation=32,
-    links=(make_link("Mugging", "Aggressione a scopo di furto", "esatta"),),
+    links=(make_link("Mugging", "Aggressione a scopo di furto", "exact"),),
 )
 _REAL_ZONE = istat_block_for_zone(
     [{"poi_id": "a", "istat": istat_poi(_MUNICIPALITY, _COMPUTER, _STREET)}],
@@ -1227,7 +1227,7 @@ def test_sentence_naming_an_item_and_a_marker_talks_about_istat(
 ) -> None:
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check_with(text, _REAL_ZONE)
-    assert [f.motivo for f in outcome.frasi if f.blocco == "ontologia"] == [expected]
+    assert [f.motivo for f in outcome.frasi if f.blocco == "ontology"] == [expected]
 
 
 def test_the_crowding_rate_does_not_talk_about_istat() -> None:
@@ -1281,7 +1281,7 @@ def test_reported_offences_resolves_to_the_total(
 ) -> None:
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check_with(text, _REAL_ZONE)
-    sentences = [f for f in outcome.frasi if f.blocco == "ontologia"]
+    sentences = [f for f in outcome.frasi if f.blocco == "ontology"]
     assert [f.motivo for f in sentences] == [expected]
     if "per furti" in sentence:
         assert sentences[0].voci == ("THEFT",)
@@ -1299,7 +1299,7 @@ def test_reported_offences_resolves_to_the_total(
 def test_markdown_does_not_hide_the_item(sentence: str) -> None:
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check_with(text, _REAL_ZONE)
-    assert [f.motivo for f in outcome.frasi if f.blocco == "ontologia"] == [
+    assert [f.motivo for f in outcome.frasi if f.blocco == "ontology"] == [
         "luogo_mancante"
     ]
 
@@ -1311,7 +1311,7 @@ def _ontology(body: str) -> str:
     return f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{body}\n"
 
 
-def _reasons(outcome: CheckOutcome, block: str = "ontologia") -> list[Reason | None]:
+def _reasons(outcome: CheckOutcome, block: str = "ontology") -> list[Reason | None]:
     return [f.motivo for f in outcome.frasi if f.blocco == block]
 
 
@@ -1329,7 +1329,7 @@ def test_list_after_the_place_inherits_it() -> None:
     )
     text = _ontology(body)
     outcome = _check_with(text, _REAL_ZONE)
-    sentences = [f for f in outcome.frasi if f.blocco == "ontologia"]
+    sentences = [f for f in outcome.frasi if f.blocco == "ontology"]
     assert [(f.motivo, f.luogo, f.luogo_ereditato) for f in sentences] == [
         (None, True, False),
         (None, False, True),
@@ -1422,7 +1422,7 @@ def test_no_inheritance_across_blocks() -> None:
     outcome = _check_with(text, _REAL_ZONE)
     assert _reasons(outcome, "overview") == [None]
     assert _reasons(outcome) == ["luogo_mancante", None]
-    assert _reasons(outcome, "contesto") == ["luogo_mancante"]
+    assert _reasons(outcome, "context") == ["luogo_mancante"]
 
 
 # --- #365, fix 4: "tasso" and "voce" as markers only in the ISTAT sense ---
@@ -1431,9 +1431,9 @@ _THEFTS_WITH_RISKS = istat_block_for_poi(
     istat_poi(
         make_row(
             links=(
-                make_link("Vehicle_Theft", "Furto di veicolo", "piu_stretta"),
-                make_link("Copper_theft", "Furto di rame", "piu_larga"),
-                make_link("Goods_theft", "Furto di merci", "piu_larga"),
+                make_link("Vehicle_Theft", "Furto di veicolo", "narrower"),
+                make_link("Copper_theft", "Furto di rame", "broader"),
+                make_link("Goods_theft", "Furto di merci", "broader"),
             )
         ),
         _DAMAGES,
@@ -1480,7 +1480,7 @@ def test_rate_and_item_mark_only_in_the_istat_sense(
 ) -> None:
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check_with(text, _THEFTS_WITH_RISKS)
-    assert [f.motivo for f in outcome.frasi if f.blocco == "ontologia"] == [expected]
+    assert [f.motivo for f in outcome.frasi if f.blocco == "ontology"] == [expected]
 
 
 # --- #365, fix 5 (final review) ---
@@ -1549,7 +1549,7 @@ def test_list_with_inherited_place_counts_items_with_trend_or_comparison() -> No
         "- furti: più alti della media;\n"
         "- danneggiamenti: in crescita.\n"
     )
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontologia"]
+    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
     assert [(f.motivo, f.parla_di_istat) for f in sentences] == [
         (None, True),
         ("direzione_contraria", True),
@@ -1562,7 +1562,7 @@ def test_list_with_inherited_place_counts_items_with_trend_or_comparison() -> No
 def test_without_inherited_place_the_list_line_stays_out() -> None:
     """C-2 only holds inside the paragraph with a place: without it, R1 stays."""
     text = "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n- furti: in crescita;\n"
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontologia"]
+    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
     assert [(f.motivo, f.parla_di_istat) for f in sentences] == [(None, False)]
 
 
@@ -1633,7 +1633,7 @@ def test_adjective_italiani_is_not_a_comparison() -> None:
         "Secondo l'ISTAT, nel Comune di Roma i furti sono in calo dal 2014, anche "
         "per una minore presenza di turisti italiani.\n"
     )
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontologia"]
+    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
     assert [(f.motivo, f.confronto) for f in sentences] == [(None, "")]
 
 
@@ -1758,7 +1758,7 @@ def test_the_list_does_not_inherit_across_blocks() -> None:
         f"Rischi dal contesto [CONTESTO]\n- {_THEFTS_ITEM}\n"
     )
     outcome = _check_with(text, _REAL_ZONE)
-    assert _reasons(outcome, "contesto") == ["luogo_mancante"]
+    assert _reasons(outcome, "context") == ["luogo_mancante"]
 
 
 def test_the_list_must_follow_the_introduction_immediately() -> None:
@@ -1832,17 +1832,17 @@ def test_risk_list_after_an_istat_sentence_stays(introduction: str) -> None:
     ("block", "sentence"),
     [
         (
-            "ontologia",
+            "ontology",
             "Il dato italiano della sicurezza stradale è migliorato negli ultimi anni.",
         ),
-        ("ontologia", "Il quartiere ha un'età media superiore alla media nazionale."),
-        ("contesto", "Il quartiere ha un'età media superiore alla media nazionale."),
-        ("ontologia", "Il tasso nazionale di disoccupazione giovanile è alto."),
+        ("ontology", "Il quartiere ha un'età media superiore alla media nazionale."),
+        ("context", "Il quartiere ha un'età media superiore alla media nazionale."),
+        ("ontology", "Il tasso nazionale di disoccupazione giovanile è alto."),
         (
-            "ontologia",
+            "ontology",
             "Rispetto all'Italia del Nord, l'area ha più presenze turistiche.",
         ),
-        ("contesto", "Quello italiano è un contesto turistico maturo."),
+        ("context", "Quello italiano è un contesto turistico maturo."),
     ],
 )
 def test_national_sentence_without_item_does_not_talk_about_istat(
@@ -1909,8 +1909,8 @@ def test_the_numbers_of_the_block_are_not_istat_figures(
 ) -> None:
     """#385: the threshold and the decriminalisation year that the block writes do not
     count as ISTAT figures, even if they coincide with a rate or a count."""
-    assert "meno di 20 delitti" in _THRESHOLD_AND_2016.testo
-    assert "del 2016" in _THRESHOLD_AND_2016.testo
+    assert "meno di 20 delitti" in _THRESHOLD_AND_2016.text
+    assert "del 2016" in _THRESHOLD_AND_2016.text
     text = _ontology(sentence)
     # context without numbers: "20" does not coincide by chance (cf. "su 20" of _CONTEXT)
     outcome = _check_with(text, _THRESHOLD_AND_2016, context="ZONA: Colosseo")
@@ -1944,7 +1944,7 @@ def test_short_list_line_after_istat_introduction(
     body: str, expected: tuple[Reason | None, bool]
 ) -> None:
     text = _ontology(f"I dati ISTAT del Comune di Roma (2024) indicano:\n{body}")
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontologia"]
+    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
     assert [(f.motivo, f.parla_di_istat) for f in sentences] == [(None, True), expected]
 
 
@@ -1956,7 +1956,7 @@ def test_a_new_explicit_place_closes_the_istat_list() -> None:
         "Secondo l'ISTAT nel Comune di Roma i furti sono in calo.\n"
         "furti: in crescita;"
     )
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontologia"]
+    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
     assert [(f.motivo, f.parla_di_istat) for f in sentences] == [
         (None, True),
         (None, True),
@@ -2267,7 +2267,7 @@ _LOW_PROVINCE = make_row(
     place="ITE43",
     name="Provincia di Roma",
     short="Roma",
-    kind="provincia",
+    kind="province",
     rate=1000.0,
     italy=1788.7,
     variation=5,

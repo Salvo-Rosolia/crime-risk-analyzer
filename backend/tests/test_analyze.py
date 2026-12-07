@@ -69,9 +69,9 @@ class _RecordingLLMClient:
         )
 
 
-def _pois(citta: str) -> list[Poi]:
+def _pois(city: str) -> list[Poi]:
     return [
-        make_poi(id="1", citta=citta),
+        make_poi(id="1", citta=city),
         make_poi(
             id="2",
             name="Bar Roma",
@@ -79,7 +79,7 @@ def _pois(citta: str) -> list[Poi]:
             lon=12.50,
             osm_tags="amenity=bar",
             ontology_class="GenericUrbanPOI",
-            citta=citta,
+            citta=city,
         ),
     ]
 
@@ -92,8 +92,8 @@ def _patch_io(monkeypatch: pytest.MonkeyPatch) -> None:
     """Patch only the I/O that the circle path (#318) really goes through.
 
     With the circle ``geocode_zone`` is not called (it is only called in the
-    citta + zona mode, see ``_patch_zone_io``): ``resolve_circle`` always passes
-    its own ``geo_source``. The citta/zona label comes from
+    city + zone mode, see ``_patch_zone_io``): ``resolve_circle`` always passes
+    its own ``geo_source``. The city/zone label comes from
     ``area_search.reverse_geocode_label`` (reverse geocode of the center); the
     bbox comes from ``bbox_from_circle`` (pure, no I/O) -- so only the label
     has to be simulated here.
@@ -101,9 +101,9 @@ def _patch_io(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(area_search, "reverse_geocode_label", _fake_reverse_geocode)
 
     async def _fake_fetch(
-        bbox: object, citta: str, *args: object, **kwargs: object
+        bbox: object, city: str, *args: object, **kwargs: object
     ) -> list[Poi]:
-        return _pois(citta)
+        return _pois(city)
 
     monkeypatch.setattr(retrieval, "fetch_pois", _fake_fetch)
 
@@ -118,12 +118,12 @@ def _client(llm: object = None, *, settings: Settings | None = None) -> TestClie
 
 
 def test_analyze_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    """#292: the route answers in phase 1 -- structured data, ``narrativa`` absent.
+    """#292: the route answers in phase 1 -- structured data, ``narrative`` absent.
 
     ``narrativa is None`` is not a fallback (``fallback`` stays ``False``): it
-    tells the client that the text is on its way from ``POST /analyze/narrativa``.
+    tells the client that the text is on its way from ``POST /analyze/narrative``.
     The distinction is the contract on which the frontend decides whether to show
-    the narrativa skeleton or the "LLM down" message.
+    the narrative skeleton or the "LLM down" message.
     """
     _patch_io(monkeypatch)
     resp = cast(
@@ -135,18 +135,18 @@ def test_analyze_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["citta"] == "Roma"
-    assert body["zona_normalizzata"] == "Trastevere"
+    assert body["city"] == "Roma"
+    assert body["normalized_zone"] == "Trastevere"
     assert body["fallback"] is False
-    assert body["narrativa"] is None
+    assert body["narrative"] is None
     assert [p["confidence"] for p in body["poi"]] == ["verificato", None]
 
 
-def test_analyze_contesto_hash_changes_with_the_session(
+def test_analyze_context_hash_changes_with_the_session(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """#416: the same input from sessions with different sources does not share the
-    fingerprint (and therefore cannot reuse another set's narrativa)."""
+    fingerprint (and therefore cannot reuse another set's narrative)."""
     import dataclasses
 
     from crime_risk_analyzer.sources import routes as sources_routes
@@ -165,9 +165,9 @@ def test_analyze_contesto_hash_changes_with_the_session(
         lambda: store
     )
     body = {"center": {"lat": 41.89, "lon": 12.49}, "radius_m": 2000.0}
-    default = client.post("/analyze", json=body).json()["contesto_hash"]
+    default = client.post("/analyze", json=body).json()["context_hash"]
     with_set = client.post("/analyze", json=body, headers={"X-Session-Id": sid}).json()[
-        "contesto_hash"
+        "context_hash"
     ]
     assert default != with_set
 
@@ -243,16 +243,16 @@ def test_analyze_zone_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
         ),
     )
     assert resp.status_code == 422
-    assert resp.json()["detail"]["errore"] == "zona_non_geocodificabile"
+    assert resp.json()["detail"]["error_code"] == "zone_not_geocodable"
 
 
 def test_analyze_reports_reverse_geocoded_city(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """#318: the ``citta`` in the response is the one from the reverse geocode of the
+    """#318: the ``city`` in the response is the one from the reverse geocode of the
     center.
 
-    There is no allowlist anymore (already removed by #191) nor a ``citta`` field
+    There is no allowlist anymore (already removed by #191) nor a ``city`` field
     in the request: it checks that ``center.lat``/``center.lon`` reach
     ``reverse_geocode_label`` and that the returned label ends up in the response.
     """
@@ -263,9 +263,9 @@ def test_analyze_reports_reverse_geocoded_city(
         return ("Acireale", "Centro")
 
     async def _fake_fetch(
-        bbox: object, citta: str, *args: object, **kwargs: object
+        bbox: object, city: str, *args: object, **kwargs: object
     ) -> list[Poi]:
-        return _pois(citta)
+        return _pois(city)
 
     monkeypatch.setattr(area_search, "reverse_geocode_label", _recording_reverse)
     monkeypatch.setattr(retrieval, "fetch_pois", _fake_fetch)
@@ -277,7 +277,7 @@ def test_analyze_reports_reverse_geocoded_city(
         ),
     )
     assert resp.status_code == 200
-    assert resp.json()["citta"] == "Acireale"
+    assert resp.json()["city"] == "Acireale"
     assert seen == [(37.61, 15.16)]
 
 
@@ -285,7 +285,7 @@ def test_analyze_rejects_out_of_range_radius(monkeypatch: pytest.MonkeyPatch) ->
     """radius_m outside [search_radius_min_m, search_radius_max_m] -> 422 (#318).
 
     Pydantic validation before any I/O, like the old ``max_length=100`` limit on
-    ``citta`` (removed together with the field): a malformed body must reach
+    ``city`` (removed together with the field): a malformed body must reach
     neither the reverse geocode nor Overpass.
     """
     _patch_io(monkeypatch)
@@ -299,10 +299,10 @@ def test_analyze_rejects_out_of_range_radius(monkeypatch: pytest.MonkeyPatch) ->
     assert resp.status_code == 422
 
 
-def _pois_by_radius(citta: str) -> list[Poi]:
+def _pois_by_radius(city: str) -> list[Poi]:
     """One POI at the exact center of the request + one more than a km away (#318)."""
     return [
-        make_poi(id="vicino", citta=citta),
+        make_poi(id="vicino", citta=city),
         make_poi(
             id="lontano",
             name="Bar Roma",
@@ -310,7 +310,7 @@ def _pois_by_radius(citta: str) -> list[Poi]:
             lon=12.50,
             osm_tags="amenity=bar",
             ontology_class="GenericUrbanPOI",
-            citta=citta,
+            citta=city,
         ),
     ]
 
@@ -331,9 +331,9 @@ def test_analyze_radius_m_really_reaches_the_geospatial_filter(
     monkeypatch.setattr(area_search, "reverse_geocode_label", _fake_reverse_geocode)
 
     async def _fake_fetch(
-        bbox: object, citta: str, *args: object, **kwargs: object
+        bbox: object, city: str, *args: object, **kwargs: object
     ) -> list[Poi]:
-        return _pois_by_radius(citta)
+        return _pois_by_radius(city)
 
     monkeypatch.setattr(retrieval, "fetch_pois", _fake_fetch)
     resp = cast(
@@ -362,7 +362,7 @@ def test_analyze_overpass_down(monkeypatch: pytest.MonkeyPatch) -> None:
         ),
     )
     assert resp.status_code == 503
-    assert resp.json()["detail"]["errore"] == "overpass_non_disponibile"
+    assert resp.json()["detail"]["error_code"] == "overpass_unavailable"
 
 
 def test_overpass_503_message_is_for_the_user_not_technical(
@@ -384,16 +384,16 @@ def test_overpass_503_message_is_for_the_user_not_technical(
     )
     detail = resp.json()["detail"]
     assert resp.status_code == 503
-    assert detail["errore"] == "overpass_non_disponibile"
-    assert "Riprova" in detail["messaggio"]
-    assert "502" not in detail["messaggio"]
+    assert detail["error_code"] == "overpass_unavailable"
+    assert "Riprova" in detail["message"]
+    assert "502" not in detail["message"]
 
 
 def test_analyze_never_calls_the_llm(monkeypatch: pytest.MonkeyPatch) -> None:
     """#292: phase 1 does not spend a model call -- that is its whole point.
 
     Before, the route blocked on the LLM and the structured data arrived only
-    after the narrativa. If a refactor put ``run_analysis`` back on the route, the
+    after the narrative. If a refactor put ``run_analysis`` back on the route, the
     spy would record a call and this test would turn red: it is the guard of the
     perceived latency, not an implementation detail.
 
@@ -413,7 +413,7 @@ def test_analyze_never_calls_the_llm(monkeypatch: pytest.MonkeyPatch) -> None:
     assert resp.status_code == 200
     assert llm.calls == []
     body = resp.json()
-    assert body["narrativa"] is None
+    assert body["narrative"] is None
     assert body["fallback"] is False
     assert body["risk_models"][0]["poi"] == "Banca A"
     assert body["risk_models"][0]["poi_id"] == "1"
@@ -424,17 +424,17 @@ async def test_run_analysis_threads_geo_source(
 ) -> None:
     """#169: the geo_source passed to run_analysis reaches retrieve (no geocode)."""
 
-    def _boom_geocode(zona: str, citta: str) -> GeoResult:
+    def _boom_geocode(zone: str, city: str) -> GeoResult:
         raise AssertionError("geocode_zone must not be called with geo_source")
 
     monkeypatch.setattr(retrieval, "geocode_zone", _boom_geocode)
     seen: list[tuple[str, str]] = []
 
-    async def _geo(citta: str, zona: str) -> GeoResult:
-        seen.append((citta, zona))
+    async def _geo(city: str, zone: str) -> GeoResult:
+        seen.append((city, zone))
         return GeoResult(lat=0.0, lon=0.0, bbox=Bbox(0.0, 0.0, 0.0, 0.0))
 
-    async def _pois(bbox: Bbox, citta: str) -> list[Poi]:
+    async def _pois(bbox: Bbox, city: str) -> list[Poi]:
         return []
 
     await run_analysis(
@@ -459,11 +459,11 @@ async def test_analyze_populates_the_zone_context_cache() -> None:
     stay intact.
     """
 
-    async def _geo(citta: str, zona: str) -> GeoResult:
+    async def _geo(city: str, zone: str) -> GeoResult:
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
-    async def _fetch(bbox: Bbox, citta: str) -> list[Poi]:
-        return _pois(citta)
+    async def _fetch(bbox: Bbox, city: str) -> list[Poi]:
+        return _pois(city)
 
     zone_context_cache.clear()
     await run_analysis_fast(
@@ -475,7 +475,7 @@ async def test_analyze_populates_the_zone_context_cache() -> None:
     )
     cached = zone_context_cache.get("Roma", "Colosseo")
     assert cached is not None
-    assert cached["retrieval"]["zona"] == "Colosseo"
+    assert cached["retrieval"]["zone"] == "Colosseo"
     assert [p["name"] for p in cached["retrieval"]["pois"]] == ["Banca A", "Bar Roma"]
     assert len(cached["grounded"]["validated_risks"]) == 2
 
@@ -497,11 +497,11 @@ async def test_run_analysis_exposes_the_context_fingerprint() -> None:
     for the same list.
     """
 
-    async def _geo(citta: str, zona: str) -> GeoResult:
+    async def _geo(city: str, zone: str) -> GeoResult:
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
-    async def _fetch(bbox: Bbox, citta: str) -> list[Poi]:
-        return _pois(citta)
+    async def _fetch(bbox: Bbox, city: str) -> list[Poi]:
+        return _pois(city)
 
     resp = await run_analysis(
         "Roma",
@@ -511,21 +511,21 @@ async def test_run_analysis_exposes_the_context_fingerprint() -> None:
         poi_source=_fetch,
         geo_source=_geo,
     )
-    assert resp.contesto_hash == fingerprint(_pois("Roma"))
+    assert resp.context_hash == fingerprint(_pois("Roma"))
 
 
 async def test_different_fingerprint_if_the_poi_set_changes() -> None:
     """Two captures with different POIs cannot have the same fingerprint:
     it is the condition for /analyze/poi to detect the divergence (#242)."""
 
-    async def _geo(citta: str, zona: str) -> GeoResult:
+    async def _geo(city: str, zone: str) -> GeoResult:
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
-    async def _fetch_full(bbox: Bbox, citta: str) -> list[Poi]:
-        return _pois(citta)
+    async def _fetch_full(bbox: Bbox, city: str) -> list[Poi]:
+        return _pois(city)
 
-    async def _fetch_reduced(bbox: Bbox, citta: str) -> list[Poi]:
-        return _pois(citta)[:1]
+    async def _fetch_reduced(bbox: Bbox, city: str) -> list[Poi]:
+        return _pois(city)[:1]
 
     full = await run_analysis(
         "Roma",
@@ -543,18 +543,18 @@ async def test_different_fingerprint_if_the_poi_set_changes() -> None:
         poi_source=_fetch_reduced,
         geo_source=_geo,
     )
-    assert full.contesto_hash != reduced.contesto_hash
+    assert full.context_hash != reduced.context_hash
 
 
 async def test_baseline_exposes_the_context_fingerprint() -> None:
     """The pipeline without the LLM emits the fingerprint too: the response is the
     same and the frontend in Base mode must not be left without it (#242)."""
 
-    async def _geo(citta: str, zona: str) -> GeoResult:
+    async def _geo(city: str, zone: str) -> GeoResult:
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
-    async def _fetch(bbox: Bbox, citta: str) -> list[Poi]:
-        return _pois(citta)
+    async def _fetch(bbox: Bbox, city: str) -> list[Poi]:
+        return _pois(city)
 
     resp = await run_baseline(
         "Roma",
@@ -563,10 +563,10 @@ async def test_baseline_exposes_the_context_fingerprint() -> None:
         poi_source=_fetch,
         geo_source=_geo,
     )
-    assert resp.contesto_hash == fingerprint(_pois("Roma"))
+    assert resp.context_hash == fingerprint(_pois("Roma"))
 
 
-async def test_baseline_fingerprint_computed_after_the_tipo_poi_filter() -> None:
+async def test_baseline_fingerprint_computed_after_the_poi_type_filter() -> None:
     """The fingerprint identifies the RETURNED list, not the pre-filter one (#242).
 
     Without this test a refactor that moved ``fingerprint`` above
@@ -574,11 +574,11 @@ async def test_baseline_fingerprint_computed_after_the_tipo_poi_filter() -> None
     divergence that #242 closes: a fingerprint identifying POIs never shown.
     """
 
-    async def _geo(citta: str, zona: str) -> GeoResult:
+    async def _geo(city: str, zone: str) -> GeoResult:
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
-    async def _fetch(bbox: Bbox, citta: str) -> list[Poi]:
-        return _pois(citta)
+    async def _fetch(bbox: Bbox, city: str) -> list[Poi]:
+        return _pois(city)
 
     resp = await run_baseline(
         "Roma",
@@ -586,15 +586,15 @@ async def test_baseline_fingerprint_computed_after_the_tipo_poi_filter() -> None
         executor=FakeProfiler({"Bank": _BANK}),
         poi_source=_fetch,
         geo_source=_geo,
-        tipo_poi="Bank",
+        poi_type="Bank",
     )
     filtered_pois = [p for p in _pois("Roma") if p["ontology_class"] == "Bank"]
     assert [p.name for p in resp.poi] == [p["name"] for p in filtered_pois]
-    assert resp.contesto_hash == fingerprint(filtered_pois)
-    assert resp.contesto_hash != fingerprint(_pois("Roma"))
+    assert resp.context_hash == fingerprint(filtered_pois)
+    assert resp.context_hash != fingerprint(_pois("Roma"))
 
 
-# --- The two search modes coexist: circle OR citta + zona ---
+# --- The two search modes coexist: circle OR city + zone ---
 #
 # The circle does not replace the two text fields. /analyze accepts exactly
 # one of the two forms and routes them to different resolvers, which however
@@ -603,16 +603,16 @@ async def test_baseline_fingerprint_computed_after_the_tipo_poi_filter() -> None
 
 
 def _patch_zone_io(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
-    """Like ``_patch_io`` but for the citta + zona mode: geocode + reverse.
+    """Like ``_patch_io`` but for the city + zone mode: geocode + reverse.
 
     Here the bbox is NOT computed from center+radius: it comes from Nominatim, so
     ``geocode_zone`` must be simulated too (it is never called in the circle mode).
-    Returns the (zona, citta) pairs received, to verify the routing.
+    Returns the (zone, city) pairs received, to verify the routing.
     """
     calls: list[tuple[str, str]] = []
 
-    def _fake_geocode_zone(zona: str, citta: str) -> GeoResult:
-        calls.append((zona, citta))
+    def _fake_geocode_zone(zone: str, city: str) -> GeoResult:
+        calls.append((zone, city))
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
     monkeypatch.setattr(area_search, "geocode_zone", _fake_geocode_zone)
@@ -620,8 +620,8 @@ def _patch_zone_io(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
     return calls
 
 
-def test_analyze_accepts_citta_and_zona(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Citta + zona produce the same structured response as the circle.
+def test_analyze_accepts_city_and_zone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Citta + zone produce the same structured response as the circle.
 
     The labels in the response are the typed ones, not the reverse geocode.
     """
@@ -630,26 +630,26 @@ def test_analyze_accepts_citta_and_zona(monkeypatch: pytest.MonkeyPatch) -> None
         httpx.Response,
         _client().post(  # pyright: ignore[reportUnknownMemberType]
             "/analyze",
-            json={"citta": "Roma", "zona": "Colosseo"},
+            json={"city": "Roma", "zone": "Colosseo"},
         ),
     )
     assert resp.status_code == 200
     assert calls == [("Colosseo", "Roma")]
     body = resp.json()
-    assert body["citta"] == "Roma"
-    assert body["zona_normalizzata"] == "Colosseo"
-    assert body["narrativa"] is None
+    assert body["city"] == "Roma"
+    assert body["normalized_zone"] == "Colosseo"
+    assert body["narrative"] is None
     assert len(body["poi"]) == 2
 
 
 def test_analyze_zone_not_found_is_422(monkeypatch: pytest.MonkeyPatch) -> None:
     """A zone that Nominatim does not find is a readable 422, not a random area.
 
-    The message names zona and citta: it is what the frontend shows.
+    The message names zone and city: it is what the frontend shows.
     """
 
-    def _raise(zona: str, citta: str) -> GeoResult:
-        raise ZoneNotFoundError(f"Zona non trovata: {zona!r} in {citta!r}")
+    def _raise(zone: str, city: str) -> GeoResult:
+        raise ZoneNotFoundError(f"Zona non trovata: {zone!r} in {city!r}")
 
     monkeypatch.setattr(area_search, "geocode_zone", _raise)
     _patch_io(monkeypatch)
@@ -657,20 +657,20 @@ def test_analyze_zone_not_found_is_422(monkeypatch: pytest.MonkeyPatch) -> None:
         httpx.Response,
         _client().post(  # pyright: ignore[reportUnknownMemberType]
             "/analyze",
-            json={"citta": "Roma", "zona": "Atlantide"},
+            json={"city": "Roma", "zone": "Atlantide"},
         ),
     )
     assert resp.status_code == 422
     detail = resp.json()["detail"]
-    assert detail["errore"] == "zona_non_geocodificabile"
-    assert "Atlantide" in detail["messaggio"]
-    assert "Roma" in detail["messaggio"]
+    assert detail["error_code"] == "zone_not_geocodable"
+    assert "Atlantide" in detail["message"]
+    assert "Roma" in detail["message"]
 
 
 def test_analyze_rejects_both_modes_together(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Circle and citta/zona in the same body -> 422.
+    """Circle and city/zone in the same body -> 422.
 
     Silently accepting one of them would mean analyzing a different area from the
     one the user believes to have chosen.
@@ -683,8 +683,8 @@ def test_analyze_rejects_both_modes_together(
             json={
                 "center": {"lat": 41.89, "lon": 12.49},
                 "radius_m": 2000.0,
-                "citta": "Roma",
-                "zona": "Colosseo",
+                "city": "Roma",
+                "zone": "Colosseo",
             },
         ),
     )
@@ -694,7 +694,7 @@ def test_analyze_rejects_both_modes_together(
 def test_analyze_rejects_the_body_without_mode(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Neither circle nor citta/zona -> 422: there is no default area."""
+    """Neither circle nor city/zone -> 422: there is no default area."""
     _patch_zone_io(monkeypatch)
     resp = cast(
         httpx.Response,
@@ -705,9 +705,9 @@ def test_analyze_rejects_the_body_without_mode(
 
 @pytest.mark.parametrize(
     "body",
-    [{"citta": "Roma"}, {"zona": "Colosseo"}, {"citta": "Roma", "zona": "   "}],
+    [{"city": "Roma"}, {"zone": "Colosseo"}, {"city": "Roma", "zone": "   "}],
 )
-def test_analyze_rejects_missing_citta_or_zona(
+def test_analyze_rejects_missing_city_or_zone(
     monkeypatch: pytest.MonkeyPatch, body: dict[str, str]
 ) -> None:
     """Both text fields are required, and non-empty."""
@@ -754,6 +754,6 @@ def test_overpass_503_for_a_non_transient_error_does_not_invite_to_retry(
     )
     detail = resp.json()["detail"]
     assert resp.status_code == 503
-    assert detail["errore"] == "overpass_non_disponibile"
-    assert "Riprova" not in detail["messaggio"]
-    assert "403" not in detail["messaggio"]
+    assert detail["error_code"] == "overpass_unavailable"
+    assert "Riprova" not in detail["message"]
+    assert "403" not in detail["message"]

@@ -23,8 +23,8 @@ def _other_set(id_: str) -> SourceSet:
 
 def _ctx(marker: str) -> ZoneContext:
     return ZoneContext(
-        retrieval=cast(Any, {"citta": "Roma", "zona": marker, "pois": []}),
-        grounded=cast(Any, {"zona": marker, "validated_risks": []}),
+        retrieval=cast(Any, {"city": "Roma", "zone": marker, "pois": []}),
+        grounded=cast(Any, {"zone": marker, "validated_risks": []}),
     )
 
 
@@ -58,7 +58,7 @@ def test_cache_of_different_sets_does_not_mix() -> None:
         cache.put("Roma", "Monti", _ctx("b"), now=0.0)
     with bind_session(SID_A), bind(_other_set("a")):
         hit = cache.get("Roma", "Monti", now=1.0)
-        assert hit is not None and hit["grounded"]["zona"] == "a"
+        assert hit is not None and hit["grounded"]["zone"] == "a"
     with bind_session(SID_A):
         assert cache.get("Roma", "Monti", now=1.0) is None  # the default sees nothing
 
@@ -119,7 +119,7 @@ def test_same_set_id_in_different_sessions_does_not_mix() -> None:
         cache.put("Roma", "Monti", _ctx("b"), now=0.0)
     with bind_session("session-a-0000000000"), bind(shared):
         hit = cache.get("Roma", "Monti", now=1.0)
-        assert hit is not None and hit["grounded"]["zona"] == "a"
+        assert hit is not None and hit["grounded"]["zone"] == "a"
 
 
 def test_purge_session_leaves_other_sessions_with_the_same_set_id() -> None:

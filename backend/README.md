@@ -3,11 +3,11 @@
 API e logica di dominio del sistema: query geospaziali, ragionamento ontologico
 (SPARQL) e pipeline RAG con ragionamento LLM. L'app FastAPI carica l'ontologia RDF
 in memoria all'avvio ed espone gli endpoint `GET /health`, `GET /cities`,
-`GET /poi-types`, `GET /geocode`, `POST /analyze`, `POST /analyze/narrativa`,
+`GET /poi-types`, `GET /geocode`, `POST /analyze`, `POST /analyze/narrative`,
 `POST /analyze/baseline` e `POST /analyze/poi`. L'area da analizzare arriva in
 una di due modalità, mai entrambe (422 altrimenti): un cerchio disegnato sulla
 mappa (centro `{lat, lon}` + `radius_m`), che `resolve_circle` traduce in un
-bounding box circoscritto, oppure i due campi `citta` + `zona`, che
+bounding box circoscritto, oppure i due campi `city` + `zone`, che
 `resolve_zone` geocodifica con Nominatim (zona non trovata → 422). Col cerchio
 l'etichetta città/zona viene dal reverse geocode del centro (solo per
 display/narrativa — un fallimento non blocca mai l'analisi); con città + zona
@@ -15,24 +15,24 @@ l'etichetta è il testo digitato. L'analisi di zona è divisa in due fasi:
 `POST /analyze` esegue la pipeline dei dati sull'area (bbox → POI OSM via Overpass →
 mapping OSM→TERMINUS → query SPARQL dei rischi → grounding → filtro per raggio,
 solo col cerchio) e
-risponde subito con `narrativa: null`, mentre `POST /analyze/narrativa` genera il
+risponde subito con `narrative: null`, mentre `POST /analyze/narrative` genera il
 testo con l'LLM sullo stesso contesto — così mappa e lista non aspettano la
 latenza del provider. `POST /analyze/poi` fa lo stesso per il singolo punto
 selezionato; `POST /analyze/baseline` è la variante senza LLM usata per l'ablation
-(accetta `tipo_poi` ma non `domanda`, mentre `POST /analyze/narrativa` accetta
-`domanda` ma non `tipo_poi`: asimmetria fra i due bracci del confronto accettata
-e documentata, #263). `tipo_poi` è testo libero: si accettano il nome della classe
+(accetta `poi_type` ma non `question`, mentre `POST /analyze/narrative` accetta
+`question` ma non `poi_type`: asimmetria fra i due bracci del confronto accettata
+e documentata, #263). `poi_type` è testo libero: si accettano il nome della classe
 TERMINUS o la sua etichetta italiana, senza distinzione di maiuscole e con spazi,
 underscore e apostrofi tipografici equivalenti (`bank`, `Banca`,
 `railway_station`), e il filtro riceve sempre la classe canonica; vuoto = nessun
 filtro, un tipo non riconosciuto dà 422
-(`{"errore": "tipo_poi_non_riconosciuto", "messaggio": ...}`) invece di una lista
+(`{"error_code": "poi_type_unrecognized", "message": ...}`) invece di una lista
 vuota. `GET /poi-types` restituisce l'elenco dei tipi accettati
 (`[{"ontology_class": "Bank", "label_it": "Banca"}, ...]`): le classi che il
 mapping OSM→TERMINUS può produrre, ordinate per etichetta italiana. È l'elenco del
-set attivo della sessione (`X-Session-Id`), lo stesso su cui è validato `tipo_poi`;
+set attivo della sessione (`X-Session-Id`), lo stesso su cui è validato `poi_type`;
 con header assente o malformato, sessione senza set o scaduta ripiega sul set di
-default. Mai 410 `fonti_scadute` né 422, e non rinnova il TTL della sessione
+default. Mai 410 `expired_sources` né 422, e non rinnova il TTL della sessione
 (#463). `GET /geocode`
 è un forward-geocode indipendente dal contratto di ricerca: serve solo la casella
 "vai a un luogo" del frontend (ricentra la mappa, non seleziona un'area da
@@ -80,7 +80,7 @@ brevi e un piccolo jitter casuale. Una risposta interrotta (query troppo pesante
 ha un solo ritentativo: girare sui mirror non la risolverebbe.
 
 Se tutti i tentativi falliscono la risposta è `503` con
-`errore: overpass_non_disponibile`. Il messaggio invita a riprovare tra poco solo
+`error_code: overpass_unavailable`. Il messaggio invita a riprovare tra poco solo
 se il guasto è transitorio (carico, timeout, rete); per errori come 400/403/404 il
 messaggio non lo fa. Il motivo tecnico e l'host dell'ultimo endpoint provato
 restano nel log.
@@ -98,23 +98,23 @@ tabella hazard, confini) con un proprio set, valido per la sessione. La sessione
 quella dell'header `X-Session-Id` (token scelto dal client, 32-128 caratteri
 `A-Za-z0-9_-`, con almeno 10 caratteri distinti; formato errato = 422).
 
-Anche la cache del contesto di zona (riusata dalla seconda fase di `/analyze/narrativa`
+Anche la cache del contesto di zona (riusata dalla seconda fase di `/analyze/narrative`
 e da `/analyze/poi`) è per sessione. Senza `X-Session-Id` non viene usata: ogni richiesta
 ricostruisce il contesto da Overpass, così due client anonimi non si sovrascrivono a
 vicenda (409 spurio). Il frontend invia sempre l'header.
 
 | Rotta | Scopo | Header | Esiti |
 |---|---|---|---|
-| `POST /sources` | Carica i file (multipart: `ontology`, `osm_table`, `data`, `hazard_table`, facoltativo `boundaries`; campi `namespace`, `hazard`, `critical_event`, `performer`, `vulnerability`), li controlla e, se validi, attiva il set. Sostituisce il precedente | `X-Session-Id` obbligatorio | 200 stato; 422 `fonti_non_valide` (rapporto completo dei problemi, il set attivo resta); 413 `richiesta_troppo_grande` (`Content-Length` oltre il tetto); 503 `caricamento_occupato` (troppi caricamenti in corso, `Retry-After: 5`); 400 o 422 se il multipart non è conforme (file obbligatori assenti, troppi file o campi) |
+| `POST /sources` | Carica i file (multipart: `ontology`, `osm_table`, `data`, `hazard_table`, facoltativo `boundaries`; campi `namespace`, `hazard`, `critical_event`, `performer`, `vulnerability`), li controlla e, se validi, attiva il set. Sostituisce il precedente | `X-Session-Id` obbligatorio | 200 stato; 422 `invalid_sources` (rapporto completo dei problemi, il set attivo resta); 413 `request_too_large` (`Content-Length` oltre il tetto); 503 `upload_busy` (troppi caricamenti in corso, `Retry-After: 5`); 400 o 422 se il multipart non è conforme (file obbligatori assenti, troppi file o campi) |
 | `POST /sources/example` | Attiva il set di esempio, senza caricare file. Sostituisce il precedente | `X-Session-Id` obbligatorio | 200 stato |
-| `GET /sources` | Stato: `default`, `attivo` (con riepilogo e secondi alla scadenza) o `scaduto`. Non rinnova la scadenza | `X-Session-Id` facoltativo | 200 stato |
+| `GET /sources` | Stato: `default`, `active` (con riepilogo e secondi alla scadenza) o `expired`. Non rinnova la scadenza | `X-Session-Id` facoltativo | 200 stato |
 | `DELETE /sources` | Torna alle fonti di default (idempotente) | `X-Session-Id` obbligatorio | 200 stato |
 | `GET /sources/templates/{name}` | Scarica un modello da compilare (intestazione e poche righe di esempio; CSV con `;` e UTF-8 con BOM, oppure Turtle per l'ontologia); `name` è `osm_table`, `data`, `hazard_table` o `ontology` | nessuno | 200 `text/csv` (`modello_<name>.csv`) o `text/turtle` (`modello_ontology.ttl`); 422 se `name` è sconosciuto |
 
 Il set scade dopo `SOURCES_SESSION_TTL_SECONDS` dall'ultimo uso. Le rotte di analisi
-(`POST /analyze`, `/analyze/narrativa`, `/analyze/baseline`, `/analyze/poi`) lavorano
+(`POST /analyze`, `/analyze/narrative`, `/analyze/baseline`, `/analyze/poi`) lavorano
 sul set della sessione; se è scaduto rispondono 410
-`{"errore": "fonti_scadute", "messaggio": ...}` invece di analizzare sul default.
+`{"error_code": "expired_sources", "message": ...}` invece di analizzare sul default.
 Con header assente o malformato, o senza un set, analizzano sul default.
 
 ## Test
@@ -141,7 +141,7 @@ backend/
 ├── src/
 │   └── crime_risk_analyzer/        # package applicativo (src-layout)
 │       ├── __init__.py             # __version__
-│       ├── main.py                 # create_app() + app + endpoint (/health, /cities, /geocode, POST /analyze, POST /analyze/narrativa, POST /analyze/baseline, POST /analyze/poi) + CORS + lifespan
+│       ├── main.py                 # create_app() + app + endpoint (/health, /cities, /geocode, POST /analyze, POST /analyze/narrative, POST /analyze/baseline, POST /analyze/poi) + CORS + lifespan
 │       ├── analyze_narrative.py    # le due fasi dell'analisi di zona: dati subito (run_analysis_fast) + narrativa a parte (run_zone_narrative)
 │       ├── poi_narrative.py        # narrativa del singolo POI selezionato (run_poi_narrative)
 │       ├── area_search.py          # risolve l'area (cerchio centro+raggio oppure città+zona) in un GeoSource + l'etichetta città/zona (reverse geocode nel cerchio, testo digitato in modalità zona)

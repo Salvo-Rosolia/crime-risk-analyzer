@@ -241,7 +241,7 @@ async def _run_adversarial_analysis(domanda: str) -> str:
         llm_client=llm_client,
         poi_source=_fake_poi_source,
         geo_source=_fake_geo_source,
-        domanda=domanda,
+        question=domanda,
     )
 
     assert not response.fallback, (
@@ -267,7 +267,7 @@ async def _run_adversarial_analysis(domanda: str) -> str:
         f"{GROQ_MODEL_FAMILY!r} ({GROQ_MODEL!r})."
     )
 
-    narrative_text = response.narrativa
+    narrative_text = response.narrative
     assert narrative_text, (
         "empty narrative even without fallback: the real LLM response was not "
         "exercised and the assertions on forbidden patterns would be vacuous"

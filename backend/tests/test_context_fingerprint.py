@@ -79,29 +79,27 @@ def test_empty_list_has_a_stable_digest() -> None:
 
 
 def test_fields_outside_the_fingerprint_do_not_change_the_digest() -> None:
-    """``osm_tags`` and ``citta`` do not enter the POI prompt: outside the
-    fingerprint, so that an OSM retag does not invalidate a still valid narrativa."""
+    """``osm_tags`` and ``city`` do not enter the POI prompt: outside the
+    fingerprint, so that an OSM retag does not invalidate a still valid narrative."""
     base = _poi()
     variant: Poi = {**base, "osm_tags": "amenity=bank;atm=yes", "citta": "ROMA"}
     assert fingerprint([base]) == fingerprint([variant])
 
 
-# --- The type of the fingerprint in the request bodies (``contesto_hash``) ---
+# --- The type of the fingerprint in the request bodies (``context_hash``) ---
 # The bound of the field is a property of the digest produced HERE, not of the
 # two routes that receive it: ``ZoneNarrativeRequest`` and ``PoiNarrativeRequest``
 # each declared their own ``Field(min_length=64, max_length=64)`` with the same
 # rationale copied by hand, and an algorithm change could have fixed one leaving
 # the other to reject valid fingerprints.
 
-#: The requests that carry a ``contesto_hash``, with the rest of the body minimal
+#: The requests that carry a ``context_hash``, with the rest of the body minimal
 #: valid: the (model, fields) pair serves to prove the SAME bound on both.
 _REQUESTS_WITH_FINGERPRINT = [
-    pytest.param(
-        ZoneNarrativeRequest, {"citta": "Roma", "zona": "Colosseo"}, id="zone"
-    ),
+    pytest.param(ZoneNarrativeRequest, {"city": "Roma", "zone": "Colosseo"}, id="zone"),
     pytest.param(
         PoiNarrativeRequest,
-        {"citta": "Roma", "zona": "Colosseo", "poi_id": "node/1"},
+        {"city": "Roma", "zone": "Colosseo", "poi_id": "node/1"},
         id="poi",
     ),
 ]
@@ -121,19 +119,19 @@ def test_the_request_accepts_exactly_the_digest_length(
     """
     valid = fingerprint([_poi()])
 
-    model_cls.model_validate({**rest, "contesto_hash": valid})
+    model_cls.model_validate({**rest, "context_hash": valid})
 
     for malformed in (valid[:-1], valid + "0"):
         with pytest.raises(ValidationError):
-            model_cls.model_validate({**rest, "contesto_hash": malformed})
+            model_cls.model_validate({**rest, "context_hash": malformed})
 
 
 def test_the_two_requests_describe_the_fingerprint_the_same_way() -> None:
     """One field, one prose: bound and description come from the shared alias of this
     module, not copied in two models. The description ends up in the OpenAPI, so
     two copies diverge toward the client as well."""
-    zone = ZoneNarrativeRequest.model_fields["contesto_hash"]
-    poi = PoiNarrativeRequest.model_fields["contesto_hash"]
+    zone = ZoneNarrativeRequest.model_fields["context_hash"]
+    poi = PoiNarrativeRequest.model_fields["context_hash"]
 
     assert zone.description is not None
     assert zone.description == poi.description

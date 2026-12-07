@@ -11,7 +11,7 @@ explicit HTTP responses by a central exception handler, **not** by scattered
     automatic failover to Groq).
 
 No city allowlist (#191): there is no dedicated ``400`` handler anymore; a
-nonexistent citta/zona fails at geocoding as ``ZoneNotFoundError`` (422).
+nonexistent city/zone fails at geocoding as ``ZoneNotFoundError`` (422).
 
 The tests mount a minimal app with routes that raise the exceptions, so the
 handlers are tested in isolation without depending on the orchestrator.
@@ -68,8 +68,8 @@ def test_zone_not_found_maps_to_422_without_suggestions() -> None:
     assert response.status_code == 422
     body = response.json()
     # Simple error: error code + message, without a list of suggestions.
-    assert body["detail"]["errore"] == "zona_non_geocodificabile"
-    assert body["detail"]["messaggio"]
+    assert body["detail"]["error_code"] == "zone_not_geocodable"
+    assert body["detail"]["message"]
     assert "scenari_suggeriti" not in body["detail"]
 
 

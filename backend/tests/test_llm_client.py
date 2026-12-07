@@ -486,7 +486,7 @@ async def test_groq_timeout_is_mapped_to_llm_error() -> None:
 
 
 async def test_claude_max_tokens_truncation_is_mapped_to_llm_error() -> None:
-    """stop_reason=max_tokens: truncated narrativa -> LLMError, not served."""
+    """stop_reason=max_tokens: truncated narrative -> LLMError, not served."""
     fake = _FakeAnthropic()
     fake.stop_reason = "max_tokens"
     client = LLMClient.for_claude(fake, temperature=0.2, seed=42)
@@ -534,7 +534,7 @@ async def test_groq_empty_content_is_mapped_to_llm_error(empty_value: str) -> No
     ``GROQ_MODEL`` is a reasoning model: it can spend the whole ``max_tokens``
     budget reasoning and close with ``finish_reason="stop"`` without having emitted
     a visible line. The truncation guard does not intercept it (it is not "length"),
-    and without this check the pipeline received an empty narrativa marked as
+    and without this check the pipeline received an empty narrative marked as
     SUCCESS -- worse than the error, because it does not trigger the structured
     fallback and serves a mute analysis as if it were an analysis.
     """
@@ -582,7 +582,7 @@ async def test_claude_empty_text_is_mapped_to_llm_error(empty_value: str) -> Non
     not.
 
     Here the reasoning budget is irrelevant (extended thinking is not active), but
-    a response without useful text blocks remains possible -- and an empty narrativa
+    a response without useful text blocks remains possible -- and an empty narrative
     is never a success for the citation layer, which has nothing to anchor on
     nothing. Keeping the guard on a single provider would leave the hole open
     exactly on the primary model.

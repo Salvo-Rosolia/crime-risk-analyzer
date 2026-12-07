@@ -1,4 +1,4 @@
-"""Catalogue of the selectable POI types and normalisation of ``tipo_poi`` (#143).
+"""Catalogue of the selectable POI types and normalisation of ``poi_type`` (#143).
 
 The catalogue is the set of classes that the system can really produce: the
 distinct values of the OSM binding of the active set (for the default, the
@@ -12,7 +12,7 @@ all the mapping classes have a real IT label; if one were ever missing,
 the class stays in the catalogue: excluding it would make it unfilterable even
 though it is produced by the mapping.
 
-``tipo_poi`` arrives from a free text field, so the normalisation accepts,
+``poi_type`` arrives from a free text field, so the normalisation accepts,
 case-insensitively and with equivalent spaces/underscores, both the class name
 (``"railway_station"``) and the IT label (``"stazione ferroviaria"``), and always
 returns the canonical name. A value that matches nothing is
@@ -64,7 +64,7 @@ class PoiTypeEntry(PoiType):
 
 
 class UnknownPoiTypeError(Exception):
-    """``tipo_poi`` does not match any class of the catalogue (-> 422)."""
+    """``poi_type`` does not match any class of the catalogue (-> 422)."""
 
     def __init__(self, raw: str) -> None:
         super().__init__(f"Tipo POI non riconosciuto: {raw!r}")
@@ -144,7 +144,7 @@ def poi_types() -> tuple[PoiType, ...]:
 
 
 class AliasConflict(NamedTuple):
-    """An alias of ``tipo_poi`` that leads to two different classes."""
+    """An alias of ``poi_type`` that leads to two different classes."""
 
     alias: str
     first: str
@@ -194,7 +194,7 @@ def _active_lookup() -> dict[str, str]:
 
 
 def resolve_poi_type(raw: str | None) -> str | None:
-    """Normalises ``tipo_poi`` to the canonical class name.
+    """Normalises ``poi_type`` to the canonical class name.
 
     ``None`` or empty/whitespace-only string -> ``None`` (no filter). Otherwise
     the canonical class name, or :class:`UnknownPoiTypeError` if the value

@@ -207,19 +207,19 @@ def _response(narrativa: str) -> AnalyzeResponse:
         ),
     ]
     return AnalyzeResponse(
-        citta="Roma",
-        zona_normalizzata="Centro",
+        city="Roma",
+        normalized_zone="Centro",
         poi=poi,
         # As in production: one entry per POI, even without risks.
         risk_models=[*_models(), RiskModel(poi_id="2", poi="Bar Y", risks=[])],
-        narrativa=narrativa,
+        narrative=narrativa,
         confidence_summary=ConfidenceSummary(verificato=1),
         llm_used="claude-x",
-        latenza_ms=10,
+        latency_ms=10,
         repro=Repro(temperature=0.0, seed=0, prompt_hash="h"),
         cache_hit=False,
-        contesto_hash="h-ctx",
-        zona_geo=GeoZone(
+        context_hash="h-ctx",
+        zone_geo=GeoZone(
             lat=41.0,
             lon=12.0,
             bbox_min_lat=40.9,
@@ -244,7 +244,7 @@ def test_poi_plus_poi_and_risk_matches_m1(body: str) -> None:
     resp = _response(_onto(body))
     graded = _grade(resp, "analyze")
     r = risk_anchoring(
-        resp.narrativa,
+        resp.narrative,
         mode="analyze",
         poi_names=[m.poi for m in resp.risk_models],
         risk_models=resp.risk_models,

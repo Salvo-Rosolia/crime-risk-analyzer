@@ -78,21 +78,21 @@ def read_ontology(
     """
     reasons = vocabulary.problems()
     for reason in reasons:
-        report.error("vocabolario_non_valido", _FILE, reason)
+        report.error("invalid_vocabulary", _FILE, reason)
     if reasons:
         return None
 
     fmt = _FORMATS.get(PurePath(name).suffix.lower())
     if fmt is None:
         report.error(
-            "ontologia_formato_non_supportato",
+            "unsupported_ontology_format",
             _FILE,
             f"estensione di {name!r} non supportata: usa .ttl, .owl, .rdf o .xml",
         )
         return None
     if fmt == "xml" and (b"\x00" in content or content.startswith(_BOM)):
         report.error(
-            "codifica_non_ammessa",
+            "encoding_not_allowed",
             _FILE,
             "l'ontologia XML deve essere in UTF-8 (o ASCII): UTF-16 e UTF-32 "
             "non sono ammessi",
@@ -100,7 +100,7 @@ def read_ontology(
         return None
     if fmt == "xml" and _EXTERNAL_ENTITY.search(content):
         report.error(
-            "entita_esterna_non_ammessa",
+            "external_entity_not_allowed",
             _FILE,
             "il file dichiara un'entita' XML esterna (SYSTEM o PUBLIC): "
             "non e' ammessa, il file deve essere autosufficiente",
@@ -115,13 +115,13 @@ def read_ontology(
         graph.parse(data=content, format=fmt)
     except Exception as exc:  # rdflib raises different types on malformed files
         report.error(
-            "ontologia_illeggibile",
+            "unreadable_ontology",
             _FILE,
             f"ontologia non leggibile come {fmt}: {_readable_cause(exc)}",
         )
         return None
     if len(graph) == 0:
-        report.error("ontologia_vuota", _FILE, "l'ontologia non contiene triple")
+        report.error("empty_ontology", _FILE, "l'ontologia non contiene triple")
         return None
 
     _check_imports(graph, report)
@@ -130,14 +130,14 @@ def read_ontology(
         reason = check_text(class_name)
         if reason is not None:
             report.error(
-                "testo_non_ammesso",
+                "text_not_allowed",
                 _FILE,
                 f"nome di classe {class_name[:40]!r}: {reason}",
             )
     class_labels = _labels(graph, vocabulary.namespace, class_names, report)
     if _count_restrictions(graph, vocabulary) == 0:
         report.error(
-            "ontologia_senza_restrizioni",
+            "ontology_without_restrictions",
             _FILE,
             "nessuna restrizione OWL sulle proprieta' di rischio "
             f"({', '.join(vocabulary.properties)}) nel namespace "
@@ -179,7 +179,7 @@ def _allowed_entities(content: bytes, report: ValidationReport) -> bool:
     found = list(_INTERNAL_ENTITY.finditer(content))
     if len(found) != declared:
         report.error(
-            "entita_xml_non_ammessa",
+            "xml_entity_not_allowed",
             _FILE,
             "una dichiarazione <!ENTITY ...> non ha la forma semplice "
             '<!ENTITY nome "valore">: non e\' ammessa',
@@ -187,7 +187,7 @@ def _allowed_entities(content: bytes, report: ValidationReport) -> bool:
         return False
     if declared > _MAX_ENTITIES:
         report.error(
-            "entita_xml_troppe",
+            "too_many_xml_entities",
             _FILE,
             f"il file dichiara {declared} entita' XML, il massimo e' {_MAX_ENTITIES}",
         )
@@ -195,14 +195,14 @@ def _allowed_entities(content: bytes, report: ValidationReport) -> bool:
     values = [m.group(1) if m.group(1) is not None else m.group(2) for m in found]
     if sum(len(v) for v in values) > _MAX_ENTITY_BYTES:
         report.error(
-            "entita_xml_troppe",
+            "too_many_xml_entities",
             _FILE,
             f"le entita' XML superano {_MAX_ENTITY_BYTES} byte in totale",
         )
         return False
     if any(b"&" in v for v in values):
         report.error(
-            "entita_xml_annidata",
+            "nested_xml_entity",
             _FILE,
             "un'entita' XML ne richiama altre (valore con &): non e' ammesso",
         )
@@ -214,7 +214,7 @@ def _check_imports(graph: Graph, report: ValidationReport) -> None:
     imported = sorted({str(o) for o in graph.objects(None, OWL.imports)})
     if imported:
         report.error(
-            "owl_imports_non_ammessi",
+            "owl_imports_not_allowed",
             _FILE,
             "l'ontologia usa owl:imports, che non viene seguito: il file deve "
             "essere autosufficiente. Import trovati: "
@@ -263,7 +263,7 @@ def _labels(
             reason = check_text(text)
             if reason is not None:
                 report.error(
-                    "testo_non_ammesso",
+                    "text_not_allowed",
                     _FILE,
                     f"etichetta della classe {class_name[:40]!r} "
                     f"({text[:40]!r}): {reason}",
@@ -289,7 +289,7 @@ def _labels(
                 else f" e altre {len(classes) - _MAX_EXAMPLES}"
             )
             report.warning(
-                "etichetta_mancante",
+                "missing_label",
                 _FILE,
                 f"{len(classes)} classi senza etichetta {language_adjective[language]} "
                 f"(si usa il nome della classe): {examples}{others}",

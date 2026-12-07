@@ -105,7 +105,7 @@ def read_csv_table(
 
     The separator (``,`` or ``;``) is the one whose tokenisation of the header
     contains all the ``required`` columns (the comma if both do). If neither
-    does and both split the header, the file is ambiguous (``separatore_ambiguo``).
+    does and both split the header, the file is ambiguous (``ambiguous_separator``).
     A separator inside an extra column name therefore does not matter. A data
     row with a different separator than the header has the wrong number of
     cells and is reported as malformed.
@@ -121,18 +121,18 @@ def read_csv_table(
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError:
         report.error(
-            "codifica_non_valida",
+            "invalid_encoding",
             file,
             "il file non e' in UTF-8: salvalo come CSV UTF-8",
         )
         return None
     if not text.strip():
-        report.error("file_vuoto", file, "il file e' vuoto")
+        report.error("empty_file", file, "il file e' vuoto")
         return None
 
     if text[0] in ("\r", "\n"):
         report.error(
-            "intestazione_mancante",
+            "missing_header",
             file,
             "la prima riga e' vuota: l'intestazione deve essere la prima riga",
             line=1,
@@ -146,7 +146,7 @@ def read_csv_table(
         choice = _choose_separator(header_line, required, {*required, *optional})
     except csv.Error as exc:
         report.error(
-            "intestazione_non_leggibile",
+            "unreadable_header",
             file,
             f"l'intestazione non e' leggibile come CSV: {str(exc)[:200]}",
             line=1,
@@ -158,7 +158,7 @@ def read_csv_table(
     delimiter, fields = choice
     if len(fields) > MAX_COLUMNS:
         report.error(
-            "troppe_colonne",
+            "too_many_columns",
             file,
             f"l'intestazione ha {len(fields)} colonne, il massimo e' {MAX_COLUMNS}",
             line=1,
@@ -174,7 +174,7 @@ def read_csv_table(
     missing = [c for c in required if c not in present]
     for name in missing:
         report.error(
-            "colonna_mancante",
+            "missing_column",
             file,
             f"manca la colonna obbligatoria {name!r} "
             f"(intestazione attesa: {', '.join([*required, *optional])})",
@@ -184,14 +184,14 @@ def read_csv_table(
     duplicates = sorted(c for c, n in Counter(columns).items() if n > 1 and c)
     for name in duplicates:
         report.error(
-            "colonna_duplicata", file, f"la colonna {name!r} compare piu' volte", line=1
+            "duplicate_column", file, f"la colonna {name!r} compare piu' volte", line=1
         )
     known = {*required, *optional}
     extra = [c for c in present if c and c not in known]
     extra.sort(key=columns.index)
     if extra:
         report.warning(
-            "colonna_in_piu",
+            "extra_column",
             file,
             f"colonne non previste, ignorate: {', '.join(repr(c) for c in extra)}",
             line=1,
@@ -212,7 +212,7 @@ def read_csv_table(
             count += 1
             if count > limit:
                 report.error(
-                    "troppe_righe",
+                    "too_many_rows",
                     file,
                     f"il file ha piu' di {limit} righe di dati: e' il massimo",
                     line=line,
@@ -229,7 +229,7 @@ def read_csv_table(
                     else ""
                 )
                 report.error(
-                    "riga_malformata",
+                    "malformed_row",
                     file,
                     f"la riga ha {len(values)} celle invece di {len(columns)}{hint}",
                     line=line,
@@ -238,7 +238,7 @@ def read_csv_table(
                 row_error_count += 1
                 if row_error_count >= MAX_ROW_ERRORS:
                     report.error(
-                        "lettura_interrotta",
+                        "read_interrupted",
                         file,
                         f"lettura interrotta dopo {MAX_ROW_ERRORS} righe "
                         "malformate: correggi il file e ricaricalo",
@@ -249,17 +249,17 @@ def read_csv_table(
             row_cells = {c: v.strip() for c, v in zip(columns, values, strict=True)}
             rows.append(CsvRow(line=line, cells=row_cells))
     except csv.Error as exc:
-        report.error("csv_illeggibile", file, f"CSV non leggibile: {exc}")
+        report.error("unreadable_csv", file, f"CSV non leggibile: {exc}")
         return None
     if not rows and not malformed:
-        report.error("file_senza_righe", file, "il file ha solo l'intestazione")
+        report.error("file_without_rows", file, "il file ha solo l'intestazione")
         return None
     return CsvTable(rows=rows, delimiter=delimiter)
 
 
 @dataclass(frozen=True)
 class _SeparatorProblem:
-    code: Literal["separatore_ambiguo", "separatore_non_valido"]
+    code: Literal["ambiguous_separator", "invalid_separator"]
     message: str
 
 
@@ -306,7 +306,7 @@ def _choose_separator(
     """
     if _EXCEL_SEP_HINT.fullmatch(header_line.strip()) is not None:
         return _SeparatorProblem(
-            "separatore_non_valido",
+            "invalid_separator",
             f"la prima riga {header_line.strip()!r} e' il suggerimento di Excel "
             "sul separatore: rimuovila, l'intestazione deve essere la prima riga",
         )
@@ -319,7 +319,7 @@ def _choose_separator(
         if not _has_columns(comma_fields, required) and _tab_separated(
             [comma_fields], known
         ):
-            return _SeparatorProblem("separatore_non_valido", _TAB_ERROR)
+            return _SeparatorProblem("invalid_separator", _TAB_ERROR)
         return ",", comma_fields
     try:
         semicolon_fields = _tokenise(header_line, ";")
@@ -330,9 +330,9 @@ def _choose_separator(
     if _has_columns(semicolon_fields, required):
         return ";", semicolon_fields
     if _tab_separated([comma_fields, semicolon_fields], known):
-        return _SeparatorProblem("separatore_non_valido", _TAB_ERROR)
+        return _SeparatorProblem("invalid_separator", _TAB_ERROR)
     if len(comma_fields) > 1 and len(semicolon_fields) > 1:
-        return _SeparatorProblem("separatore_ambiguo", _AMBIGUOUS_ERROR)
+        return _SeparatorProblem("ambiguous_separator", _AMBIGUOUS_ERROR)
     if len(semicolon_fields) > 1:
         return ";", semicolon_fields
     return ",", comma_fields

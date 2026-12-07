@@ -66,7 +66,7 @@ def test_risk_linked_to_the_row_names_the_item() -> None:
         make_row(
             "BAGTHEF",
             label="furti con strappo",
-            links=(make_link("Purse_snatching", "Scippo", "esatta"),),
+            links=(make_link("Purse_snatching", "Scippo", "exact"),),
         ),
     )
     sentence = "Secondo l'ISTAT gli scippi sono in aumento"

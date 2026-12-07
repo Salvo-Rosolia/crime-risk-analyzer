@@ -23,9 +23,9 @@ def _metrics(text: str, frasi_escluse_m1: int = 0) -> IstatMetrics:
     outcome = check_figures(
         text,
         blocks=source_block_spans(text),
-        istat_block=_BLOCK.testo,
+        istat_block=_BLOCK.text,
         context_without_istat="ZONA: Colosseo",
-        rows=_BLOCK.righe,
+        rows=_BLOCK.rows,
     )
     return compute_istat_metrics(outcome, frasi_escluse_m1=frasi_escluse_m1)
 
@@ -170,9 +170,9 @@ def _outcome(text: str = "Rischi da ontologia [ONTOLOGIA]\nRapina.\n") -> CheckO
     return check_figures(
         text,
         blocks=source_block_spans(text),
-        istat_block=_BLOCK.testo,
+        istat_block=_BLOCK.text,
         context_without_istat="ZONA: Colosseo",
-        rows=_BLOCK.righe,
+        rows=_BLOCK.rows,
     )
 
 

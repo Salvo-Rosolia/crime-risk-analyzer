@@ -296,8 +296,8 @@ def test_write_comparison_also_writes_json_sibling(tmp_path: Path) -> None:
 def _resp163(narrativa: str) -> AnalyzeResponse:
     """AnalyzeResponse with anchors {"banca a", "bank_robbery"}; given narrative."""
     return AnalyzeResponse(
-        citta="Roma",
-        zona_normalizzata="Centro",
+        city="Roma",
+        normalized_zone="Centro",
         poi=[
             PoiOut(
                 id="1",
@@ -322,15 +322,15 @@ def _resp163(narrativa: str) -> AnalyzeResponse:
                 ],
             )
         ],
-        narrativa=narrativa,
+        narrative=narrativa,
         confidence_summary=ConfidenceSummary(verificato=1),
         llm_used="claude-sonnet-4-6",
-        latenza_ms=100,
+        latency_ms=100,
         repro=Repro(temperature=0.0, seed=0, prompt_hash="ph"),
         cache_hit=False,
         fallback=False,
-        contesto_hash="h-ctx",
-        zona_geo=GeoZone(
+        context_hash="h-ctx",
+        zone_geo=GeoZone(
             lat=41.0,
             lon=12.0,
             bbox_min_lat=40.9,

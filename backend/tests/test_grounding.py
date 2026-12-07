@@ -65,11 +65,11 @@ def _profile(
 
 
 def _ctx(
-    pois: list[Poi], profiles: dict[str, PoiRiskProfile], *, zona: str = "Centro"
+    pois: list[Poi], profiles: dict[str, PoiRiskProfile], *, zone: str = "Centro"
 ) -> RetrievalContext:
     return RetrievalContext(
-        citta="Roma",
-        zona=zona,
+        city="Roma",
+        zone=zone,
         geo=GeoResult(
             lat=41.9,
             lon=12.5,
@@ -101,7 +101,7 @@ def test_ground_happy_path_multi_class() -> None:
         )
     )
 
-    assert out["zona"] == "Centro"
+    assert out["zone"] == "Centro"
     assert len(out["validated_risks"]) == 2
     vr0 = out["validated_risks"][0]
     assert vr0["poi"] == "Banca A"
@@ -362,7 +362,7 @@ def test_ground_output_conforms_to_generation_consumer() -> None:
         vulnerabilities=["Poor_surveillance"],
         sparql_paths=["Bank → havingHazard → Robbery"],
     )
-    out = ground(_ctx([_poi("1", "Banca", "Bank")], {"Bank": bank}, zona="Centro"))
+    out = ground(_ctx([_poi("1", "Banca", "Bank")], {"Bank": bank}, zone="Centro"))
 
     # build_context_str (public consumer) does not raise and serializes zone + POI
     prompt = build_context_str(dict(out))
@@ -408,8 +408,8 @@ def _istat_context(lat: float, lon: float, hazards: list[str]) -> _Ctx:
         sparql_paths=[f"Bank → havingHazard → {h}" for h in hazards],
     )
     return _Ctx(
-        citta="Roma",
-        zona="Colosseo",
+        city="Roma",
+        zone="Colosseo",
         geo=_GeoResult(
             lat=lat, lon=lon, bbox=_Bbox(lat - 0.01, lon - 0.01, lat + 0.01, lon + 0.01)
         ),
@@ -423,9 +423,9 @@ def test_ground_computes_the_istat_rows_from_the_poi_coordinates() -> None:
     out = _ground(_istat_context(41.8902, 12.4922, ["Bank_robbery", "Landslide"]))
     istat = out["validated_risks"][0].get("istat")
     assert isinstance(istat, _IstatPoi)
-    assert istat.cornice.luogo_codice == "058091"
-    assert [r.voce for r in istat.righe] == ["BANKROB"]
-    assert istat.righe[0].collegamenti[0].hazard == "Bank_robbery"
+    assert istat.frame.place_code == "058091"
+    assert [r.item for r in istat.rows] == ["BANKROB"]
+    assert istat.rows[0].links[0].hazard == "Bank_robbery"
 
 
 def test_ground_without_istat_rows_outside_the_polygons_or_without_items() -> None:

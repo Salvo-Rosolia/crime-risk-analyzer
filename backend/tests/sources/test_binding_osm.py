@@ -450,7 +450,7 @@ def test_ambiguous_set_aliases_are_a_validation_error() -> None:
     with pytest.raises(SourceValidationError) as exc:
         build_source_set(parsed)
     errors = exc.value.report.errors
-    assert {p.code for p in errors} == {"alias_tipo_poi_ambiguo"}
+    assert {p.code for p in errors} == {"poi_type_alias_ambiguous"}
     messages = " ".join(p.message for p in errors)
     for cls in ("Alfa", "Beta", "Gamma"):
         assert cls in messages

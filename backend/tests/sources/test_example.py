@@ -94,7 +94,7 @@ def test_labels_present_for_half_of_the_poi_classes() -> None:
 
 def test_warnings_report_missing_labels() -> None:
     codes = {p.code for p in example_warnings()}
-    assert "etichetta_mancante" in codes
+    assert "missing_label" in codes
 
 
 def test_data_matches_delitti_json() -> None:

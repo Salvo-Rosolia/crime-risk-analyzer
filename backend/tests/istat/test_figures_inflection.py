@@ -53,7 +53,7 @@ _SNATCHING = make_row(
     rate=152.7,
     italy=24.1,
     variation=8,
-    links=(make_link("Purse_snatching", "Scippo", "esatta"),),
+    links=(make_link("Purse_snatching", "Scippo", "exact"),),
 )
 _JEWELLER = make_row(
     "SHOPTHEF",
@@ -63,7 +63,7 @@ _JEWELLER = make_row(
     rate=327.1,
     italy=150.2,
     variation=-18,
-    links=(make_link("Jewelry_theft", "Furto in gioielleria", "piu_stretta"),),
+    links=(make_link("Jewelry_theft", "Furto in gioielleria", "narrower"),),
 )
 #: THEFT, "furti", variation -10, linked to the risk "Furto di beni".
 _THEFTS = make_row()
@@ -75,12 +75,12 @@ def _sentence(sentence: str, *rows: IstatRow) -> CheckedSentence:
     text = _HEADER + sentence
     outcome = check_figures(
         text,
-        blocks=[BlockSpan("ontologia", 0, len(_HEADER), len(text))],
-        istat_block=block.testo,
+        blocks=[BlockSpan("ontology", 0, len(_HEADER), len(text))],
+        istat_block=block.text,
         context_without_istat="ZONA: Trastevere",
-        rows=block.righe,
+        rows=block.rows,
     )
-    (checked,) = [f for f in outcome.frasi if f.blocco == "ontologia"]
+    (checked,) = [f for f in outcome.frasi if f.blocco == "ontology"]
     return checked
 
 
@@ -124,7 +124,7 @@ def test_the_wrong_trend_in_the_plural_is_removed(sentence: str) -> None:
 
 
 def test_the_two_items_named_separately_both_stay() -> None:
-    labels = [("DAMARS", _DAMARS.voce_label), ("DAMAGE", "danneggiamenti")]
+    labels = [("DAMARS", _DAMARS.item_label), ("DAMAGE", "danneggiamenti")]
     sentence = (
         "Nel Comune di Roma i danneggiamenti hanno un tasso più alto della media "
         "nazionale e i danneggiamenti seguiti da incendio anche."

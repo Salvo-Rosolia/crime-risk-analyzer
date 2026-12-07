@@ -2,7 +2,7 @@
 
 Two sessions share the example (or default) set id and get the SAME reverse-geocoded
 label for two DIFFERENT circles. Each must still get its own narrative (no
-cross-session 409 ``contesto_disallineato``), and a reset or expiry of one session
+cross-session 409 ``context_mismatch``), and a reset or expiry of one session
 must not empty the cache of the other.
 """
 
@@ -97,7 +97,7 @@ def client(
         tag = "b" if bbox.min_lat > 45 else "a"
         return [make_poi(id=f"node/{tag}", name=f"Sportello {tag}", citta=city)]
 
-    def _geocode(zona: str, citta: str) -> GeoResult:
+    def _geocode(zone: str, city: str) -> GeoResult:
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
     monkeypatch.setattr(area_search, "reverse_geocode_label", _reverse)
@@ -125,15 +125,15 @@ def _analyze(client: TestClient, sid: str, circle: dict[str, object]) -> str:
         client.post("/analyze", json=circle, headers={"X-Session-Id": sid}),  # pyright: ignore[reportUnknownMemberType]
     )
     assert resp.status_code == 200
-    return str(resp.json()["contesto_hash"])
+    return str(resp.json()["context_hash"])
 
 
 def _narrative(client: TestClient, sid: str, context_hash: str) -> httpx.Response:
     return cast(
         httpx.Response,
         client.post(  # pyright: ignore[reportUnknownMemberType]
-            "/analyze/narrativa",
-            json={"citta": "Roma", "zona": "Colosseo", "contesto_hash": context_hash},
+            "/analyze/narrative",
+            json={"city": "Roma", "zone": "Colosseo", "context_hash": context_hash},
             headers={"X-Session-Id": sid},
         ),
     )
@@ -184,6 +184,6 @@ def test_expiry_of_one_session_keeps_the_cache_of_the_other(
         httpx.Response,
         client.get("/sources", headers={"X-Session-Id": SID_A}),  # pyright: ignore[reportUnknownMemberType]
     )
-    assert status.json()["stato"] == "scaduto"
+    assert status.json()["status"] == "expired"
 
     assert _narrative(client, SID_B, hash_b).status_code == 200

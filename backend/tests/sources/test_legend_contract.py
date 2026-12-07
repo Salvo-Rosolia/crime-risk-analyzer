@@ -84,7 +84,7 @@ def test_boundaries_accept_exactly_the_contract_properties() -> None:
 def test_boundaries_require_every_contract_property(missing: str) -> None:
     assert missing in CONTRACT["boundaries"]["required"]
     properties = {k: v for k, v in _VALID_PROPERTIES.items() if k != missing}
-    assert "confini_non_validi" in _error_codes(properties)
+    assert "invalid_boundaries" in _error_codes(properties)
 
 
 def _hazard_error_codes(match: str) -> list[str]:

@@ -93,14 +93,12 @@ def compute_istat_metrics(
     ``frasi_escluse_senza_voce`` (#378, :func:`excluded_sentences_without_item`).
     """
     sentences = outcome.frasi
-    provided = {r.voce for r in outcome.righe if r.voce != TOTAL_ITEM}
+    provided = {r.item for r in outcome.righe if r.item != TOTAL_ITEM}
     istat_sentences = [f for f in sentences if f.parla_di_istat]
     # An item is cited if an ISTAT sentence that the filter KEEPS names it.
     cited = {v for f in istat_sentences if f.motivo is None for v in f.voci} & provided
     inexact = {
-        r.voce
-        for r in outcome.righe
-        if any(c.corrispondenza != "esatta" for c in r.collegamenti)
+        r.item for r in outcome.righe if any(c.match_kind != "exact" for c in r.links)
     }
     directions = [f for f in sentences if f.direzione_coerente is not None]
     comparisons = [f for f in sentences if f.confronto_coerente is not None]

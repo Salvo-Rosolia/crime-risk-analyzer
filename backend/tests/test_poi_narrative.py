@@ -63,9 +63,9 @@ class _RaisingLLMClient:
         raise LLMError("provider down")
 
 
-def _pois(citta: str) -> list[Poi]:
+def _pois(city: str) -> list[Poi]:
     return [
-        make_poi(id=_POI_ID, lon=12.4920, citta=citta),
+        make_poi(id=_POI_ID, lon=12.4920, citta=city),
         make_poi(
             id="node/2",
             name="Liceo Cavour",
@@ -73,17 +73,17 @@ def _pois(citta: str) -> list[Poi]:
             lon=12.4921,
             osm_tags="amenity=school",
             ontology_class="School",
-            citta=citta,
+            citta=city,
         ),
     ]
 
 
-async def _geo_source(citta: str, zona: str) -> GeoResult:
+async def _geo_source(city: str, zone: str) -> GeoResult:
     return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))
 
 
-async def _poi_source(bbox: Bbox, citta: str) -> list[Poi]:
-    return _pois(citta)
+async def _poi_source(bbox: Bbox, city: str) -> list[Poi]:
+    return _pois(city)
 
 
 async def _prime_cache() -> str:
@@ -105,7 +105,7 @@ async def _prime_cache() -> str:
         poi_source=_poi_source,
         geo_source=_geo_source,
     )
-    return resp.contesto_hash
+    return resp.context_hash
 
 
 def _fake_reverse_geocode(lat: float, lon: float) -> tuple[str, str]:
@@ -123,9 +123,9 @@ def _patch_io(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(area_search, "reverse_geocode_label", _fake_reverse_geocode)
 
     async def _fake_fetch(
-        bbox: object, citta: str, *args: object, **kwargs: object
+        bbox: object, city: str, *args: object, **kwargs: object
     ) -> list[Poi]:
-        return _pois(citta)
+        return _pois(city)
 
     monkeypatch.setattr(retrieval, "fetch_pois", _fake_fetch)
 
@@ -167,16 +167,16 @@ def test_poi_route_reads_the_switch_from_settings(
         client.post(  # pyright: ignore[reportUnknownMemberType]
             "/analyze/poi",
             json={
-                "citta": "Roma",
-                "zona": "Colosseo",
+                "city": "Roma",
+                "zone": "Colosseo",
                 "poi_id": _POI_ID,
-                "contesto_hash": context_hash,
+                "context_hash": context_hash,
             },
         ),
     )
     assert resp.status_code == 200
     assert systems == [POI_SYSTEM_PROMPT_ISTAT if enabled else POI_SYSTEM_PROMPT]
-    assert resp.json()["istat_attivo"] is enabled
+    assert resp.json()["istat_enabled"] is enabled
 
 
 def test_risk_model_of_propagates_source() -> None:
@@ -207,12 +207,12 @@ async def test_returns_narrative_for_a_poi_in_the_cached_zone() -> None:
         "Roma",
         "Colosseo",
         _POI_ID,
-        contesto_hash=context_hash,
+        context_hash=context_hash,
         executor=FakeProfiler({"Bank": _BANK}),
         llm_client=_FakeLLMClient(),
     )
     assert out.poi_id == _POI_ID
-    assert out.narrativa != ""
+    assert out.narrative != ""
     assert out.fallback is False
     # The point's risks carry its id, not just the name: the id is what the
     # frontend uses to attribute them, and OSM names identify nothing.
@@ -223,19 +223,19 @@ async def test_cache_hit_does_not_touch_overpass() -> None:
     """On a hit no call is spent on a free public service (#232)."""
     context_hash = await _prime_cache()
 
-    async def _exploding(bbox: Bbox, citta: str) -> list[Poi]:
+    async def _exploding(bbox: Bbox, city: str) -> list[Poi]:
         raise AssertionError("Overpass must not be called on a cache hit")
 
     out = await run_poi_narrative(
         "Roma",
         "Colosseo",
         _POI_ID,
-        contesto_hash=context_hash,
+        context_hash=context_hash,
         executor=FakeProfiler({"Bank": _BANK}),
         llm_client=_FakeLLMClient(),
         poi_source=_exploding,
     )
-    assert out.narrativa != ""
+    assert out.narrative != ""
 
 
 async def test_cold_cache_rebuilds_the_context() -> None:
@@ -252,13 +252,13 @@ async def test_cold_cache_rebuilds_the_context() -> None:
         "Roma",
         "Colosseo",
         _POI_ID,
-        contesto_hash=context_hash,
+        context_hash=context_hash,
         executor=FakeProfiler({"Bank": _BANK}),
         llm_client=_FakeLLMClient(),
         poi_source=_poi_source,
         geo_source=_geo_source,
     )
-    assert out.narrativa != ""
+    assert out.narrative != ""
     assert zone_context_cache.get("Roma", "Colosseo") is not None
 
 
@@ -285,7 +285,7 @@ async def test_narrative_context_carries_the_neighbourhood() -> None:
         "Roma",
         "Colosseo",
         _POI_ID,
-        contesto_hash=context_hash,
+        context_hash=context_hash,
         executor=FakeProfiler({"Bank": _BANK}),
         llm_client=_Recording(),
     )
@@ -304,7 +304,7 @@ async def test_unknown_poi_id_raises_poi_not_found() -> None:
             "Roma",
             "Colosseo",
             "non-esiste",
-            contesto_hash=context_hash,
+            context_hash=context_hash,
             executor=FakeProfiler({"Bank": _BANK}),
             llm_client=_FakeLLMClient(),
         )
@@ -317,19 +317,19 @@ async def test_llm_error_falls_back_without_raising() -> None:
         "Roma",
         "Colosseo",
         _POI_ID,
-        contesto_hash=context_hash,
+        context_hash=context_hash,
         executor=FakeProfiler({"Bank": _BANK}),
         llm_client=_RaisingLLMClient(),
     )
     assert out.fallback is True
-    assert out.narrativa == ""
+    assert out.narrative == ""
     assert out.risk_models != []
 
 
 # --- #242: the context fingerprint makes the anchoring verifiable ---
 
 
-async def _divergent_poi_source(bbox: Bbox, citta: str) -> list[Poi]:
+async def _divergent_poi_source(bbox: Bbox, city: str) -> list[Poi]:
     """Different OSM capture: one more POI than ``_poi_source``.
 
     It is the real case of the defect (#242): between the analysis and the
@@ -337,7 +337,7 @@ async def _divergent_poi_source(bbox: Bbox, citta: str) -> list[Poi]:
     neighbourhood is not the one shown on the map.
     """
     return [
-        *_pois(citta),
+        *_pois(city),
         make_poi(
             id="node/3",
             name="Farmacia Nuova",
@@ -345,7 +345,7 @@ async def _divergent_poi_source(bbox: Bbox, citta: str) -> list[Poi]:
             lon=12.4922,
             osm_tags="amenity=pharmacy",
             ontology_class="Pharmacy",
-            citta=citta,
+            citta=city,
         ),
     ]
 
@@ -371,13 +371,13 @@ async def test_warm_cache_overwritten_by_a_second_analysis_rejects() -> None:
         poi_source=_divergent_poi_source,
         geo_source=_geo_source,
     )
-    assert second.contesto_hash != first
+    assert second.context_hash != first
     with pytest.raises(ContextMismatchError):
         await run_poi_narrative(
             "Roma",
             "Colosseo",
             _POI_ID,
-            contesto_hash=first,
+            context_hash=first,
             executor=FakeProfiler({"Bank": _BANK}),
             llm_client=_FakeLLMClient(),
         )
@@ -398,7 +398,7 @@ async def test_mismatched_fingerprint_spends_no_llm_call() -> None:
             "Roma",
             "Colosseo",
             _POI_ID,
-            contesto_hash="non-combacia",
+            context_hash="non-combacia",
             executor=FakeProfiler({"Bank": _BANK}),
             llm_client=_Exploding(),
         )
@@ -414,7 +414,7 @@ async def test_cold_cache_with_divergent_rebuild_rejects() -> None:
             "Roma",
             "Colosseo",
             _POI_ID,
-            contesto_hash=context_hash,
+            context_hash=context_hash,
             executor=FakeProfiler({"Bank": _BANK}),
             llm_client=_FakeLLMClient(),
             poi_source=_divergent_poi_source,
@@ -429,18 +429,18 @@ async def test_cold_cache_geocode_failure_becomes_context_mismatch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """#318 (review finding I2): with a cold cache and NO ``geo_source`` (the real
-    case of the route) the rebuild does a FORWARD geocode of ``citta``/``zona``
+    case of the route) the rebuild does a FORWARD geocode of ``city``/``zone``
     — which however originate from a reverse geocode of the circle, almost never
     a string that Nominatim finds again when searching forward. The failure
     must not propagate as a 422 "zona non geocodificabile" (the operator typed
     nothing wrong): it becomes the same ``ContextMismatchError`` -> 409 of the
-    ``contesto_hash`` branch, with the same invitation to rerun the analysis
+    ``context_hash`` branch, with the same invitation to rerun the analysis
     (twin of the homonymous test in ``test_analyze_narrative.py``).
     """
     context_hash = await _prime_cache()
     zone_context_cache.clear()
 
-    def _boom(zona: str, citta: str) -> GeoResult:
+    def _boom(zone: str, city: str) -> GeoResult:
         raise ZoneNotFoundError("unknown zone")
 
     monkeypatch.setattr(retrieval, "geocode_zone", _boom)
@@ -450,7 +450,7 @@ async def test_cold_cache_geocode_failure_becomes_context_mismatch(
             "Roma",
             "Colosseo",
             _POI_ID,
-            contesto_hash=context_hash,
+            context_hash=context_hash,
             executor=FakeProfiler({"Bank": _BANK}),
             llm_client=_FakeLLMClient(),
         )
@@ -480,7 +480,7 @@ async def test_fingerprint_does_not_enter_the_prompt() -> None:
         "Roma",
         "Colosseo",
         _POI_ID,
-        contesto_hash=context_hash,
+        context_hash=context_hash,
         executor=FakeProfiler({"Bank": _BANK}),
         llm_client=_Recorder(),
     )
@@ -496,7 +496,7 @@ def _analyze(client: TestClient) -> str:
             json={"center": {"lat": 41.89, "lon": 12.49}, "radius_m": 2000.0},
         ),
     )
-    return str(zone_resp.json()["contesto_hash"])
+    return str(zone_resp.json()["context_hash"])
 
 
 def test_endpoint_returns_200_and_narrative(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -508,17 +508,17 @@ def test_endpoint_returns_200_and_narrative(monkeypatch: pytest.MonkeyPatch) -> 
         client.post(  # pyright: ignore[reportUnknownMemberType]
             "/analyze/poi",
             json={
-                "citta": "Roma",
-                "zona": "Colosseo",
+                "city": "Roma",
+                "zone": "Colosseo",
                 "poi_id": _POI_ID,
-                "contesto_hash": context_hash,
+                "context_hash": context_hash,
             },
         ),
     )
     assert resp.status_code == 200
     body = resp.json()
     assert body["poi_id"] == _POI_ID
-    assert body["narrativa_fonti"]["ontologia"] != ""
+    assert body["narrative_sources"]["ontology"] != ""
     assert body["fallback"] is False
 
 
@@ -531,15 +531,15 @@ def test_endpoint_returns_404_for_unknown_poi(monkeypatch: pytest.MonkeyPatch) -
         client.post(  # pyright: ignore[reportUnknownMemberType]
             "/analyze/poi",
             json={
-                "citta": "Roma",
-                "zona": "Colosseo",
+                "city": "Roma",
+                "zone": "Colosseo",
                 "poi_id": "non-esiste",
-                "contesto_hash": context_hash,
+                "context_hash": context_hash,
             },
         ),
     )
     assert resp.status_code == 404
-    assert resp.json()["detail"]["errore"] == "poi_non_nel_contesto"
+    assert resp.json()["detail"]["error_code"] == "poi_not_in_context"
 
 
 def test_endpoint_returns_409_for_mismatched_context(
@@ -555,16 +555,16 @@ def test_endpoint_returns_409_for_mismatched_context(
         client.post(  # pyright: ignore[reportUnknownMemberType]
             "/analyze/poi",
             json={
-                "citta": "Roma",
-                "zona": "Colosseo",
+                "city": "Roma",
+                "zone": "Colosseo",
                 "poi_id": _POI_ID,
-                "contesto_hash": "0" * 64,
+                "context_hash": "0" * 64,
             },
         ),
     )
     assert resp.status_code == 409
-    assert resp.json()["detail"]["errore"] == "contesto_disallineato"
-    assert "rilancia" in resp.json()["detail"]["messaggio"]
+    assert resp.json()["detail"]["error_code"] == "context_mismatch"
+    assert "rilancia" in resp.json()["detail"]["message"]
 
 
 def test_endpoint_requires_the_context_fingerprint(
@@ -579,16 +579,16 @@ def test_endpoint_requires_the_context_fingerprint(
         httpx.Response,
         client.post(  # pyright: ignore[reportUnknownMemberType]
             "/analyze/poi",
-            json={"citta": "Roma", "zona": "Colosseo", "poi_id": _POI_ID},
+            json={"city": "Roma", "zone": "Colosseo", "poi_id": _POI_ID},
         ),
     )
     assert resp.status_code == 422
 
 
-def test_endpoint_rejects_too_short_contesto_hash(
+def test_endpoint_rejects_too_short_context_hash(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``contesto_hash`` below min_length=64 -> 422, not 409.
+    """``context_hash`` below min_length=64 -> 422, not 409.
 
     Same bound as ``ZoneNarrativeRequest``: a fingerprint shorter than a sha256
     digest does not have the shape of a fingerprint and is rejected at
@@ -604,10 +604,10 @@ def test_endpoint_rejects_too_short_contesto_hash(
         client.post(  # pyright: ignore[reportUnknownMemberType]
             "/analyze/poi",
             json={
-                "citta": "Roma",
-                "zona": "Colosseo",
+                "city": "Roma",
+                "zone": "Colosseo",
                 "poi_id": _POI_ID,
-                "contesto_hash": "0" * 8,
+                "context_hash": "0" * 8,
             },
         ),
     )
@@ -627,31 +627,31 @@ def test_poi_narrative_request_surface_is_exactly_id_zone_and_fingerprint() -> N
     give the client a say on the risk data, which must stay re-derived by the
     server. The exact set pins it."""
     assert set(PoiNarrativeRequest.model_fields) == {
-        "citta",
-        "zona",
+        "city",
+        "zone",
         "poi_id",
-        "contesto_hash",
+        "context_hash",
     }
 
 
 def test_poi_narrative_response_has_no_numeric_danger_scoring_field() -> None:
     """``/analyze/poi`` response contract: no numeric danger scoring
     (_project.md §Vincoli). The numeric fields present
-    (``tokens_*``/``latenza_ms``) measure cost and performance, NOT the
+    (``tokens_*``/``latency_ms``) measure cost and performance, NOT the
     magnitude of danger. A rating field added here would break the exact set."""
     assert set(PoiNarrativeResponse.model_fields) == {
         "poi_id",
-        "narrativa",
-        "narrativa_fonti",
+        "narrative",
+        "narrative_sources",
         "risk_models",
         "tokens_input",
         "tokens_output",
-        "latenza_ms",
+        "latency_ms",
         "repro",
         "fallback",
-        "istat_attivo",
-        "istat_versione_dati",
-        "istat_frasi_scartate",
+        "istat_enabled",
+        "istat_data_version",
+        "istat_discarded_sentences",
     }
 
 
@@ -667,10 +667,10 @@ def test_endpoint_response_never_contains_a_danger_score(
         client.post(  # pyright: ignore[reportUnknownMemberType]
             "/analyze/poi",
             json={
-                "citta": "Roma",
-                "zona": "Colosseo",
+                "city": "Roma",
+                "zone": "Colosseo",
                 "poi_id": _POI_ID,
-                "contesto_hash": context_hash,
+                "context_hash": context_hash,
             },
         ),
     )

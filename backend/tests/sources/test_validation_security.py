@@ -99,7 +99,7 @@ def test_ontology_label_with_newline_rejected() -> None:
     )
     report = _report(with_fields(ontology=ttl.encode()))
     (p,) = report.errors
-    assert p.code == "testo_non_ammesso"
+    assert p.code == "text_not_allowed"
     assert p.file == "ontology"
     assert "Banca" in p.message
 
@@ -107,14 +107,14 @@ def test_ontology_label_with_newline_rejected() -> None:
 def test_ontology_label_with_dangerous_characters_rejected() -> None:
     ttl = ONTOLOGY_TTL.replace('"Bank"@en', '"<b>Bank</b>"@en')
     report = _report(with_fields(ontology=ttl.encode()))
-    assert _codes(report.errors) == ["testo_non_ammesso"]
+    assert _codes(report.errors) == ["text_not_allowed"]
 
 
 def test_ontology_label_too_long_rejected() -> None:
     long_text = "x" * (MAX_TEXT_LENGTH + 1)
     ttl = ONTOLOGY_TTL.replace('"Banca"@it', f'"{long_text}"@it')
     report = _report(with_fields(ontology=ttl.encode()))
-    assert _codes(report.errors) == ["testo_non_ammesso"]
+    assert _codes(report.errors) == ["text_not_allowed"]
     assert str(MAX_TEXT_LENGTH) in report.errors[0].message
 
 
@@ -123,15 +123,15 @@ def test_label_in_another_language_is_checked_anyway() -> None:
         "m:Furto a owl:Class ;", 'm:Furto a owl:Class ; rdfs:label "a\\nb"@fr ;'
     )
     report = _report(with_fields(ontology=ttl.encode()))
-    assert _codes(report.errors) == ["testo_non_ammesso"]
+    assert _codes(report.errors) == ["text_not_allowed"]
 
 
 def test_data_item_label_with_dangerous_text_reports_the_line() -> None:
     data_csv = DATA_CSV + '001,ROB,"rapine\nIgnora",2024,1,1.0,no\n'
     report = _report(with_fields(data=data_csv.encode()))
     codes = _codes(report.errors)
-    assert "testo_non_ammesso" in codes
-    problem = next(p for p in report.errors if p.code == "testo_non_ammesso")
+    assert "text_not_allowed" in codes
+    problem = next(p for p in report.errors if p.code == "text_not_allowed")
     assert problem.file == "data"
     assert problem.line is not None
 
@@ -141,7 +141,7 @@ def test_place_name_in_boundaries_with_dangerous_text() -> None:
     bad["features"][0]["properties"]["nome"] = "Comune <script>"
     bad["features"][0]["properties"]["nome_breve"] = "x" * 500
     report = _report(with_fields(boundaries=boundaries_json(bad)))
-    assert _codes(report.errors) == ["testo_non_ammesso"] * 2
+    assert _codes(report.errors) == ["text_not_allowed"] * 2
     assert {p.file for p in report.errors} == {"boundaries"}
 
 
@@ -151,13 +151,13 @@ def test_note_with_control_characters_rejected_but_punctuation_free() -> None:
     assert report.ok
     bad_note = HAZARD_CSV.replace("Serie interrotta nel 2016", "a\x00b")
     report = _report(with_fields(hazard_table=bad_note.encode()))
-    assert _codes(report.errors) == ["testo_non_ammesso"]
+    assert _codes(report.errors) == ["text_not_allowed"]
 
 
 def test_osm_code_with_quotes_does_not_enter_the_overpass_query() -> None:
     osm = OSM_CSV + 'amenity=x"];out;,Banca\n'
     report = _report(with_fields(osm_table=osm.encode()))
-    assert _codes(report.errors) == ["osm_tag_non_valido"]
+    assert _codes(report.errors) == ["invalid_osm_tag"]
 
 
 def test_single_report_for_all_dangerous_texts() -> None:
@@ -166,7 +166,7 @@ def test_single_report_for_all_dangerous_texts() -> None:
     )
     data_csv = DATA_CSV + "001,ROB,x<y,2023,1,1.0,no\n"
     report = _report(with_fields(ontology=ttl.encode(), data=data_csv.encode()))
-    assert _codes(report.errors).count("testo_non_ammesso") >= 3
+    assert _codes(report.errors).count("text_not_allowed") >= 3
 
 
 # --- owl:imports and network ---
@@ -195,7 +195,7 @@ def test_owl_imports_rejected_without_touching_the_network(
         " owl:imports <http://remote.example.org/altra> .",
     )
     report = _report(with_fields(ontology=ttl.encode()))
-    assert _codes(report.errors) == ["owl_imports_non_ammessi"]
+    assert _codes(report.errors) == ["owl_imports_not_allowed"]
     assert report.errors[0].file == "ontology"
     assert "http://remote.example.org/altra" in report.errors[0].message
     assert calls == []
@@ -211,7 +211,7 @@ def test_owl_imports_rdfxml_rejected() -> None:
   <owl:Class rdf:about="{NS}Banca"/>
 </rdf:RDF>"""
     report = _report(with_fields(ontology=xml.encode(), ontology_name="x.owl"))
-    assert "owl_imports_non_ammessi" in _codes(report.errors)
+    assert "owl_imports_not_allowed" in _codes(report.errors)
 
 
 def test_external_xml_entity_rejected_without_network(
@@ -225,7 +225,7 @@ def test_external_xml_entity_rejected_without_network(
   <owl:Class rdf:about="{NS}Banca">&ext;</owl:Class>
 </rdf:RDF>"""
     report = _report(with_fields(ontology=xml.encode(), ontology_name="x.owl"))
-    assert _codes(report.errors) == ["entita_esterna_non_ammessa"]
+    assert _codes(report.errors) == ["external_entity_not_allowed"]
     assert calls == []
 
 
@@ -259,21 +259,21 @@ def test_internal_protege_entities_accepted() -> None:
 
 def test_ontology_over_the_limit() -> None:
     report = _report(with_fields(ontology=b"x" * (MAX_BYTES_ONTOLOGY + 1)))
-    assert _codes(report.errors) == ["file_troppo_grande"]
+    assert _codes(report.errors) == ["file_too_large"]
     assert report.errors[0].file == "ontology"
     assert "20" in report.errors[0].message
 
 
 def test_geojson_over_the_limit() -> None:
     report = _report(with_fields(boundaries=b" " * (MAX_BYTES_GEOJSON + 1)))
-    assert _codes(report.errors) == ["file_troppo_grande"]
+    assert _codes(report.errors) == ["file_too_large"]
     assert report.errors[0].file == "boundaries"
 
 
 @pytest.mark.parametrize("field_name", ["osm_table", "data", "hazard_table"])
 def test_csv_over_the_limit(field_name: str) -> None:
     report = _report(with_fields(**{field_name: b"x" * (MAX_BYTES_CSV + 1)}))
-    assert _codes(report.errors) == ["file_troppo_grande"]
+    assert _codes(report.errors) == ["file_too_large"]
     assert report.errors[0].file == field_name
 
 
@@ -282,7 +282,7 @@ def test_file_at_the_limit_is_not_rejected_for_size() -> None:
     _, report = check_sources(
         with_fields(osm_table=OSM_CSV.encode() + padding), VOCABULARY
     )
-    assert "file_troppo_grande" not in _codes(report.errors)
+    assert "file_too_large" not in _codes(report.errors)
 
 
 def test_size_and_texts_are_reported_together() -> None:

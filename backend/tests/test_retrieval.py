@@ -44,11 +44,11 @@ def _patch_io(
 ) -> None:
     """Replaces geocode_zone (sync) and fetch_pois (async) in the retrieval module."""
 
-    def _fake_geocode(zona: str, citta: str) -> GeoResult:
+    def _fake_geocode(zone: str, city: str) -> GeoResult:
         return geo
 
     async def _fake_fetch(
-        bbox: Bbox, citta: str, *args: object, **kwargs: object
+        bbox: Bbox, city: str, *args: object, **kwargs: object
     ) -> list[Poi]:
         return list(pois)
 
@@ -70,8 +70,8 @@ async def test_retrieve_happy_path_multi_class(monkeypatch: pytest.MonkeyPatch) 
 
     ctx = await retrieve("Roma", "Centro", executor=FakeProfiler(profiles))
 
-    assert ctx["citta"] == "Roma"
-    assert ctx["zona"] == "Centro"
+    assert ctx["city"] == "Roma"
+    assert ctx["zone"] == "Centro"
     assert ctx["geo"] == _GEO
     assert ctx["pois"] == pois  # reused verbatim
     assert ctx["profiles"]["Bank"].hazards == ["Robbery"]
@@ -122,10 +122,10 @@ async def test_retrieve_zero_pois_returns_empty_context(
 async def test_retrieve_propagates_zone_not_found(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def _raise(zona: str, citta: str) -> GeoResult:
+    def _raise(zone: str, city: str) -> GeoResult:
         raise ZoneNotFoundError("unknown zone")
 
-    async def _fetch(bbox: Bbox, citta: str, *a: object, **k: object) -> list[Poi]:
+    async def _fetch(bbox: Bbox, city: str, *a: object, **k: object) -> list[Poi]:
         return []
 
     monkeypatch.setattr(retrieval, "geocode_zone", _raise)
@@ -138,10 +138,10 @@ async def test_retrieve_propagates_zone_not_found(
 async def test_retrieve_propagates_overpass_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def _geocode(zona: str, citta: str) -> GeoResult:
+    def _geocode(zone: str, city: str) -> GeoResult:
         return _GEO
 
-    async def _raise(bbox: Bbox, citta: str, *a: object, **k: object) -> list[Poi]:
+    async def _raise(bbox: Bbox, city: str, *a: object, **k: object) -> list[Poi]:
         raise OverpassError("overpass down")
 
     monkeypatch.setattr(retrieval, "geocode_zone", _geocode)
@@ -158,7 +158,7 @@ async def test_retrieve_context_has_exact_keys(
 
     ctx = await retrieve("Roma", "Centro", executor=FakeProfiler())
 
-    assert set(ctx.keys()) == {"citta", "zona", "geo", "pois", "profiles", "stats"}
+    assert set(ctx.keys()) == {"city", "zone", "geo", "pois", "profiles", "stats"}
     assert set(ctx["stats"].keys()) == {"n_pois", "n_classes"}
 
 
@@ -167,7 +167,7 @@ async def test_retrieve_uses_injected_geo_source_without_geocoding(
 ) -> None:
     """With geo_source injected: geocode_zone NOT called, geo comes from the source."""
 
-    def _boom_geocode(zona: str, citta: str) -> GeoResult:
+    def _boom_geocode(zone: str, city: str) -> GeoResult:
         raise AssertionError("geocode_zone must not be called with geo_source")
 
     monkeypatch.setattr(retrieval, "geocode_zone", _boom_geocode)
@@ -175,11 +175,11 @@ async def test_retrieve_uses_injected_geo_source_without_geocoding(
     geo: GeoResult = GeoResult(lat=1.0, lon=2.0, bbox=Bbox(0.0, 0.0, 0.0, 0.0))
     geo_source_calls: list[tuple[str, str]] = []
 
-    async def _geo_src(citta: str, zona: str) -> GeoResult:
-        geo_source_calls.append((citta, zona))
+    async def _geo_src(city: str, zone: str) -> GeoResult:
+        geo_source_calls.append((city, zone))
         return geo
 
-    async def _pois(bbox: Bbox, citta: str) -> list[Poi]:
+    async def _pois(bbox: Bbox, city: str) -> list[Poi]:
         return []
 
     ctx = await retrieve(
@@ -189,7 +189,7 @@ async def test_retrieve_uses_injected_geo_source_without_geocoding(
         poi_source=_pois,
         geo_source=_geo_src,
     )
-    assert geo_source_calls == [("Roma", "Colosseo")]  # order (citta, zona)
+    assert geo_source_calls == [("Roma", "Colosseo")]  # order (city, zone)
     assert ctx["geo"] == geo
 
 
@@ -199,14 +199,14 @@ async def test_retrieve_uses_injected_poi_source(
     from crime_risk_analyzer.models.geo import Bbox
     from crime_risk_analyzer.rag import retrieval
 
-    def _fake_geocode(zona: str, citta: str) -> dict[str, object]:
+    def _fake_geocode(zone: str, city: str) -> dict[str, object]:
         return {"lat": 41.89, "lon": 12.49, "bbox": Bbox(41.88, 12.48, 41.90, 12.50)}
 
     monkeypatch.setattr(retrieval, "geocode_zone", _fake_geocode)
     captured: list[str] = []
 
-    async def fake_source(bbox: object, citta: str) -> list[Poi]:
-        captured.append(citta)
+    async def fake_source(bbox: object, city: str) -> list[Poi]:
+        captured.append(city)
         return [make_poi(id="1")]
 
     ctx = await retrieval.retrieve(

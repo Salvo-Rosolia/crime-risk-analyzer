@@ -54,8 +54,8 @@ _RISKS = [
 
 def _context(istat: IstatPoi | None = None) -> str:
     return build_poi_context_str(
-        citta="Roma",
-        zona="Colosseo",
+        city="Roma",
+        zone="Colosseo",
         poi_name="Banca A",
         poi_label_it="Banca",
         risks=_RISKS,
@@ -72,8 +72,8 @@ async def _generate(
 ) -> tuple[_Spy, poi_mod.PoiGenerationResult]:
     spy = _Spy(text)
     out = await generate_poi_narrative(
-        citta="Roma",
-        zona="Colosseo",
+        city="Roma",
+        zone="Colosseo",
         poi_name="Banca A",
         poi_label_it="Banca",
         risks=_RISKS,
@@ -91,8 +91,8 @@ def test_context_without_istat_unchanged() -> None:
     without = _context()
     assert "DATI ISTAT" not in without
     assert without == build_poi_context_str(
-        citta="Roma",
-        zona="Colosseo",
+        city="Roma",
+        zone="Colosseo",
         poi_name="Banca A",
         poi_label_it="Banca",
         risks=_RISKS,
@@ -122,12 +122,16 @@ async def test_generation_with_istat_uses_the_variant_and_filters(
     )
     spy, out = await _generate(text, istat_poi(BANK_ROBBERIES))
     assert spy.calls[0][0] == POI_SYSTEM_PROMPT_ISTAT
-    assert out.narrativa_grezza == text
-    assert "46" not in out.narrativa
+    assert out.raw_narrative == text
+    assert "46" not in out.narrative
     # #365: no [ISTAT] block, the data in words sit in [ONTOLOGIA]
-    assert out.narrativa_fonti.istat == ""
-    assert "Secondo i dati ISTAT del Comune di Roma" in out.narrativa_fonti.ontologia
-    assert (out.istat_attivo, out.istat_versione_dati, out.istat_frasi_scartate) == (
+    assert out.narrative_sources.istat == ""
+    assert "Secondo i dati ISTAT del Comune di Roma" in out.narrative_sources.ontology
+    assert (
+        out.istat_enabled,
+        out.istat_data_version,
+        out.istat_discarded_sentences,
+    ) == (
         True,
         "2026-10-06",
         1,
@@ -137,8 +141,8 @@ async def test_generation_with_istat_uses_the_variant_and_filters(
 async def test_generation_without_istat_as_before() -> None:
     spy, out = await _generate("[ONTOLOGIA]\nRischio di rapina.\n", None)
     assert spy.calls[0][0] == POI_SYSTEM_PROMPT
-    assert out.narrativa == "[ONTOLOGIA]\nRischio di rapina.\n"
-    assert (out.istat_attivo, out.istat_frasi_scartate) == (False, 0)
+    assert out.narrative == "[ONTOLOGIA]\nRischio di rapina.\n"
+    assert (out.istat_enabled, out.istat_discarded_sentences) == (False, 0)
 
 
 async def test_data_version_from_bound_set_without_monkeypatch() -> None:
@@ -158,4 +162,4 @@ async def test_data_version_from_bound_set_without_monkeypatch() -> None:
         _, out = await _generate(
             "[ONTOLOGIA]\nRischio di rapina.\n", istat_poi(BANK_ROBBERIES)
         )
-    assert (out.istat_attivo, out.istat_versione_dati) == (True, "X")
+    assert (out.istat_enabled, out.istat_data_version) == (True, "X")
