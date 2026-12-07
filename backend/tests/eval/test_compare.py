@@ -49,8 +49,8 @@ from crime_risk_analyzer.rag.generation import ContextFormat
 
 def _rec(
     experiment: str,
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     *,
     grounding: float,
     hallucination: float,
@@ -62,22 +62,22 @@ def _rec(
     seed: int = 0,
     status: RunStatus = RunStatus.OK,
     snapshot_id: str | None = None,
-    narrativa: str = "x",
+    narrative: str = "x",
     context_format: ContextFormat = "per_poi",
     quality_vacuous: bool | None = None,
-    poi_nel_prompt: tuple[str, ...] | None = ("1",),
+    pois_in_prompt: tuple[str, ...] | None = ("1",),
     n_poi: int = 1,
 ) -> RunRecord:
     """Minimal RunRecord with controlled metrics for the comparison tests.
 
-    ``poi_nel_prompt`` by default is the only point of the zone (``n_poi=1``): the
+    ``pois_in_prompt`` by default is the only point of the zone (``n_poi=1``): the
     condition of the records produced after #349 without cut.
     """
     return RunRecord(
-        run_id=f"{experiment}__{citta}__{zona}__{mode}__{model}".lower(),
+        run_id=f"{experiment}__{city}__{zone}__{mode}__{model}".lower(),
         experiment=experiment,
-        citta=citta,
-        zona=zona,
+        city=city,
+        zone=zone,
         mode=mode,
         model_id=model,
         status=status,
@@ -88,13 +88,13 @@ def _rec(
             latency_ms=latency_ms,
             cost_usd=cost_usd,
         ),
-        narrativa=narrativa,
+        narrative=narrative,
         n_poi=n_poi,
-        poi_nel_prompt=None if poi_nel_prompt is None else list(poi_nel_prompt),
+        pois_in_prompt=None if pois_in_prompt is None else list(pois_in_prompt),
         provenance=Provenance(
             code_commit="c",
             ontology_hash="o",
-            snapshot_id=snapshot_id or f"{citta}__{zona}".lower(),
+            snapshot_id=snapshot_id or f"{city}__{zone}".lower(),
             model_id=model,
             prompt_hash="p",
             temperature=temperature,
@@ -192,7 +192,7 @@ def test_compare_records_joins_and_computes_per_zone_delta() -> None:
     """Join by (citta, zona) and compute delta = A - B on every metric."""
     cmp = compare_records(_arm_a(), _arm_b(), label_a="full", label_b="base")
     assert isinstance(cmp, Comparison)
-    by_zone = {(z.citta, z.zona): z for z in cmp.zones}
+    by_zone = {(z.city, z.zone): z for z in cmp.zones}
     roma = by_zone[("Roma", "Colosseo")]
     assert roma.a.grounding == pytest.approx(0.9)
     assert roma.b.grounding == pytest.approx(0.5)
@@ -205,7 +205,7 @@ def test_compare_records_joins_and_computes_per_zone_delta() -> None:
 def test_compare_records_sorts_zones_deterministically() -> None:
     """The order of the zones is deterministic (sorted by (citta, zona))."""
     cmp = compare_records(_arm_a(), _arm_b(), label_a="full", label_b="base")
-    assert [(z.citta, z.zona) for z in cmp.zones] == [
+    assert [(z.city, z.zone) for z in cmp.zones] == [
         ("Milano", "Duomo"),
         ("Roma", "Colosseo"),
     ]
@@ -279,7 +279,7 @@ def test_error_zone_excluded_from_zones_and_means() -> None:
         _arm_a_with_error(), _arm_b_napoli_ok(), label_a="full", label_b="base"
     )
     # Napoli (ERROR in A) does NOT appear among the compared zones.
-    assert [(z.citta, z.zona) for z in cmp.zones] == [
+    assert [(z.city, z.zone) for z in cmp.zones] == [
         ("Milano", "Duomo"),
         ("Roma", "Colosseo"),
     ]
@@ -321,11 +321,11 @@ def test_every_status_other_than_ok_is_kept_out_of_the_means(
     ]
     cmp = compare_records(arm_a, _arm_b_napoli_ok(), label_a="full", label_b="base")
 
-    assert [(z.citta, z.zona) for z in cmp.zones] == [
+    assert [(z.city, z.zone) for z in cmp.zones] == [
         ("Milano", "Duomo"),
         ("Roma", "Colosseo"),
     ]
-    assert [(f.citta, f.zona) for f in cmp.failed] == [("Napoli", "Garibaldi")]
+    assert [(f.city, f.zone) for f in cmp.failed] == [("Napoli", "Garibaldi")]
     assert cmp.failed[0].status_a == status.value
     baseline = compare_records(_arm_a(), _arm_b(), label_a="full", label_b="base")
     assert cmp.mean_a.grounding == pytest.approx(baseline.mean_a.grounding)
@@ -339,7 +339,7 @@ def test_error_zone_reported_with_both_statuses() -> None:
     assert len(cmp.failed) == 1
     failed = cmp.failed[0]
     assert isinstance(failed, FailedZone)
-    assert (failed.citta, failed.zona) == ("Napoli", "Garibaldi")
+    assert (failed.city, failed.zone) == ("Napoli", "Garibaldi")
     assert failed.status_a == "error"
     assert failed.status_b == "ok"
 
@@ -377,11 +377,11 @@ def test_fallback_zone_is_excluded_from_comparison() -> None:
     ]
     cmp = compare_records(arm_a, arm_b, label_a="full", label_b="base")
     # Napoli (FALLBACK in A) is NOT among the compared zones.
-    assert [(z.citta, z.zona) for z in cmp.zones] == [
+    assert [(z.city, z.zone) for z in cmp.zones] == [
         ("Milano", "Duomo"),
         ("Roma", "Colosseo"),
     ]
-    assert [(f.citta, f.zona) for f in cmp.failed] == [("Napoli", "Garibaldi")]
+    assert [(f.city, f.zone) for f in cmp.failed] == [("Napoli", "Garibaldi")]
 
 
 def test_fallback_zone_reported_with_status() -> None:
@@ -478,7 +478,7 @@ def test_no_usable_output_error_carries_label_and_failed_zones() -> None:
     assert exc.label_a == "full"
     assert exc.label_b == "base"
     assert len(exc.failed) == 1
-    assert exc.failed[0].citta == "Roma"
+    assert exc.failed[0].city == "Roma"
     assert exc.failed[0].status_a == "fallback"
     assert exc.failed[0].status_b == "error"
 
@@ -556,7 +556,7 @@ def test_to_csv_labeled_headers_and_mean_row() -> None:
     csv = to_csv(compare_records(_arm_a(), _arm_b(), label_a="full", label_b="base"))
     lines = csv.strip().splitlines()
     header = lines[0]
-    assert "citta" in header and "zona" in header
+    assert "city" in header and "zone" in header
     assert "grounding_full" in header
     assert "grounding_base" in header
     assert "grounding_delta" in header
@@ -621,7 +621,7 @@ def test_csv_is_rectangular_with_failed_zones() -> None:
     assert "Napoli" not in csv_text
     assert "status_full" not in csv_text
     # Not lost: accessible programmatically.
-    assert [(f.citta, f.zona) for f in cmp.failed] == [("Napoli", "Garibaldi")]
+    assert [(f.city, f.zone) for f in cmp.failed] == [("Napoli", "Garibaldi")]
 
 
 def test_no_failed_section_in_markdown_when_all_ok() -> None:
@@ -917,15 +917,15 @@ def test_compare_experiments_refuses_overwrite_without_force(tmp_path: Path) -> 
         return RunRecord(
             run_id=f"{experiment}__roma__colosseo__analyze__groq__rep00",
             experiment=experiment,
-            citta="Roma",
-            zona="Colosseo",
+            city="Roma",
+            zone="Colosseo",
             mode="analyze",
             model_id="m",
             status=RunStatus.OK,
             metrics=Metrics(
                 grounding=0.8, hallucination=0.2, latency_ms=1000, cost_usd=0.001
             ),
-            narrativa="x",
+            narrative="x",
             n_poi=1,
             provenance=Provenance(
                 code_commit="c",
@@ -956,48 +956,48 @@ def test_compare_experiments_refuses_overwrite_without_force(tmp_path: Path) -> 
 
 
 def _analyze_rec(
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     *,
-    narrativa: str = "prosa reale",
+    narrative: str = "prosa reale",
     context_format: ContextFormat = "per_poi",
     temperature: float = 0.0,
     seed: int = 0,
     status: RunStatus = RunStatus.OK,
-    poi_nel_prompt: tuple[str, ...] | None = ("1",),
+    pois_in_prompt: tuple[str, ...] | None = ("1",),
     n_poi: int = 1,
 ) -> RunRecord:
     return _rec(
         "analyze-exp",
-        citta,
-        zona,
+        city,
+        zone,
         grounding=0.700,
         hallucination=0.300,
         latency_ms=3000,
         cost_usd=0.005,
-        narrativa=narrativa,
+        narrative=narrative,
         context_format=context_format,
         temperature=temperature,
         seed=seed,
         status=status,
-        poi_nel_prompt=poi_nel_prompt,
+        pois_in_prompt=pois_in_prompt,
         n_poi=n_poi,
     )
 
 
-def _silent_rec(citta: str, zona: str, *, narrativa: str = "") -> RunRecord:
+def _silent_rec(city: str, zone: str, *, narrative: str = "") -> RunRecord:
     """Record of the arm without LLM: status OK, no narrative (by design)."""
     return _rec(
         "baseline-exp",
-        citta,
-        zona,
+        city,
+        zone,
         grounding=1.000,
         hallucination=0.000,
         latency_ms=2,
         cost_usd=0.0,
         mode="baseline",
         model="baseline",
-        narrativa=narrativa,
+        narrative=narrative,
     )
 
 
@@ -1017,7 +1017,7 @@ def test_compare_records_does_not_flag_arm_with_narrative_on_some_zones() -> Non
         [_analyze_rec("Roma", "Colosseo"), _analyze_rec("Milano", "Duomo")],
         [
             _silent_rec("Roma", "Colosseo"),
-            _silent_rec("Milano", "Duomo", narrativa="ha parlato qui"),
+            _silent_rec("Milano", "Duomo", narrative="ha parlato qui"),
         ],
         label_a="analyze",
         label_b="baseline",
@@ -1028,7 +1028,7 @@ def test_compare_records_does_not_flag_arm_with_narrative_on_some_zones() -> Non
 def test_compare_records_flags_arm_whose_narrative_is_only_whitespace() -> None:
     comparison = compare_records(
         [_analyze_rec("Roma", "Colosseo")],
-        [_silent_rec("Roma", "Colosseo", narrativa="   \n  ")],
+        [_silent_rec("Roma", "Colosseo", narrative="   \n  ")],
         label_a="analyze",
         label_b="baseline",
     )
@@ -1066,7 +1066,7 @@ def test_markdown_does_not_claim_operational_axes_are_compared_when_vacuous() ->
 def test_markdown_has_no_quality_caveat_when_both_arms_generate() -> None:
     comparison = compare_records(
         [_analyze_rec("Roma", "Colosseo")],
-        [_analyze_rec("Roma", "Colosseo", narrativa="anche qui prosa")],
+        [_analyze_rec("Roma", "Colosseo", narrative="anche qui prosa")],
         label_a="claude",
         label_b="groq",
     )
@@ -1086,14 +1086,14 @@ def test_compare_records_flags_the_single_zone_where_an_arm_stays_silent() -> No
         [_analyze_rec("Roma", "Colosseo"), _analyze_rec("Milano", "Duomo")],
         [
             _silent_rec("Roma", "Colosseo"),
-            _silent_rec("Milano", "Duomo", narrativa="qui il modello ha parlato"),
+            _silent_rec("Milano", "Duomo", narrative="qui il modello ha parlato"),
         ],
         label_a="analyze",
         label_b="baseline",
     )
     # The arm is not vacuous (speaks on Milano), but Roma stays not interpretable.
     assert comparison.vacuous_arms == []
-    assert [(z.citta, z.zona, z.arms) for z in comparison.vacuous_zones] == [
+    assert [(z.city, z.zone, z.arms) for z in comparison.vacuous_zones] == [
         ("Roma", "Colosseo", ["baseline"])
     ]
 
@@ -1117,14 +1117,14 @@ def test_compare_records_flags_zone_vacuous_for_no_anchors_not_just_silence() ->
                 hallucination=0.000,
                 latency_ms=5,
                 cost_usd=0.001,
-                narrativa="Qualcosa accade nella zona, ma non ci sono POI da citare.",
+                narrative="Qualcosa accade nella zona, ma non ci sono POI da citare.",
                 quality_vacuous=True,
             )
         ],
         label_a="analyze",
         label_b="no-anchors",
     )
-    assert [(z.citta, z.zona, z.arms) for z in comparison.vacuous_zones] == [
+    assert [(z.city, z.zone, z.arms) for z in comparison.vacuous_zones] == [
         ("Roma", "Colosseo", ["no-anchors"])
     ]
     assert comparison.vacuous_arms == ["no-anchors"]
@@ -1133,7 +1133,7 @@ def test_compare_records_flags_zone_vacuous_for_no_anchors_not_just_silence() ->
 def test_compare_records_has_no_vacuous_zones_when_both_arms_speak_everywhere() -> None:
     comparison = compare_records(
         [_analyze_rec("Roma", "Colosseo")],
-        [_analyze_rec("Roma", "Colosseo", narrativa="anche qui prosa")],
+        [_analyze_rec("Roma", "Colosseo", narrative="anche qui prosa")],
         label_a="claude",
         label_b="groq",
     )
@@ -1145,7 +1145,7 @@ def test_markdown_names_the_vacuous_zone_when_the_arm_is_not_wholly_silent() -> 
         [_analyze_rec("Roma", "Colosseo"), _analyze_rec("Milano", "Duomo")],
         [
             _silent_rec("Roma", "Colosseo"),
-            _silent_rec("Milano", "Duomo", narrativa="qui ha parlato"),
+            _silent_rec("Milano", "Duomo", narrative="qui ha parlato"),
         ],
         label_a="analyze",
         label_b="baseline",
@@ -1165,7 +1165,7 @@ def test_markdown_puts_the_vacuity_warning_before_the_numbers() -> None:
         label_b="baseline",
     )
     md = to_markdown(comparison)
-    assert md.index(VACUOUS_CAVEAT_HEAD) < md.index("| citta | zona |")
+    assert md.index(VACUOUS_CAVEAT_HEAD) < md.index("| city | zone |")
 
 
 def test_is_vacuous_arm_is_false_for_an_arm_without_records() -> None:
@@ -1177,14 +1177,14 @@ def test_is_vacuous_arm_is_false_for_an_arm_without_records() -> None:
 
 
 def _no_ontology_rec(
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     *,
     model: str = "claude",
     temperature: float = 0.0,
     seed: int = 0,
-    narrativa: str = "prosa senza ancoraggi",
-    poi_nel_prompt: tuple[str, ...] | None = ("1",),
+    narrative: str = "prosa senza ancoraggi",
+    pois_in_prompt: tuple[str, ...] | None = ("1",),
     n_poi: int = 1,
     status: RunStatus = RunStatus.OK,
 ) -> RunRecord:
@@ -1198,8 +1198,8 @@ def _no_ontology_rec(
     """
     return _rec(
         "no-ontology-exp",
-        citta,
-        zona,
+        city,
+        zone,
         grounding=0.400,
         hallucination=0.600,
         latency_ms=2800,
@@ -1208,8 +1208,8 @@ def _no_ontology_rec(
         model=model,
         temperature=temperature,
         seed=seed,
-        narrativa=narrativa,
-        poi_nel_prompt=poi_nel_prompt,
+        narrative=narrative,
+        pois_in_prompt=pois_in_prompt,
         n_poi=n_poi,
         status=status,
     )
@@ -1262,7 +1262,7 @@ def test_markdown_declares_the_isolated_variable_before_the_numbers() -> None:
     )
     md = to_markdown(comparison)
     assert ISOLATED_VARIABLE_HEAD in md
-    assert md.index(ISOLATED_VARIABLE_HEAD) < md.index("| citta | zona |")
+    assert md.index(ISOLATED_VARIABLE_HEAD) < md.index("| city | zone |")
     assert md.index(ISOLATED_VARIABLE_HEAD) < md.index("Nota metodologica")
 
 
@@ -1331,19 +1331,19 @@ def test_isolated_variable_does_not_claim_isolation_when_context_format_differs(
 ):
     """Third dimension of the setting: the FORMAT of the POI block (#273).
 
-    ``per_classe`` writes the set of hazards once per class instead of
+    ``per_class`` writes the set of hazards once per class instead of
     repeating it per point: it is a second prompt, and #273 exists precisely because it
     is not obvious which of the two makes more points be named -- i.e. it acts on the
     axis that the proxies measure. Comparing a grouped arm with the ablated one (which
     by construction is always ``per_poi``, the schema rejects the rest)
     would change format AND ontological contribution together.
 
-    Defence in depth: no committed config uses ``per_classe`` today,
+    Defence in depth: no committed config uses ``per_class`` today,
     so here no active bug is being closed but the door through which the
     first A/B on the format would enter.
     """
     comparison = compare_records(
-        [_analyze_rec("Roma", "Colosseo", context_format="per_classe")],
+        [_analyze_rec("Roma", "Colosseo", context_format="per_class")],
         [_no_ontology_rec("Roma", "Colosseo")],
         label_a="con-ontologia",
         label_b="senza-ontologia",
@@ -1351,7 +1351,7 @@ def test_isolated_variable_does_not_claim_isolation_when_context_format_differs(
     note = comparison.isolated_variable
     assert ISOLATED_VARIABLE_HEAD not in note
     assert CONFOUNDED_VARIABLE_HEAD in note
-    assert "per_classe" in note
+    assert "per_class" in note
     assert "per_poi" in note
 
 
@@ -1391,7 +1391,7 @@ def test_markdown_warns_before_the_numbers_when_the_pair_is_confounded() -> None
     )
     md = to_markdown(comparison)
     assert CONFOUNDED_VARIABLE_HEAD in md
-    assert md.index(CONFOUNDED_VARIABLE_HEAD) < md.index("| citta | zona |")
+    assert md.index(CONFOUNDED_VARIABLE_HEAD) < md.index("| city | zone |")
 
 
 def test_the_c3_note_warns_that_speed_and_cost_come_from_prompt_length() -> None:
@@ -1479,7 +1479,7 @@ def test_a_fallback_record_does_not_confound_the_pair_by_itself() -> None:
                 "Duomo",
                 temperature=0.0,
                 status=RunStatus.FALLBACK,
-                narrativa="",
+                narrative="",
             ),
         ],
         [
@@ -1545,7 +1545,7 @@ def _c3_pair_with_one_silent_zone() -> Comparison:
     return compare_records(
         [_analyze_rec("Roma", "Colosseo"), _analyze_rec("Milano", "Duomo")],
         [
-            _no_ontology_rec("Roma", "Colosseo", narrativa=""),
+            _no_ontology_rec("Roma", "Colosseo", narrative=""),
             _no_ontology_rec("Milano", "Duomo"),
         ],
         label_a="con-ontologia",
@@ -1605,12 +1605,12 @@ def _c3(a: list[RunRecord], b: list[RunRecord]) -> Comparison:
 
 
 def test_isolation_is_not_claimed_on_records_without_poi_in_prompt() -> None:
-    """Records prior to #349 (``poi_nel_prompt`` absent): parity is not
+    """Records prior to #349 (``pois_in_prompt`` absent): parity is not
     verifiable, so the variable is NOT declared isolated and the report says
     why, case by case."""
     note = _c3(
-        [_analyze_rec("Roma", "Colosseo", poi_nel_prompt=None)],
-        [_no_ontology_rec("Roma", "Colosseo", poi_nel_prompt=None)],
+        [_analyze_rec("Roma", "Colosseo", pois_in_prompt=None)],
+        [_no_ontology_rec("Roma", "Colosseo", pois_in_prompt=None)],
     ).isolated_variable
     assert ISOLATED_VARIABLE_HEAD not in note
     assert CONFOUNDED_VARIABLE_HEAD in note
@@ -1621,7 +1621,7 @@ def test_isolation_is_not_claimed_on_records_without_poi_in_prompt() -> None:
 def test_isolation_is_not_claimed_when_one_arm_lacks_poi_in_prompt() -> None:
     note = _c3(
         [_analyze_rec("Roma", "Colosseo")],
-        [_no_ontology_rec("Roma", "Colosseo", poi_nel_prompt=None)],
+        [_no_ontology_rec("Roma", "Colosseo", pois_in_prompt=None)],
     ).isolated_variable
     assert CONFOUNDED_VARIABLE_HEAD in note
     assert "`senza-ontologia`" in note
@@ -1633,12 +1633,12 @@ def test_isolation_is_not_claimed_when_the_poi_sets_differ() -> None:
     variables."""
     note = _c3(
         [
-            _analyze_rec("Roma", "Colosseo", poi_nel_prompt=("1", "2"), n_poi=3),
+            _analyze_rec("Roma", "Colosseo", pois_in_prompt=("1", "2"), n_poi=3),
             _analyze_rec("Milano", "Duomo"),
         ],
         [
             _no_ontology_rec(
-                "Roma", "Colosseo", poi_nel_prompt=("1", "2", "3"), n_poi=3
+                "Roma", "Colosseo", pois_in_prompt=("1", "2", "3"), n_poi=3
             ),
             _no_ontology_rec("Milano", "Duomo"),
         ],
@@ -1653,15 +1653,15 @@ def test_isolation_holds_when_the_sets_match_in_a_different_order() -> None:
     """The order diverges by construction (the full one by relevance, the ablated
     in the retrieval one): the SET counts."""
     note = _c3(
-        [_analyze_rec("Roma", "Colosseo", poi_nel_prompt=("2", "1"), n_poi=2)],
-        [_no_ontology_rec("Roma", "Colosseo", poi_nel_prompt=("1", "2"), n_poi=2)],
+        [_analyze_rec("Roma", "Colosseo", pois_in_prompt=("2", "1"), n_poi=2)],
+        [_no_ontology_rec("Roma", "Colosseo", pois_in_prompt=("1", "2"), n_poi=2)],
     ).isolated_variable
     assert ISOLATED_VARIABLE_HEAD in note
     assert POI_SUBSET_VALIDITY_HEAD not in note
 
 
 def test_isolation_ignores_zones_excluded_from_the_comparison() -> None:
-    """A FALLBACK did not generate prose (``poi_nel_prompt`` None) and is already
+    """A FALLBACK did not generate prose (``pois_in_prompt`` None) and is already
     excluded from means and deltas: it does not make the variable confounded on the
     other zones."""
     note = _c3(
@@ -1669,7 +1669,7 @@ def test_isolation_ignores_zones_excluded_from_the_comparison() -> None:
         [
             _no_ontology_rec("Roma", "Colosseo"),
             _no_ontology_rec(
-                "Milano", "Duomo", poi_nel_prompt=None, status=RunStatus.FALLBACK
+                "Milano", "Duomo", pois_in_prompt=None, status=RunStatus.FALLBACK
             ),
         ],
     ).isolated_variable
@@ -1683,11 +1683,11 @@ def test_isolation_with_a_cut_declares_the_subset_and_an_undetermined_direction(
     chose them and that the direction of the effect is not determined."""
     comparison = _c3(
         [
-            _analyze_rec("Roma", "Colosseo", poi_nel_prompt=("3", "1"), n_poi=5),
+            _analyze_rec("Roma", "Colosseo", pois_in_prompt=("3", "1"), n_poi=5),
             _analyze_rec("Milano", "Duomo"),
         ],
         [
-            _no_ontology_rec("Roma", "Colosseo", poi_nel_prompt=("1", "3"), n_poi=5),
+            _no_ontology_rec("Roma", "Colosseo", pois_in_prompt=("1", "3"), n_poi=5),
             _no_ontology_rec("Milano", "Duomo"),
         ],
     )
@@ -1727,7 +1727,7 @@ def test_compare_experiments_writes_the_vacuity_warning_to_disk(tmp_path: Path) 
     assert VACUOUS_CAVEAT_HEAD in md
     payload = json.loads((tmp_path / "cli.json").read_text(encoding="utf-8"))
     assert payload["vacuous_arms"] == ["baseline"]
-    assert payload["vacuous_zones"][0]["zona"] == "Colosseo"
+    assert payload["vacuous_zones"][0]["zone"] == "Colosseo"
     # #238: the same explicit field of the repeated report, here too -- a
     # reader must not inspect the shape of vacuous_arms/vacuous_zones to
     # know whether the quality axes are readable.

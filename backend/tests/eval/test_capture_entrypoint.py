@@ -35,7 +35,7 @@ _capture = eval_main._capture  # pyright: ignore[reportPrivateUsage]
 _snapshot_reusable = eval_main._snapshot_reusable  # pyright: ignore[reportPrivateUsage]
 
 
-def _fake_geocode_fixture(zona: str, citta: str) -> dict[str, object]:
+def _fake_geocode_fixture(zone: str, city: str) -> dict[str, object]:
     return {"lat": 41.0, "lon": 12.0, "bbox": Bbox(41.0, 12.0, 41.1, 12.1)}
 
 
@@ -48,7 +48,7 @@ def _sample_pois() -> list[Poi]:
             lon=12.0,
             osm_tags="amenity=bank",
             ontology_class="Bank",
-            citta="Roma",
+            city="Roma",
         )
     ]
 
@@ -63,15 +63,15 @@ def _sentinel_pois() -> list[Poi]:
             lon=0.0,
             osm_tags="x=y",
             ontology_class="Bank",
-            citta="Roma",
+            city="Roma",
         )
     ]
 
 
 def _write_config(
     tmp_path: Path,
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     *,
     mode: Mode = "baseline",
     model: ModelChoice = "claude",
@@ -82,7 +82,7 @@ def _write_config(
         name="ablation",
         mode=mode,
         model=model,
-        cases=[RunCase(citta=citta, zona=zona)],
+        cases=[RunCase(city=city, zone=zone)],
     )
     path = tmp_path / f"{name}.json"
     path.write_text(cfg.model_dump_json(), encoding="utf-8")
@@ -107,7 +107,7 @@ async def test_capture_writes_at_citta_zona_key(
     key that includes mode/model (locks against reintroducing make_run_id)."""
     calls = 0
 
-    async def fake_live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def fake_live(bbox: Bbox, city: str) -> list[Poi]:
         nonlocal calls
         calls += 1
         return _sample_pois()
@@ -132,7 +132,7 @@ async def test_capture_skips_if_snapshot_exists(
     file NOT overwritten (skip-if-exists), with a reuse log."""
     calls = 0
 
-    async def counting_live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def counting_live(bbox: Bbox, city: str) -> list[Poi]:
         nonlocal calls
         calls += 1
         return _sample_pois()
@@ -156,19 +156,19 @@ async def test_capture_skips_if_snapshot_exists(
 async def test_capture_warns_on_reuse_with_diverging_configuration(
     tmp_path: Path, capture_env: None, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """#267: reusing a snapshot with a ``configurazione_canonica`` different from
+    """#267: reusing a snapshot with a ``canonical_config`` different from
     the current one must not be indistinguishable from a consistent reuse."""
     import json
 
     path = snapshot_path(tmp_path, make_snapshot_key("Roma", "Centro"))
     write_snapshot(path, _sample_pois())
     written = json.loads(path.read_text(encoding="utf-8"))
-    written["provenienza"]["configurazione_canonica"]["per_class_cap"] += 100
+    written["provenance"]["canonical_config"]["per_class_cap"] += 100
     path.write_text(json.dumps(written), encoding="utf-8")
 
     config_path = _write_config(tmp_path, "Roma", "Centro")
 
-    async def fake_live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def fake_live(bbox: Bbox, city: str) -> list[Poi]:
         raise AssertionError("must not recapture: this is a reuse, not a force")
 
     with caplog.at_level(logging.WARNING):
@@ -222,7 +222,7 @@ async def test_capture_recaptures_when_snapshot_corrupt(
     silently reused -> _capture re-captures live and overwrites it."""
     calls = 0
 
-    async def counting_live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def counting_live(bbox: Bbox, city: str) -> list[Poi]:
         nonlocal calls
         calls += 1
         return _sample_pois()
@@ -249,7 +249,7 @@ async def test_capture_recaptures_when_snapshot_empty(
     """Fix 1 (#148): a snapshot present but empty (size 0) is NOT reused."""
     calls = 0
 
-    async def counting_live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def counting_live(bbox: Bbox, city: str) -> list[Poi]:
         nonlocal calls
         calls += 1
         return _sample_pois()
@@ -269,7 +269,7 @@ async def test_capture_force_recaptures(tmp_path: Path, capture_env: None) -> No
     """M2: --force ignores skip-if-exists and re-captures (overwrites the snapshot)."""
     calls = 0
 
-    async def counting_live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def counting_live(bbox: Bbox, city: str) -> list[Poi]:
         nonlocal calls
         calls += 1
         return _sample_pois()
@@ -303,7 +303,7 @@ async def test_capture_analyze_arms_share_key(
 
     calls = 0
 
-    async def counting_live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def counting_live(bbox: Bbox, city: str) -> list[Poi]:
         nonlocal calls
         calls += 1
         return _sample_pois()
@@ -336,7 +336,7 @@ async def test_capture_all_present_never_builds_client(
 
     monkeypatch.setattr(eval_main, "build_llm_eval_client", _exploding_builder)
 
-    async def unused_live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def unused_live(bbox: Bbox, city: str) -> list[Poi]:
         raise AssertionError("no live query: snapshot already present")
 
     config_path = _write_config(
@@ -363,7 +363,7 @@ async def test_capture_baseline_never_builds_client(
 
     monkeypatch.setattr(eval_main, "build_llm_eval_client", _exploding_builder)
 
-    async def counting_live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def counting_live(bbox: Bbox, city: str) -> list[Poi]:
         return _sample_pois()
 
     config_path = _write_config(tmp_path, "Roma", "Centro", mode="baseline")
@@ -393,7 +393,7 @@ async def test_capture_analyze_never_builds_client(
 
     monkeypatch.setattr(eval_main, "build_llm_eval_client", _exploding_builder)
 
-    async def live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def live(bbox: Bbox, city: str) -> list[Poi]:
         return _sample_pois()
 
     cfg = ExperimentConfig(
@@ -401,8 +401,8 @@ async def test_capture_analyze_never_builds_client(
         mode="analyze",
         model="claude",
         cases=[
-            RunCase(citta="Roma", zona="Centro"),
-            RunCase(citta="Milano", zona="Duomo"),
+            RunCase(city="Roma", zone="Centro"),
+            RunCase(city="Milano", zone="Duomo"),
         ],
     )
     config_path = tmp_path / "multi.json"
@@ -412,8 +412,8 @@ async def test_capture_analyze_never_builds_client(
 
     assert builds == 0
     # The snapshots are there anyway: the capture stays complete without LLM.
-    for citta, zona in (("Roma", "Centro"), ("Milano", "Duomo")):
-        path = snapshot_path(tmp_path, make_snapshot_key(citta, zona))
+    for city, zone in (("Roma", "Centro"), ("Milano", "Duomo")):
+        path = snapshot_path(tmp_path, make_snapshot_key(city, zone))
         assert load_snapshot(path) == _sample_pois()
 
 
@@ -436,7 +436,7 @@ async def test_capture_uses_the_offline_retry_policy(
     osm_cut = {"timestamp_osm_base": "2026-07-26T17:42:03Z", "overpass_url": "x"}
 
     async def _spy(
-        bbox: Bbox, citta: str, *args: object, **kwargs: object
+        bbox: Bbox, city: str, *args: object, **kwargs: object
     ) -> tuple[list[Poi], object]:
         seen.append(kwargs.get("retry"))
         return _sample_pois(), osm_cut
@@ -450,7 +450,7 @@ async def test_capture_uses_the_offline_retry_policy(
     path = snapshot_path(tmp_path, make_snapshot_key("Roma", "Centro"))
     assert load_snapshot(path) == _sample_pois()
     written = json.loads(path.read_text(encoding="utf-8"))
-    assert written["provenienza"]["taglio_osm"] == osm_cut
+    assert written["provenance"]["osm_cut"] == osm_cut
 
 
 async def test_capture_isolates_failure_on_one_case(
@@ -461,9 +461,9 @@ async def test_capture_isolates_failure_on_one_case(
     captured and what was not."""
     attempted: list[str] = []
 
-    async def flaky_live(bbox: Bbox, citta: str) -> list[Poi]:
-        attempted.append(citta)
-        if citta == "Milano":
+    async def flaky_live(bbox: Bbox, city: str) -> list[Poi]:
+        attempted.append(city)
+        if city == "Milano":
             raise OverpassError("Overpass ha risposto 503")
         return _sample_pois()
 
@@ -472,9 +472,9 @@ async def test_capture_isolates_failure_on_one_case(
         mode="baseline",
         model="claude",
         cases=[
-            RunCase(citta="Roma", zona="Centro"),
-            RunCase(citta="Milano", zona="Duomo"),
-            RunCase(citta="Napoli", zona="Vomero"),
+            RunCase(city="Roma", zone="Centro"),
+            RunCase(city="Milano", zone="Duomo"),
+            RunCase(city="Napoli", zone="Vomero"),
         ],
     )
     config_path = tmp_path / "multi.json"
@@ -493,11 +493,11 @@ async def test_capture_isolates_failure_on_one_case(
     assert load_snapshot(napoli_path) == _sample_pois()
 
     # The summary explicitly declares captured/not captured.
-    assert [(c.citta, c.zona) for c in summary.succeeded] == [
+    assert [(c.city, c.zone) for c in summary.succeeded] == [
         ("Roma", "Centro"),
         ("Napoli", "Vomero"),
     ]
-    assert [(c.citta, c.zona) for c in summary.failed] == [("Milano", "Duomo")]
+    assert [(c.city, c.zone) for c in summary.failed] == [("Milano", "Duomo")]
     failure = summary.failed[0]
     assert failure.error is not None
     assert "Overpass ha risposto 503" in failure.error
@@ -515,8 +515,8 @@ async def test_capture_isolates_failure_of_any_kind(
     a bug elsewhere in the pipeline (here a generic ValueError) must not silently
     lose the previous cases nor skip the final summary."""
 
-    async def flaky_live(bbox: Bbox, citta: str) -> list[Poi]:
-        if citta == "Milano":
+    async def flaky_live(bbox: Bbox, city: str) -> list[Poi]:
+        if city == "Milano":
             raise ValueError("malformed POI")
         return _sample_pois()
 
@@ -525,9 +525,9 @@ async def test_capture_isolates_failure_of_any_kind(
         mode="baseline",
         model="claude",
         cases=[
-            RunCase(citta="Roma", zona="Centro"),
-            RunCase(citta="Milano", zona="Duomo"),
-            RunCase(citta="Napoli", zona="Vomero"),
+            RunCase(city="Roma", zone="Centro"),
+            RunCase(city="Milano", zone="Duomo"),
+            RunCase(city="Napoli", zone="Vomero"),
         ],
     )
     config_path = tmp_path / "multi.json"
@@ -538,7 +538,7 @@ async def test_capture_isolates_failure_of_any_kind(
 
     napoli_path = snapshot_path(tmp_path, make_snapshot_key("Napoli", "Vomero"))
     assert load_snapshot(napoli_path) == _sample_pois()
-    assert [(c.citta, c.zona) for c in summary.succeeded] == [
+    assert [(c.city, c.zone) for c in summary.succeeded] == [
         ("Roma", "Centro"),
         ("Napoli", "Vomero"),
     ]
@@ -563,7 +563,7 @@ async def test_capture_removes_freshly_written_snapshot_on_downstream_failure(
 
     monkeypatch.setattr(orchestrator, "ground", _boom)
 
-    async def live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def live(bbox: Bbox, city: str) -> list[Poi]:
         return _sample_pois()
 
     config_path = _write_config(tmp_path, "Roma", "Centro")
@@ -582,7 +582,7 @@ async def test_capture_keeps_preexisting_snapshot_on_failure(
     """#252: a PRE-EXISTING snapshot (even if corrupt) must not be deleted by the
     error branch -- only a file written by the current attempt must be cleaned up."""
 
-    async def failing_live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def failing_live(bbox: Bbox, city: str) -> list[Poi]:
         raise OverpassError("Overpass ha risposto 503")
 
     config_path = _write_config(tmp_path, "Roma", "Centro")
@@ -609,7 +609,7 @@ async def test_capture_isolates_environmental_error_on_skip_check(
 
     monkeypatch.setattr(eval_main, "_snapshot_reusable", _boom)
 
-    async def live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def live(bbox: Bbox, city: str) -> list[Poi]:
         return _sample_pois()
 
     cfg = ExperimentConfig(
@@ -617,8 +617,8 @@ async def test_capture_isolates_environmental_error_on_skip_check(
         mode="baseline",
         model="claude",
         cases=[
-            RunCase(citta="Roma", zona="Centro"),
-            RunCase(citta="Milano", zona="Duomo"),
+            RunCase(city="Roma", zone="Centro"),
+            RunCase(city="Milano", zone="Duomo"),
         ],
     )
     config_path = tmp_path / "multi.json"
@@ -626,7 +626,7 @@ async def test_capture_isolates_environmental_error_on_skip_check(
 
     summary = await _capture(config_path, tmp_path, poi_source=live)
 
-    assert [(c.citta, c.zona) for c in summary.failed] == [
+    assert [(c.city, c.zone) for c in summary.failed] == [
         ("Roma", "Centro"),
         ("Milano", "Duomo"),
     ]
@@ -640,7 +640,7 @@ async def test_capture_case_error_none_for_exception_without_message(
     an empty string in ``CaptureCase.error`` -- it stays ``None``, consistent with
     the "None = no error" convention of the field."""
 
-    async def failing_live(bbox: Bbox, citta: str) -> list[Poi]:
+    async def failing_live(bbox: Bbox, city: str) -> list[Poi]:
         raise ValueError()
 
     config_path = _write_config(tmp_path, "Roma", "Centro")
@@ -659,8 +659,8 @@ async def test_capture_partial_skip_captures_only_missing(
     break/return that would interrupt the loop after the first skip."""
     captured_cities: list[str] = []
 
-    async def recording_live(bbox: Bbox, citta: str) -> list[Poi]:
-        captured_cities.append(citta)
+    async def recording_live(bbox: Bbox, city: str) -> list[Poi]:
+        captured_cities.append(city)
         return _sample_pois()
 
     cfg = ExperimentConfig(
@@ -668,8 +668,8 @@ async def test_capture_partial_skip_captures_only_missing(
         mode="baseline",
         model="claude",
         cases=[
-            RunCase(citta="Roma", zona="Centro"),
-            RunCase(citta="Milano", zona="Duomo"),
+            RunCase(city="Roma", zone="Centro"),
+            RunCase(city="Milano", zone="Duomo"),
         ],
     )
     config_path = tmp_path / "multi.json"

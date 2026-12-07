@@ -95,7 +95,7 @@ def client(
     ) -> list[Poi]:
         # Different POIs for the two circles: different fingerprints.
         tag = "b" if bbox.min_lat > 45 else "a"
-        return [make_poi(id=f"node/{tag}", name=f"Sportello {tag}", citta=city)]
+        return [make_poi(id=f"node/{tag}", name=f"Sportello {tag}", city=city)]
 
     def _geocode(zone: str, city: str) -> GeoResult:
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))

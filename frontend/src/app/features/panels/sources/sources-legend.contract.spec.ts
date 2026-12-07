@@ -16,7 +16,7 @@ interface Contract {
   data: ColumnsContract;
   hazard_table: ColumnsContract;
   boundaries: ColumnsContract;
-  values: { corrispondenza: string[]; tipo: string[] };
+  values: { match_kind: string[]; type: string[] };
 }
 
 const contract: Contract = JSON.parse(
@@ -38,18 +38,18 @@ describe('sources legend vs backend contract', () => {
     expect([...optional].sort()).toEqual([...contract[key].optional].sort());
   });
 
-  it('hazard_table: the legend lists exactly the allowed values of corrispondenza', () => {
-    const column = SOURCE_LEGENDS.hazard_table.columns.find((c) => c.name === 'corrispondenza')!;
-    // The text reads "esatta (...), piu_larga (...), piu_stretta (...)": the values are the
+  it('hazard_table: the legend lists exactly the allowed values of match_kind', () => {
+    const column = SOURCE_LEGENDS.hazard_table.columns.find((c) => c.name === 'match_kind')!;
+    // The text reads "exact (...), broader (...), narrower (...)": the values are the
     // words that open each item.
     const listed = [...column.values!.matchAll(/(?:^|, )([a-z_]+)(?= \()/g)].map((m) => m[1]);
-    expect([...listed].sort()).toEqual([...contract.values.corrispondenza].sort());
+    expect([...listed].sort()).toEqual([...contract.values.match_kind].sort());
   });
 
-  it('boundaries: the legend lists exactly the allowed values of tipo', () => {
-    const column = SOURCE_LEGENDS.boundaries.columns.find((c) => c.name === 'tipo')!;
+  it('boundaries: the legend lists exactly the allowed values of type', () => {
+    const column = SOURCE_LEGENDS.boundaries.columns.find((c) => c.name === 'type')!;
     const listed = column.values!.split(' oppure ');
-    expect([...listed].sort()).toEqual([...contract.values.tipo].sort());
+    expect([...listed].sort()).toEqual([...contract.values.type].sort());
   });
 
   it('each CSV legend example has one cell per listed column', () => {
@@ -60,19 +60,19 @@ describe('sources legend vs backend contract', () => {
     }
   });
 
-  it('hazard_table: the example row uses an allowed corrispondenza', () => {
+  it('hazard_table: the example row uses an allowed match_kind', () => {
     const columns = SOURCE_LEGENDS.hazard_table.columns.map((c) => c.name);
     const cells = SOURCE_LEGENDS.hazard_table.example.split(';');
-    expect(contract.values.corrispondenza).toContain(cells[columns.indexOf('corrispondenza')]);
+    expect(contract.values.match_kind).toContain(cells[columns.indexOf('match_kind')]);
   });
 
-  it('boundaries: the example uses contract properties and an allowed tipo', () => {
+  it('boundaries: the example uses contract properties and an allowed type', () => {
     const example = JSON.parse(SOURCE_LEGENDS.boundaries.example) as Record<string, string>;
     const known = [...contract.boundaries.required, ...contract.boundaries.optional];
     expect(Object.keys(example).every((name) => known.includes(name))).toBe(true);
     for (const name of contract.boundaries.required) {
       expect(example).toHaveProperty(name);
     }
-    expect(contract.values.tipo).toContain(example['tipo']);
+    expect(contract.values.type).toContain(example['type']);
   });
 });

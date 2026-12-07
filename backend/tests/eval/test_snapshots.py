@@ -37,7 +37,7 @@ _POIS = [
         "lon": 12.0,
         "osm_tags": "amenity=bank",
         "ontology_class": "Bank",
-        "citta": "Roma",
+        "city": "Roma",
     }
 ]
 
@@ -46,13 +46,13 @@ _BBOX = Bbox(41.0, 12.0, 41.1, 12.1)
 
 def test_save_load_roundtrip(tmp_path: Path) -> None:
     p = tmp_path / "snap.json"
-    save_snapshot(p, _POIS, bbox=_BBOX, citta="Roma")  # type: ignore[arg-type]
+    save_snapshot(p, _POIS, bbox=_BBOX, city="Roma")  # type: ignore[arg-type]
     assert load_snapshot(p)[0]["name"] == "Banca A"
 
 
 async def test_replay_source_returns_saved_pois(tmp_path: Path) -> None:
     p = tmp_path / "snap.json"
-    save_snapshot(p, _POIS, bbox=_BBOX, citta="Roma")  # type: ignore[arg-type]
+    save_snapshot(p, _POIS, bbox=_BBOX, city="Roma")  # type: ignore[arg-type]
     source = replay_source(p)
     out = await source(Bbox(41.0, 12.0, 41.1, 12.1), "Roma")
     assert out[0]["name"] == "Banca A"
@@ -61,7 +61,7 @@ async def test_replay_source_returns_saved_pois(tmp_path: Path) -> None:
 async def test_capturing_source_writes_and_passes_through(tmp_path: Path) -> None:
     p = tmp_path / "snap.json"
 
-    async def inner(bbox: object, citta: str):
+    async def inner(bbox: object, city: str):
         return _POIS, None
 
     source = capturing_source(p, inner=inner)  # type: ignore[arg-type]
@@ -93,42 +93,40 @@ def test_snapshot_carries_the_capture_provenance(tmp_path: Path) -> None:
         p,
         _POIS,  # type: ignore[arg-type]
         bbox=_BBOX,
-        citta="Roma",
-        zona="Colosseo",
+        city="Roma",
+        zone="Colosseo",
         clock=lambda: datetime(2026, 7, 26, 18, 40, tzinfo=UTC),
     )
 
     written = json.loads(p.read_text(encoding="utf-8"))
-    assert written["formato"] == SNAPSHOT_FORMAT
-    prov = written["provenienza"]
-    assert prov["catturato_il"] == "2026-07-26T18:40:00+00:00"
+    assert written["format"] == SNAPSHOT_FORMAT
+    prov = written["provenance"]
+    assert prov["captured_at"] == "2026-07-26T18:40:00+00:00"
     assert prov["bbox"] == [41.0, 12.0, 41.1, 12.1]
-    assert prov["citta"] == "Roma"
+    assert prov["city"] == "Roma"
     # The zone cannot be derived from the file: the name slug is lossy, so without
     # this field the zone<->bbox link would not be verifiable.
-    assert prov["zona"] == "Colosseo"
+    assert prov["zone"] == "Colosseo"
     # Constants of the code that WROTE the file: the name declares it, because from
     # here one cannot know what an arbitrary ``inner`` queried.
-    conf = prov["configurazione_canonica"]
+    conf = prov["canonical_config"]
     assert conf["max_pois"] == MAX_POIS
     assert conf["per_selector_cap"] == PER_SELECTOR_CAP
     # #254: the selection policy is part of what produced the file. Without
     # this field two indistinguishable fixtures could come from different per-class
     # caps, and a pre-#254 snapshot would not be recognisable as such.
     assert conf["per_class_cap"] == PER_CLASS_CAP
-    assert conf["n_selettori"] > 0
-    assert len(conf["selettori_hash"]) == 64
+    assert conf["n_selectors"] > 0
+    assert len(conf["selectors_hash"]) == 64
 
 
 def test_real_capture_instant_when_not_injected(tmp_path: Path) -> None:
     """Without an injected clock the instant is the real one, in UTC with explicit
     offset."""
     p = tmp_path / "snap.json"
-    save_snapshot(p, _POIS, bbox=_BBOX, citta="Roma")  # type: ignore[arg-type]
+    save_snapshot(p, _POIS, bbox=_BBOX, city="Roma")  # type: ignore[arg-type]
 
-    captured_at = json.loads(p.read_text(encoding="utf-8"))["provenienza"][
-        "catturato_il"
-    ]
+    captured_at = json.loads(p.read_text(encoding="utf-8"))["provenance"]["captured_at"]
     assert captured_at.endswith("+00:00")
     assert captured_at[:2] == "20"
 
@@ -188,7 +186,7 @@ def test_load_snapshot_rejects_pre_rename_envelope(tmp_path: Path) -> None:
     old = [{k: v for k, v in _POIS[0].items() if k != "ontology_class"}]
     old[0]["terminus_class"] = "Bank"
     p = tmp_path / "old.json"
-    p.write_text(json.dumps({"provenienza": {}, "poi": old}), encoding="utf-8")
+    p.write_text(json.dumps({"provenance": {}, "poi": old}), encoding="utf-8")
 
     with pytest.raises(ValueError, match="ontology_class"):
         load_snapshot(p)
@@ -216,7 +214,7 @@ def test_write_without_line_ending_churn(tmp_path: Path) -> None:
     not be caught by the pipeline.
     """
     p = tmp_path / "snap.json"
-    save_snapshot(p, _POIS, bbox=_BBOX, citta="Roma")  # type: ignore[arg-type]
+    save_snapshot(p, _POIS, bbox=_BBOX, city="Roma")  # type: ignore[arg-type]
 
     assert b"\r\n" not in p.read_bytes()
 
@@ -229,12 +227,12 @@ def test_write_without_line_ending_churn(tmp_path: Path) -> None:
 
 def test_snapshot_provenance_reads_the_envelope(tmp_path: Path) -> None:
     p = tmp_path / "snap.json"
-    save_snapshot(p, _POIS, bbox=_BBOX, citta="Roma", zona="Colosseo")  # type: ignore[arg-type]
+    save_snapshot(p, _POIS, bbox=_BBOX, city="Roma", zone="Colosseo")  # type: ignore[arg-type]
 
     prov = snapshot_provenance(p)
     assert prov is not None
-    assert prov["citta"] == "Roma"
-    assert prov["configurazione_canonica"]["max_pois"] == MAX_POIS
+    assert prov["city"] == "Roma"
+    assert prov["canonical_config"]["max_pois"] == MAX_POIS
 
 
 def test_snapshot_provenance_none_for_missing_file(tmp_path: Path) -> None:
@@ -255,7 +253,7 @@ def test_mismatch_none_when_configuration_is_the_current_one(
     tmp_path: Path,
 ) -> None:
     p = tmp_path / "snap.json"
-    save_snapshot(p, _POIS, bbox=_BBOX, citta="Roma")  # type: ignore[arg-type]
+    save_snapshot(p, _POIS, bbox=_BBOX, city="Roma")  # type: ignore[arg-type]
 
     assert describe_config_mismatch(snapshot_provenance(p)) is None
 
@@ -271,10 +269,10 @@ def test_mismatch_reports_diverging_configuration(tmp_path: Path) -> None:
     """A fixture captured with a ``per_class_cap`` different from the current one
     (e.g. pre-#254) must not be indistinguishable from a consistent one."""
     p = tmp_path / "snap.json"
-    save_snapshot(p, _POIS, bbox=_BBOX, citta="Roma")  # type: ignore[arg-type]
+    save_snapshot(p, _POIS, bbox=_BBOX, city="Roma")  # type: ignore[arg-type]
     prov = snapshot_provenance(p)
     assert prov is not None
-    prov["configurazione_canonica"]["per_class_cap"] = PER_CLASS_CAP + 100
+    prov["canonical_config"]["per_class_cap"] = PER_CLASS_CAP + 100
 
     msg = describe_config_mismatch(prov)
     assert msg is not None
@@ -290,34 +288,32 @@ def test_provenance_records_the_queried_element_types(tmp_path: Path) -> None:
     captured with the node+way query only would be indistinguishable from a new one.
     """
     p = tmp_path / "snap.json"
-    save_snapshot(p, _POIS, bbox=_BBOX, citta="Roma")  # type: ignore[arg-type]
+    save_snapshot(p, _POIS, bbox=_BBOX, city="Roma")  # type: ignore[arg-type]
 
-    conf = json.loads(p.read_text(encoding="utf-8"))["provenienza"][
-        "configurazione_canonica"
-    ]
-    assert conf["tipi_elemento"] == ["node", "way", "relation"]
+    conf = json.loads(p.read_text(encoding="utf-8"))["provenance"]["canonical_config"]
+    assert conf["element_types"] == ["node", "way", "relation"]
 
 
 def test_mismatch_reports_snapshot_captured_without_relation(tmp_path: Path) -> None:
-    """An envelope snapshot written before #314 has no ``tipi_elemento``:
+    """An envelope snapshot written before #314 has no ``element_types``:
     reuse must warn instead of treating it as captured with the new query."""
     p = tmp_path / "snap.json"
-    save_snapshot(p, _POIS, bbox=_BBOX, citta="Roma")  # type: ignore[arg-type]
+    save_snapshot(p, _POIS, bbox=_BBOX, city="Roma")  # type: ignore[arg-type]
     # The file as the pre-#314 code would have written it: same provenance,
     # without the new key.
     raw = json.loads(p.read_text(encoding="utf-8"))
-    del raw["provenienza"]["configurazione_canonica"]["tipi_elemento"]
+    del raw["provenance"]["canonical_config"]["element_types"]
     p.write_text(json.dumps(raw), encoding="utf-8")
 
     msg = describe_config_mismatch(snapshot_provenance(p))
     assert msg is not None
-    assert "tipi_elemento" in msg
+    assert "element_types" in msg
 
 
 def test_mismatch_reports_missing_canonical_configuration_in_provenance() -> None:
-    msg = describe_config_mismatch({"catturato_il": "x"})  # type: ignore[typeddict-item]
+    msg = describe_config_mismatch({"captured_at": "x"})  # type: ignore[typeddict-item]
     assert msg is not None
-    assert "senza configurazione_canonica" in msg
+    assert "senza canonical_config" in msg
 
 
 async def test_capturing_source_records_the_requested_bbox(tmp_path: Path) -> None:
@@ -325,18 +321,18 @@ async def test_capturing_source_records_the_requested_bbox(tmp_path: Path) -> No
     a value reconstructed afterwards."""
     p = tmp_path / "snap.json"
 
-    async def inner(bbox: object, citta: str):
+    async def inner(bbox: object, city: str):
         return _POIS, None
 
     source = capturing_source(p, inner=inner)  # type: ignore[arg-type]
     await source(_BBOX, "Roma")
 
-    prov = json.loads(p.read_text(encoding="utf-8"))["provenienza"]
+    prov = json.loads(p.read_text(encoding="utf-8"))["provenance"]
     assert prov["bbox"] == [41.0, 12.0, 41.1, 12.1]
 
 
 # --- #251: OSM DB cut in the snapshot provenance ---
-# ``catturato_il`` says "when I asked", not "which state of OSM I
+# ``captured_at`` says "when I asked", not "which state of OSM I
 # obtained": without the cut declared by Overpass, "these are the POIs of
 # that zone at that instant" is not falsifiable against an OSM history dump.
 
@@ -348,20 +344,20 @@ _OSM_CUT: OsmCut = {
 
 def test_save_snapshot_records_the_osm_cut_when_given(tmp_path: Path) -> None:
     p = tmp_path / "snap.json"
-    save_snapshot(p, _POIS, bbox=_BBOX, citta="Roma", cut=_OSM_CUT)  # type: ignore[arg-type]
+    save_snapshot(p, _POIS, bbox=_BBOX, city="Roma", cut=_OSM_CUT)  # type: ignore[arg-type]
 
-    prov = json.loads(p.read_text(encoding="utf-8"))["provenienza"]
-    assert prov["taglio_osm"] == _OSM_CUT
+    prov = json.loads(p.read_text(encoding="utf-8"))["provenance"]
+    assert prov["osm_cut"] == _OSM_CUT
 
 
 def test_save_snapshot_cut_absent_by_default(tmp_path: Path) -> None:
     """A caller that does not know the cut (e.g. a test double) honestly
     declares the absence, it does not fabricate a value."""
     p = tmp_path / "snap.json"
-    save_snapshot(p, _POIS, bbox=_BBOX, citta="Roma")  # type: ignore[arg-type]
+    save_snapshot(p, _POIS, bbox=_BBOX, city="Roma")  # type: ignore[arg-type]
 
-    prov = json.loads(p.read_text(encoding="utf-8"))["provenienza"]
-    assert prov["taglio_osm"] is None
+    prov = json.loads(p.read_text(encoding="utf-8"))["provenance"]
+    assert prov["osm_cut"] is None
 
 
 async def test_capturing_source_records_the_osm_cut_returned_by_inner(
@@ -369,14 +365,14 @@ async def test_capturing_source_records_the_osm_cut_returned_by_inner(
 ) -> None:
     p = tmp_path / "snap.json"
 
-    async def inner(bbox: object, citta: str):
+    async def inner(bbox: object, city: str):
         return _POIS, _OSM_CUT
 
     source = capturing_source(p, inner=inner)  # type: ignore[arg-type]
     await source(_BBOX, "Roma")
 
-    prov = json.loads(p.read_text(encoding="utf-8"))["provenienza"]
-    assert prov["taglio_osm"] == _OSM_CUT
+    prov = json.loads(p.read_text(encoding="utf-8"))["provenance"]
+    assert prov["osm_cut"] == _OSM_CUT
 
 
 async def test_capturing_source_without_cut_from_inner_records_no_cut(
@@ -386,14 +382,14 @@ async def test_capturing_source_without_cut_from_inner_records_no_cut(
     doubles, adapted by ``_without_cut``) declares it honestly absent."""
     p = tmp_path / "snap.json"
 
-    async def inner(bbox: object, citta: str):
+    async def inner(bbox: object, city: str):
         return _POIS, None
 
     source = capturing_source(p, inner=inner)  # type: ignore[arg-type]
     await source(_BBOX, "Roma")
 
-    prov = json.loads(p.read_text(encoding="utf-8"))["provenienza"]
-    assert prov["taglio_osm"] is None
+    prov = json.loads(p.read_text(encoding="utf-8"))["provenance"]
+    assert prov["osm_cut"] is None
 
 
 async def test_offline_fetch_pois_returns_pois_and_cut_with_offline_policy(
@@ -403,7 +399,7 @@ async def test_offline_fetch_pois_returns_pois_and_cut_with_offline_policy(
     (#251) in the same call, without state to remember between one call and the next."""
     seen: list[object] = []
 
-    async def _fetch_pois_with_cut_fake(bbox: object, citta: str, **kwargs: object):
+    async def _fetch_pois_with_cut_fake(bbox: object, city: str, **kwargs: object):
         seen.append(kwargs.get("retry"))
         return _POIS, _OSM_CUT
 

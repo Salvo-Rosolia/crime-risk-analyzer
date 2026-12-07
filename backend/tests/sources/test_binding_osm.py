@@ -114,9 +114,9 @@ def _parsed_with(labels: dict[str, tuple[str, str]]) -> ParsedSources:
         osm_to_class={f"amenity=t{i}": c for i, c in enumerate(labels)},
         family_order=("amenity",),
         istat=None,  # pyright: ignore[reportArgumentType]
-        mappatura={},
-        voci_rottura=frozenset(),
-        versione="v",
+        hazard_mapping={},
+        break_items=frozenset(),
+        version="v",
     )
 
 

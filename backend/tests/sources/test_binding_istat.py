@@ -40,9 +40,9 @@ def _set(
         kind="custom",
         istat=IstatSource(
             dati=data,
-            mappatura=HAZARD_MAPPING if mapping is None else mapping,
-            voci_rottura=break_items,
-            versione=version,
+            hazard_mapping=HAZARD_MAPPING if mapping is None else mapping,
+            break_items=break_items,
+            version=version,
         ),
     )
 
@@ -52,18 +52,18 @@ def _data_with_year(current_crimes: int) -> IstatData:
     real = istat_data()
     values = {
         k: {v: dict(a) for v, a in items.items()}
-        for k, items in real.delitti.valori.items()
+        for k, items in real.offences.values.items()
     }
-    year = str(real.delitti.anno)
+    year = str(real.offences.year)
     base = values["058091"]["BANKROB"][year]
     assert base is not None
     values["058091"]["BANKROB"][year] = base.model_copy(
-        update={"delitti": current_crimes}
+        update={"offences": current_crimes}
     )
-    crimes = real.delitti.model_copy(
-        update={"valori": values, "estratto_il": "2030-01-01"}
+    crimes = real.offences.model_copy(
+        update={"values": values, "extracted_on": "2030-01-01"}
     )
-    return IstatData(delitti=crimes, luoghi=real.luoghi)
+    return IstatData(offences=crimes, places=real.places)
 
 
 def _bankrob_crimes(poi_set: SourceSet | None) -> int | None:
@@ -80,10 +80,10 @@ def _bankrob_crimes(poi_set: SourceSet | None) -> int | None:
 
 def test_default_identical() -> None:
     active = default_set().istat
-    assert active.versione == data_version()
+    assert active.version == data_version()
     assert context.istat_data_version() == data_version()
-    assert active.mappatura is HAZARD_MAPPING
-    assert active.voci_rottura is BREAK_ITEMS_2016
+    assert active.hazard_mapping is HAZARD_MAPPING
+    assert active.break_items is BREAK_ITEMS_2016
     assert istat_version_for(True) == data_version()
     hazards = ["Bank_robbery", "Landslide"]
     data = istat_data()
@@ -98,7 +98,7 @@ def test_default_identical() -> None:
             "lon": 12.49,
             "osm_tags": "amenity=bank",
             "ontology_class": "Bank",
-            "citta": "Roma",
+            "city": "Roma",
         }
     ]
 
@@ -136,10 +136,10 @@ def test_set_without_data_does_not_fall_back_to_default() -> None:
 def test_mapping_from_the_set() -> None:
     mapping = {
         "Landslide": HazardMapping(
-            voce_istat="BANKROB",
-            corrispondenza="narrower",
-            rottura_2016=False,
-            nota="",
+            istat_item="BANKROB",
+            match_kind="narrower",
+            break_2016=False,
+            note="",
         )
     }
     with bind(_set("c3", data=istat_data(), mapping=mapping)):
@@ -174,7 +174,7 @@ def test_fingerprint_changes_with_the_set_version() -> None:
             "lon": 12.49,
             "osm_tags": "amenity=bank",
             "ontology_class": "Bank",
-            "citta": "Roma",
+            "city": "Roma",
         }
     ]
     base = fingerprint(pois, istat_version=istat_version_for(True))

@@ -37,8 +37,8 @@ from crime_risk_analyzer.llm.client import GROQ_MODEL
 
 def _rec(
     experiment: str,
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     *,
     rep: int,
     model_id: str,
@@ -47,15 +47,15 @@ def _rec(
     latency_ms: int,
     cost_usd: float,
     status: RunStatus = RunStatus.OK,
-    narrativa: str = "x",
+    narrative: str = "x",
     mode: Mode = "analyze",
-    poi_nel_prompt: list[str] | None = None,
+    pois_in_prompt: list[str] | None = None,
 ) -> RunRecord:
     return RunRecord(
-        run_id=make_run_id(experiment, citta, zona, mode, "groq", rep),
+        run_id=make_run_id(experiment, city, zone, mode, "groq", rep),
         experiment=experiment,
-        citta=citta,
-        zona=zona,
+        city=city,
+        zone=zone,
         mode=mode,
         model_id=model_id,
         status=status,
@@ -65,14 +65,14 @@ def _rec(
             latency_ms=latency_ms,
             cost_usd=cost_usd,
         ),
-        narrativa=narrativa,
+        narrative=narrative,
         n_poi=1,
-        # #349: without ``poi_nel_prompt`` the C3 pair is not declared isolated.
-        poi_nel_prompt=poi_nel_prompt if poi_nel_prompt is not None else ["1"],
+        # #349: without ``pois_in_prompt`` the C3 pair is not declared isolated.
+        pois_in_prompt=pois_in_prompt if pois_in_prompt is not None else ["1"],
         provenance=Provenance(
             code_commit="c",
             ontology_hash="o",
-            snapshot_id=f"{citta}__{zona}".lower(),
+            snapshot_id=f"{city}__{zone}".lower(),
             model_id=model_id,
             prompt_hash="p",
             temperature=0.0,
@@ -663,10 +663,10 @@ def test_build_repeated_report_all_error_zone_excluded_from_variance_table(
     )[0]
     assert "Milano" not in variance_section
 
-    milano_a = next(v for v in data["variance"]["arm_a"] if v["zona"] == "Duomo")
+    milano_a = next(v for v in data["variance"]["arm_a"] if v["zone"] == "Duomo")
     assert milano_a["n_reps"] == 0
     assert milano_a["n_dropped"] == 2
-    assert any(f["zona"] == "Duomo" for f in data["comparison"]["failed"])
+    assert any(f["zone"] == "Duomo" for f in data["comparison"]["failed"])
 
 
 def test_report_flags_heterogeneous_k(tmp_path: Path) -> None:
@@ -787,8 +787,8 @@ def _all_error_arm(experiment: str, model_id: str) -> list[RunRecord]:
     return [
         _rec(
             experiment,
-            citta,
-            zona,
+            city,
+            zone,
             rep=r,
             model_id=model_id,
             grounding=0.0,
@@ -797,7 +797,7 @@ def _all_error_arm(experiment: str, model_id: str) -> list[RunRecord]:
             cost_usd=0.0,
             status=RunStatus.ERROR,
         )
-        for citta, zona in (("Roma", "Colosseo"), ("Milano", "Duomo"))
+        for city, zone in (("Roma", "Colosseo"), ("Milano", "Duomo"))
         for r in range(3)
     ]
 
@@ -897,7 +897,7 @@ def test_main_compare_repeated_returns_1_on_no_usable_output(
 # On the first real run the report declared the `baseline` arm winner
 # (no LLM, empty narrative) on the hallucination axis: 0.000 for absence of
 # text to judge. Vacuity must be read on the RAW records, not on the
-# folded ones: `repeat._mean_record` always zeroes `narrativa` (the mean of several
+# folded ones: `repeat._mean_record` always zeroes `narrative` (the mean of several
 # texts does not exist), so deducing it from the fold would mark every arm mute.
 
 
@@ -914,7 +914,7 @@ def _silent_arm(experiment: str) -> list[RunRecord]:
             hallucination=0.0,
             latency_ms=2,
             cost_usd=0.0,
-            narrativa="",
+            narrative="",
         )
         for r in range(3)
     ]
@@ -988,7 +988,7 @@ def _half_silent_arm(experiment: str) -> list[RunRecord]:
             hallucination=0.0,
             latency_ms=10,
             cost_usd=0.0,
-            narrativa="",
+            narrative="",
         )
         for r in range(3)
     ]
@@ -1003,7 +1003,7 @@ def _half_silent_arm(experiment: str) -> list[RunRecord]:
             hallucination=0.40,
             latency_ms=10,
             cost_usd=0.0,
-            narrativa="prosa reale",
+            narrative="prosa reale",
         )
         for r in range(3)
     ]
@@ -1015,17 +1015,17 @@ def _speaking_arm(experiment: str) -> list[RunRecord]:
     return [
         _rec(
             experiment,
-            citta,
-            zona,
+            city,
+            zone,
             rep=r,
             model_id="m",
             grounding=0.50,
             hallucination=0.50,
             latency_ms=1000,
             cost_usd=0.001,
-            narrativa="prosa reale",
+            narrative="prosa reale",
         )
-        for citta, zona in (("Roma", "Colosseo"), ("Milano", "Duomo"))
+        for city, zone in (("Roma", "Colosseo"), ("Milano", "Duomo"))
         for r in range(3)
     ]
 
@@ -1052,7 +1052,7 @@ def test_repeated_report_withholds_verdict_when_a_single_zone_is_vacuous(
     payload = json.loads(json_path.read_text(encoding="utf-8"))
     assert payload["winner"] is None
     assert payload["quality_verdict"]["applicable"] is False
-    assert payload["comparison"]["vacuous_zones"][0]["zona"] == "Colosseo"
+    assert payload["comparison"]["vacuous_zones"][0]["zone"] == "Colosseo"
 
 
 def test_repeated_report_keeps_operational_table_when_verdict_withheld(
@@ -1137,17 +1137,17 @@ def test_repeated_report_of_the_istat_pair_gives_the_d12_reason(
 
 def _istat_metrics(version: int) -> IstatMetrics:
     return IstatMetrics(
-        versione=version,
-        cifre_totali=0,
-        frasi_scartabili=0,
-        voci_fornite=1,
-        voci_citate=1,
-        frasi_istat=1,
-        frasi_istat_con_luogo=1,
-        direzioni_totali=0,
-        direzioni_coerenti=0,
-        corrispondenze_non_dichiarate=0,
-        numeri_in_lettere=0,
+        version=version,
+        figures_total=0,
+        discardable_sentences=0,
+        items_provided=1,
+        items_cited=1,
+        istat_sentences=1,
+        istat_sentences_with_place=1,
+        directions_total=0,
+        directions_consistent=0,
+        undeclared_matches=0,
+        numbers_in_words=0,
     )
 
 
@@ -1166,11 +1166,11 @@ def test_repeated_report_refuses_an_arm_with_mixed_istat_versions(
     """#369: the repeated comparison (and therefore the winner) rejects an arm whose
     ISTAT records have different versions: M1 is graded on different texts."""
 
-    def rec(experiment: str, zona: str, rep: int) -> RunRecord:
+    def rec(experiment: str, zone: str, rep: int) -> RunRecord:
         return _rec(
             experiment,
             "Roma",
-            zona,
+            zone,
             rep=rep,
             model_id=GROQ_MODEL,
             grounding=0.8,
@@ -1179,12 +1179,12 @@ def test_repeated_report_refuses_an_arm_with_mixed_istat_versions(
             cost_usd=0.0006,
         )
 
-    base = [rec("base-exp", zona, rep) for zona, rep in versions]
+    base = [rec("base-exp", zone, rep) for zone, rep in versions]
     with_istat = [
-        rec("istat-exp", zona, rep).model_copy(
+        rec("istat-exp", zone, rep).model_copy(
             update={"istat_metrics": _istat_metrics(v)}
         )
-        for (zona, rep), v in versions.items()
+        for (zone, rep), v in versions.items()
     ]
     _write_arm(tmp_path, base)
     _write_arm(tmp_path, with_istat)
@@ -1224,9 +1224,9 @@ def test_repeated_report_warns_when_istat_arms_have_different_versions(
     )
     md = md_path.read_text(encoding="utf-8")
     payload = json.loads(json_path.read_text(encoding="utf-8"))
-    field = payload["comparison"]["avviso_versioni_istat"]
+    field = payload["comparison"]["istat_versions_warning"]
     if warning:
-        assert md.index(ISTAT_VERSIONS_DIFFER_HEAD) < md.index("| citta |")
+        assert md.index(ISTAT_VERSIONS_DIFFER_HEAD) < md.index("| city |")
         assert f"`v3`: versione 3; `altro`: versione {version_b}" in md
         assert field.startswith(ISTAT_VERSIONS_DIFFER_HEAD)
     else:

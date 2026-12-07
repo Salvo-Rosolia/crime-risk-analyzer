@@ -156,7 +156,7 @@ def test_upload_malformed_header_422(client: TestClient) -> None:
 def test_upload_with_errors_reports_everything_and_does_not_activate(
     client: TestClient,
 ) -> None:
-    r = _upload(client, osm_table=b"osm_tag,classe\namenity=bank,Inesistente\n")
+    r = _upload(client, osm_table=b"osm_tag,class\namenity=bank,Inesistente\n")
     assert r.status_code == 422
     detail = r.json()["detail"]
     assert detail["error_code"] == "invalid_sources"
@@ -174,7 +174,7 @@ def test_failed_upload_does_not_remove_the_already_active_set(
 
 
 def test_file_over_the_limit_is_rejected(client: TestClient) -> None:
-    huge = b"osm_tag,classe\n" + b"a" * (MAX_BYTES_CSV + 10)
+    huge = b"osm_tag,class\n" + b"a" * (MAX_BYTES_CSV + 10)
     r = _upload(client, osm_table=huge)
     assert r.status_code == 422
     codes = [e["code"] for e in r.json()["detail"]["errors"]]

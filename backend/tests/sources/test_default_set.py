@@ -83,7 +83,7 @@ def test_own_osm_binding() -> None:
 
 def test_default_set_istat() -> None:
     istat = default_set().istat
-    assert istat.mappatura is HAZARD_MAPPING
-    assert istat.voci_rottura == BREAK_ITEMS_2016
+    assert istat.hazard_mapping is HAZARD_MAPPING
+    assert istat.break_items == BREAK_ITEMS_2016
     assert istat.dati is not None
-    assert istat.versione == istat.dati.versione
+    assert istat.version == istat.dati.version

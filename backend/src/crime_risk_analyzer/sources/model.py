@@ -85,9 +85,9 @@ class IstatSource:
     """
 
     dati: IstatData | None
-    mappatura: Mapping[str, HazardMapping]
-    voci_rottura: frozenset[str]
-    versione: str | None
+    hazard_mapping: Mapping[str, HazardMapping]
+    break_items: frozenset[str]
+    version: str | None
 
 
 @dataclass(frozen=True, eq=False)

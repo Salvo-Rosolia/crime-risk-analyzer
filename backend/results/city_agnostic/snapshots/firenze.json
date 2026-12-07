@@ -1,10 +1,10 @@
 {
   "status": "ok",
-  "citta": "Firenze",
-  "zona": "Santa Maria Novella",
+  "city": "Firenze",
+  "zone": "Santa Maria Novella",
   "capture": {
-    "citta": "Firenze",
-    "zona": "Santa Maria Novella",
+    "city": "Firenze",
+    "zone": "Santa Maria Novella",
     "lat": 43.7733602,
     "lon": 11.2500762,
     "bbox": [
@@ -22,7 +22,7 @@
         "lon": 11.2498723,
         "osm_tags": "amenity=atm",
         "ontology_class": "Bank",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/4229011143",
@@ -31,7 +31,7 @@
         "lon": 11.2505097,
         "osm_tags": "amenity=pharmacy",
         "ontology_class": "Pharmacy",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/4477143491",
@@ -40,7 +40,7 @@
         "lon": 11.2503202,
         "osm_tags": "shop=jewelry",
         "ontology_class": "Jewellery",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/6311659709",
@@ -49,7 +49,7 @@
         "lon": 11.2508214,
         "osm_tags": "tourism=gallery",
         "ontology_class": "Museum",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/1715110022",
@@ -58,7 +58,7 @@
         "lon": 11.24954,
         "osm_tags": "historic=memorial",
         "ontology_class": "Historical_monument",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/5313778547",
@@ -67,7 +67,7 @@
         "lon": 11.248841,
         "osm_tags": "tourism=museum",
         "ontology_class": "Museum",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/13629797833",
@@ -76,7 +76,7 @@
         "lon": 11.2487203,
         "osm_tags": "shop=supermarket",
         "ontology_class": "Shopping_center",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/4229013800",
@@ -85,7 +85,7 @@
         "lon": 11.2503153,
         "osm_tags": "amenity=pharmacy",
         "ontology_class": "Pharmacy",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/4426922795",
@@ -94,7 +94,7 @@
         "lon": 11.2503937,
         "osm_tags": "amenity=bureau_de_change",
         "ontology_class": "Bank",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/1924397997",
@@ -103,7 +103,7 @@
         "lon": 11.2485024,
         "osm_tags": "highway=bus_stop",
         "ontology_class": "Bus_stops",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/2361909920",
@@ -112,7 +112,7 @@
         "lon": 11.2502697,
         "osm_tags": "amenity=pharmacy",
         "ontology_class": "Pharmacy",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/2157632112",
@@ -121,7 +121,7 @@
         "lon": 11.2515312,
         "osm_tags": "amenity=atm",
         "ontology_class": "Bank",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/4463338863",
@@ -130,7 +130,7 @@
         "lon": 11.2490545,
         "osm_tags": "tourism=museum",
         "ontology_class": "Museum",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/7325280138",
@@ -139,7 +139,7 @@
         "lon": 11.2509217,
         "osm_tags": "amenity=library",
         "ontology_class": "Public_building",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/7476789812",
@@ -148,7 +148,7 @@
         "lon": 11.2482355,
         "osm_tags": "amenity=place_of_worship",
         "ontology_class": "Place_of_worship",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "way/449369047",
@@ -157,7 +157,7 @@
         "lon": 11.24942,
         "osm_tags": "amenity=place_of_worship",
         "ontology_class": "Place_of_worship",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/3851961285",
@@ -166,7 +166,7 @@
         "lon": 11.251509,
         "osm_tags": "shop=jewelry",
         "ontology_class": "Jewellery",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/3851961281",
@@ -175,7 +175,7 @@
         "lon": 11.2512337,
         "osm_tags": "shop=jewelry",
         "ontology_class": "Jewellery",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "node/270941062",
@@ -184,7 +184,7 @@
         "lon": 11.2504209,
         "osm_tags": "historic=memorial",
         "ontology_class": "Historical_monument",
-        "citta": "Firenze"
+        "city": "Firenze"
       },
       {
         "id": "way/234429578",
@@ -193,7 +193,7 @@
         "lon": 11.2517914,
         "osm_tags": "amenity=place_of_worship",
         "ontology_class": "Place_of_worship",
-        "citta": "Firenze"
+        "city": "Firenze"
       }
     ],
     "boundary": {
@@ -7235,15 +7235,15 @@
   },
   "error_type": null,
   "error": null,
-  "provenienza": {
-    "catturato_il": "2026-10-21T07:51:03.635824+00:00",
-    "configurazione_canonica": {
-      "selettori_hash": "647d695771617738fad8405f054ade740f66561b5028a19055661818fcac0c9a",
-      "n_selettori": 65,
+  "provenance": {
+    "captured_at": "2026-10-21T07:51:03.635824+00:00",
+    "canonical_config": {
+      "selectors_hash": "647d695771617738fad8405f054ade740f66561b5028a19055661818fcac0c9a",
+      "n_selectors": 65,
       "max_pois": 20,
       "per_selector_cap": 10,
       "per_class_cap": 3,
-      "tipi_elemento": [
+      "element_types": [
         "node",
         "way",
         "relation"

@@ -3,8 +3,8 @@
 Invented mini-ontology (ten POI classes, namespace
 ``http://example.org/mini-crime#``, own properties), hand-compiled tables and ISTAT
 data reduced to three municipalities (Roma, Milano, Napoli) plus the national row: the
-numbers are the real ones from ``istat/delitti.json``, only the structure changes. The
-boundaries are our own (``luoghi.json``), so no boundaries file is needed.
+numbers are the real ones from ``istat/offences.json``, only the structure changes. The
+boundaries are our own (``places.json``), so no boundaries file is needed.
 
 The files live in ``backend/sources_example/`` and go through the same path of
 reading and checking as the files uploaded by the user: the example is also a test

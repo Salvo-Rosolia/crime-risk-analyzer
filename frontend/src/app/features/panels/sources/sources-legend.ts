@@ -31,7 +31,7 @@ export const SOURCE_LEGENDS: Record<SourceFile, SourceLegend> = {
       {
         name: 'Classe di luogo',
         meaning:
-          'Un tipo di luogo (es. Bank). Il suo nome va nella colonna «classe» della tabella OSM.',
+          'Un tipo di luogo (es. Bank). Il suo nome va nella colonna «class» della tabella OSM.',
         values: 'owl:Class',
       },
       {
@@ -68,7 +68,7 @@ export const SOURCE_LEGENDS: Record<SourceFile, SourceLegend> = {
         values: 'es. amenity=bank',
       },
       {
-        name: 'classe',
+        name: 'class',
         meaning: "La classe dell'ontologia a cui il tag corrisponde.",
         values: "un nome di classe presente nell'ontologia",
       },
@@ -79,7 +79,7 @@ export const SOURCE_LEGENDS: Record<SourceFile, SourceLegend> = {
   hazard_table: {
     intro:
       "Collega ogni hazard dell'ontologia a una voce dei dati statistici. Un hazard può restare " +
-      'senza voce: in quel caso lascia vuote le colonne «voce» e «corrispondenza». ' +
+      'senza voce: in quel caso lascia vuote le colonne «item» e «match_kind». ' +
       'Il separatore delle colonne è il punto e virgola (come nei modelli) oppure la virgola.',
     columns: [
       {
@@ -88,31 +88,31 @@ export const SOURCE_LEGENDS: Record<SourceFile, SourceLegend> = {
         values: 'es. Bank_robbery',
       },
       {
-        name: 'voce',
+        name: 'item',
         meaning: 'La voce dei dati statistici che lo rappresenta meglio.',
-        values: 'un codice della colonna «voce» del file dei dati (es. THEFT)',
+        values: 'un codice della colonna «item» del file dei dati (es. THEFT)',
       },
       {
-        name: 'corrispondenza',
+        name: 'match_kind',
         meaning: 'Quanto la voce coincide con il rischio.',
         values:
-          'esatta (la voce è lo stesso reato), piu_larga (la voce comprende il rischio e altro), piu_stretta (la voce copre solo una parte del rischio)',
+          'exact (la voce è lo stesso reato), broader (la voce comprende il rischio e altro), narrower (la voce copre solo una parte del rischio)',
       },
       {
-        name: 'serie_non_confrontabile',
+        name: 'non_comparable_series',
         meaning:
-          'Se la serie storica della voce non si può confrontare tra gli anni. Vale per tutta la voce: se due righe della stessa voce non concordano, prevale si.',
-        values: 'si oppure no (se vuota vale no)',
+          'Se la serie storica della voce non si può confrontare tra gli anni. Vale per tutta la voce: se due righe della stessa voce non concordano, prevale yes.',
+        values: 'yes oppure no (se vuota vale no)',
         optional: true,
       },
-      { name: 'nota', meaning: 'Una nota libera, per te.', optional: true },
+      { name: 'note', meaning: 'Una nota libera, per te.', optional: true },
     ],
     exampleLabel: 'Esempio di riga',
-    example: 'Bank_robbery;THEFT;piu_larga;no;',
+    example: 'Bank_robbery;THEFT;broader;no;',
   },
   data: {
     intro:
-      'I dati statistici sui delitti denunciati, per luogo, voce e anno. La riga nazionale (luogo IT) ' +
+      'I dati statistici sui delitti denunciati, per luogo, voce e anno. La riga nazionale (place IT) ' +
       "è obbligatoria; senza l'anno di confronto (10 anni prima dell'anno più recente) la tendenza " +
       'non viene calcolata. Il separatore delle colonne è il punto e virgola (come nel modello) oppure ' +
       'la virgola; solo nei file con il punto e virgola i decimali si scrivono con la virgola, e il punto ' +
@@ -120,41 +120,41 @@ export const SOURCE_LEGENDS: Record<SourceFile, SourceLegend> = {
       'controlla che i codici come 001 non perdano gli zeri iniziali.',
     columns: [
       {
-        name: 'luogo',
+        name: 'place',
         meaning:
           'Il codice del luogo (codice ISTAT del comune o della provincia), con gli zeri iniziali. IT è il totale Italia.',
         values: 'fino a 20 tra lettere, cifre, _ e -, es. 058091 oppure IT',
       },
       {
-        name: 'voce',
+        name: 'item',
         meaning:
           'Il codice del tipo di delitto. TOT è il totale: se manca la riga TOT compare un avviso.',
         values: 'fino a 40 tra lettere, cifre e _',
       },
       {
-        name: 'voce_etichetta',
+        name: 'item_label',
         meaning:
           'Il nome leggibile della voce. La stessa voce deve avere sempre la stessa etichetta.',
         values: 'es. furti',
       },
-      { name: 'anno', meaning: "L'anno dei dati.", values: 'quattro cifre, es. 2024' },
+      { name: 'year', meaning: "L'anno dei dati.", values: 'quattro cifre, es. 2024' },
       {
-        name: 'delitti',
+        name: 'offences',
         meaning: 'Il numero di delitti denunciati. Vuoto se il dato manca.',
         values: 'numero intero, oppure vuoto',
       },
       {
-        name: 'tasso',
+        name: 'rate',
         meaning:
-          'Delitti ogni 100.000 abitanti. Vuoto se il dato manca o se tasso_sotto_soglia è si.',
+          'Delitti ogni 100.000 abitanti. Vuoto se il dato manca o se rate_below_threshold è yes.',
         values:
           'numero decimale, es. 1500,0 (la virgola decimale vale solo nei file con il punto e virgola), oppure vuoto',
       },
       {
-        name: 'tasso_sotto_soglia',
+        name: 'rate_below_threshold',
         meaning:
-          'Se il tasso è sotto la soglia di affidabilità. Se «delitti» è vuoto, lascia vuoti anche «tasso» e questa colonna.',
-        values: 'si oppure no (se vuota vale no)',
+          'Se il tasso è sotto la soglia di affidabilità. Se «offences» è vuoto, lascia vuoti anche «rate» e questa colonna.',
+        values: 'yes oppure no (se vuota vale no)',
         optional: true,
       },
     ],
@@ -169,20 +169,20 @@ export const SOURCE_LEGENDS: Record<SourceFile, SourceLegend> = {
       "presenti nell'app. Non esiste un modello da scaricare.",
     columns: [
       {
-        name: 'codice',
-        meaning: 'Lo stesso codice usato nella colonna «luogo» dei dati.',
+        name: 'code',
+        meaning: 'Lo stesso codice usato nella colonna «place» dei dati.',
         values: 'es. 058091',
       },
       {
-        name: 'tipo',
+        name: 'type',
         meaning: 'Se il luogo è un comune o una provincia.',
-        values: 'comune oppure provincia',
+        values: 'municipality oppure province',
       },
-      { name: 'nome', meaning: 'Il nome completo.', values: 'es. Roma' },
-      { name: 'nome_breve', meaning: 'Il nome breve, usato nei testi.', values: 'es. Roma' },
-      { name: 'provincia', meaning: 'Il codice della provincia del comune.', optional: true },
+      { name: 'name', meaning: 'Il nome completo.', values: 'es. Roma' },
+      { name: 'short_name', meaning: 'Il nome breve, usato nei testi.', values: 'es. Roma' },
+      { name: 'province', meaning: 'Il codice della provincia del comune.', optional: true },
     ],
     exampleLabel: 'Esempio di proprietà',
-    example: '{ "codice": "058091", "tipo": "comune", "nome": "Roma", "nome_breve": "Roma" }',
+    example: '{ "code": "058091", "type": "municipality", "name": "Roma", "short_name": "Roma" }',
   },
 };

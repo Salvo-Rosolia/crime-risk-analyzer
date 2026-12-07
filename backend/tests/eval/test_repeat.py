@@ -15,8 +15,8 @@ from crime_risk_analyzer.llm.client import GROQ_MODEL
 
 
 def _rec(
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     *,
     rep: int,
     grounding: float,
@@ -24,13 +24,13 @@ def _rec(
     latency_ms: int,
     cost_usd: float,
     status: RunStatus = RunStatus.OK,
-    poi_nel_prompt: list[str] | None = None,
+    pois_in_prompt: list[str] | None = None,
 ) -> RunRecord:
     return RunRecord(
-        run_id=f"exp__{citta}__{zona}__analyze__groq__rep{rep:02d}".lower(),
+        run_id=f"exp__{city}__{zone}__analyze__groq__rep{rep:02d}".lower(),
         experiment="exp",
-        citta=citta,
-        zona=zona,
+        city=city,
+        zone=zone,
         mode="analyze",
         model_id=GROQ_MODEL,
         status=status,
@@ -40,13 +40,13 @@ def _rec(
             latency_ms=latency_ms,
             cost_usd=cost_usd,
         ),
-        narrativa="x",
+        narrative="x",
         n_poi=1,
-        poi_nel_prompt=poi_nel_prompt,
+        pois_in_prompt=pois_in_prompt,
         provenance=Provenance(
             code_commit="c",
             ontology_hash="o",
-            snapshot_id=f"{citta}__{zona}".lower(),
+            snapshot_id=f"{city}__{zone}".lower(),
             model_id=GROQ_MODEL,
             prompt_hash="p",
             temperature=0.0,
@@ -428,22 +428,22 @@ def test_fold_counts_error_and_fallback_separately() -> None:
 def test_fold_sums_the_istat_metrics_of_the_repetitions() -> None:
     from crime_risk_analyzer.eval.schema import IstatMetrics
 
-    def _m(confronti_coerenti: int) -> IstatMetrics:
+    def _m(comparisons_consistent: int) -> IstatMetrics:
         return IstatMetrics(
-            versione=2,
-            cifre_totali=2,
-            cifre_istat=1,
-            confronti_totali=2,
-            confronti_coerenti=confronti_coerenti,
-            frasi_scartabili=0,
-            voci_fornite=1,
-            voci_citate=1,
-            frasi_istat=1,
-            frasi_istat_con_luogo=1,
-            direzioni_totali=0,
-            direzioni_coerenti=0,
-            corrispondenze_non_dichiarate=0,
-            numeri_in_lettere=0,
+            version=2,
+            figures_total=2,
+            istat_figures=1,
+            comparisons_total=2,
+            comparisons_consistent=comparisons_consistent,
+            discardable_sentences=0,
+            items_provided=1,
+            items_cited=1,
+            istat_sentences=1,
+            istat_sentences_with_place=1,
+            directions_total=0,
+            directions_consistent=0,
+            undeclared_matches=0,
+            numbers_in_words=0,
         )
 
     a = _rec(
@@ -473,11 +473,11 @@ def test_fold_sums_the_istat_metrics_of_the_repetitions() -> None:
     summed = folded.mean_records[0].istat_metrics
     assert summed is not None
     assert (
-        summed.versione,
-        summed.cifre_totali,
-        summed.cifre_istat,
-        summed.confronti_totali,
-        summed.confronti_coerenti,
+        summed.version,
+        summed.figures_total,
+        summed.istat_figures,
+        summed.comparisons_total,
+        summed.comparisons_consistent,
     ) == (2, 4, 2, 4, 3)
 
 
@@ -496,7 +496,7 @@ def _rep(
         latency_ms=1000,
         cost_usd=0.0,
         status=status,
-        poi_nel_prompt=poi,
+        pois_in_prompt=poi,
     )
 
 
@@ -504,11 +504,11 @@ def test_fold_carries_the_poi_in_prompt_of_consistent_repetitions() -> None:
     """Same set in every repetition: the mean-record carries it, so
     ``compare_records`` can verify the parity also on the K path."""
     folded = fold_arm([_rep(0, ["1", "2"]), _rep(1, ["2", "1"]), _rep(2, ["1", "2"])])
-    assert folded.mean_records[0].poi_nel_prompt == ["1", "2"]
+    assert folded.mean_records[0].pois_in_prompt == ["1", "2"]
 
 
 def test_fold_refuses_repetitions_mixing_present_and_missing_poi() -> None:
-    """One new repetition (with ``poi_nel_prompt``) and two old ones (without):
+    """One new repetition (with ``pois_in_prompt``) and two old ones (without):
     averaging them would mix prompts with 9-12 POIs and prompts with 20, without
     warnings."""
     with pytest.raises(ValueError, match="Roma/Colosseo"):
@@ -516,21 +516,21 @@ def test_fold_refuses_repetitions_mixing_present_and_missing_poi() -> None:
 
 
 def test_fold_refuses_repetitions_with_different_poi_sets() -> None:
-    with pytest.raises(ValueError, match="poi_nel_prompt"):
+    with pytest.raises(ValueError, match="pois_in_prompt"):
         fold_arm([_rep(0, ["1", "2"]), _rep(1, ["1", "2", "3"])])
 
 
 def test_fold_ignores_the_poi_of_dropped_repetitions() -> None:
-    """A FALLBACK does not enter the mean (no generation, ``poi_nel_prompt``
+    """A FALLBACK does not enter the mean (no generation, ``pois_in_prompt``
     None): it does not count for POI consistency either."""
     folded = fold_arm(
         [_rep(0, ["1"]), _rep(1, None, status=RunStatus.FALLBACK), _rep(2, ["1"])]
     )
-    assert folded.mean_records[0].poi_nel_prompt == ["1"]
+    assert folded.mean_records[0].pois_in_prompt == ["1"]
 
 
 def test_fold_keeps_legacy_repetitions_without_poi_as_none() -> None:
     """All old: no error, the mean-record stays without POIs and the
     comparison will say that parity is not verifiable."""
     folded = fold_arm([_rep(0, None), _rep(1, None)])
-    assert folded.mean_records[0].poi_nel_prompt is None
+    assert folded.mean_records[0].pois_in_prompt is None

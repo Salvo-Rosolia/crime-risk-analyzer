@@ -34,7 +34,7 @@ from crime_risk_analyzer.rag.generation import RiskModel
 from tests.eval._doubles import default_llm_response, write_snapshot
 
 
-def _fake_geocode_fixture(zona: str, citta: str) -> dict[str, object]:
+def _fake_geocode_fixture(zone: str, city: str) -> dict[str, object]:
     return {"lat": 41.0, "lon": 12.0, "bbox": Bbox(41.0, 12.0, 41.1, 12.1)}
 
 
@@ -48,7 +48,7 @@ def _sample_pois() -> list[Poi]:
             lon=12.0,
             osm_tags="amenity=bank",
             ontology_class="Bank",
-            citta="Roma",
+            city="Roma",
         )
     ]
 
@@ -79,7 +79,7 @@ async def test_run_experiment_repeat_writes_k_records_no_overwrite(
         name="exp",
         mode="analyze",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     write_snapshot(
         snapshot_path(tmp_path, make_snapshot_key("Roma", "Centro")), _sample_pois()
@@ -113,7 +113,7 @@ async def test_run_experiment_writes_records(
         name="exp",
         mode="analyze",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     rid = make_run_id("exp", "Roma", "Centro", "analyze", "claude")
     # Snapshot keyed by (citta, zona), shared by the comparative arms (#110).
@@ -154,7 +154,7 @@ async def test_run_experiment_reports_the_snapshot_provenance(
         name="exp",
         mode="analyze",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     write_snapshot(
         snapshot_path(tmp_path, make_snapshot_key("Roma", "Centro")), _sample_pois()
@@ -175,8 +175,8 @@ async def test_run_experiment_reports_the_snapshot_provenance(
         ontology_hash="def",
     )
     prov = records[0].provenance
-    assert prov.snapshot_catturato_il is not None
-    assert prov.snapshot_configurazione_canonica is not None
+    assert prov.snapshot_captured_at is not None
+    assert prov.snapshot_canonical_config is not None
 
 
 async def test_run_experiment_warns_on_snapshot_without_provenance(
@@ -190,7 +190,7 @@ async def test_run_experiment_warns_on_snapshot_without_provenance(
         name="exp",
         mode="analyze",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     path = snapshot_path(tmp_path, make_snapshot_key("Roma", "Centro"))
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -212,8 +212,8 @@ async def test_run_experiment_warns_on_snapshot_without_provenance(
             ontology_hash="def",
         )
 
-    assert records[0].provenance.snapshot_catturato_il is None
-    assert records[0].provenance.snapshot_configurazione_canonica is None
+    assert records[0].provenance.snapshot_captured_at is None
+    assert records[0].provenance.snapshot_canonical_config is None
     assert any("#267" in rec.message for rec in caplog.records)
     assert any("nessuna provenienza" in rec.message for rec in caplog.records)
 
@@ -228,7 +228,7 @@ async def test_run_experiment_does_not_warn_on_missing_snapshot(
         name="exp",
         mode="analyze",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     # No snapshot written for (Roma, Centro).
 
@@ -255,7 +255,7 @@ async def test_run_experiment_does_not_warn_on_missing_snapshot(
 async def test_run_experiment_ignores_wrong_type_catturato_il(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A provenance with a non-string ``catturato_il`` (malformed external datum)
+    """A provenance with a non-string ``captured_at`` (malformed external datum)
     must not make the validation of ``Provenance`` fail, and with it the run."""
     import json
 
@@ -263,12 +263,12 @@ async def test_run_experiment_ignores_wrong_type_catturato_il(
         name="exp",
         mode="analyze",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     path = snapshot_path(tmp_path, make_snapshot_key("Roma", "Centro"))
     write_snapshot(path, _sample_pois())
     written = json.loads(path.read_text(encoding="utf-8"))
-    written["provenienza"]["catturato_il"] = 12345  # wrong type
+    written["provenance"]["captured_at"] = 12345  # wrong type
     path.write_text(json.dumps(written), encoding="utf-8")
 
     from crime_risk_analyzer.rag import retrieval
@@ -287,7 +287,7 @@ async def test_run_experiment_ignores_wrong_type_catturato_il(
     )
 
     assert records[0].status == RunStatus.OK
-    assert records[0].provenance.snapshot_catturato_il is None
+    assert records[0].provenance.snapshot_captured_at is None
 
 
 async def test_run_experiment_rejects_non_positive_repeat(tmp_path: Path) -> None:
@@ -298,7 +298,7 @@ async def test_run_experiment_rejects_non_positive_repeat(tmp_path: Path) -> Non
         name="x",
         mode="baseline",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     with pytest.raises(ValueError):
         await run_experiment(
@@ -323,7 +323,7 @@ async def test_run_experiment_baseline_no_llm_client(
         name="base",
         mode="baseline",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     # Snapshot keyed by (citta, zona) (#110): baseline uses the same fixture.
     write_snapshot(
@@ -363,8 +363,8 @@ async def test_run_experiment_error_isolation(
         mode="analyze",
         model="claude",
         cases=[
-            RunCase(citta="Roma", zona="Centro"),
-            RunCase(citta="Roma", zona="Prati"),
+            RunCase(city="Roma", zone="Centro"),
+            RunCase(city="Roma", zone="Prati"),
         ],
     )
 
@@ -431,12 +431,12 @@ async def test_run_case_does_not_mask_a_metrics_computation_error(
 
     with pytest.raises(KeyError, match="modello-mai-prezzato"):
         await run_case(
-            RunCase(citta="Roma", zona="Centro"),
+            RunCase(city="Roma", zone="Centro"),
             ExperimentConfig(
                 name="exp",
                 mode="analyze",
                 model="groq",
-                cases=[RunCase(citta="Roma", zona="Centro")],
+                cases=[RunCase(city="Roma", zone="Centro")],
             ),
             executor=FakeProfiler(),
             llm_client=FakeLLMClient(unpriced_model_response),
@@ -465,7 +465,7 @@ async def test_run_experiment_rejects_at_once_an_arm_without_client(
                 name="senza-client",
                 mode="analyze",
                 model="groq",
-                cases=[RunCase(citta="Roma", zona="Centro")],
+                cases=[RunCase(city="Roma", zone="Centro")],
             ),
             executor=FakeProfiler(),
             llm_client=None,
@@ -498,9 +498,9 @@ async def test_run_experiment_isolates_a_configuration_error_and_continues(
     from tests.eval._doubles import FakeProfiler, default_llm_response
 
     monkeypatch.setattr(retrieval, "geocode_zone", _fake_geocode_fixture)
-    for zona in ("Centro", "Prati"):
+    for zone in ("Centro", "Prati"):
         write_snapshot(
-            snapshot_path(tmp_path, make_snapshot_key("Roma", zona)), _sample_pois()
+            snapshot_path(tmp_path, make_snapshot_key("Roma", zone)), _sample_pois()
         )
 
     class _FirstCaseUnpriced:
@@ -522,8 +522,8 @@ async def test_run_experiment_isolates_a_configuration_error_and_continues(
         mode="analyze",
         model="groq",
         cases=[
-            RunCase(citta="Roma", zona="Centro"),
-            RunCase(citta="Roma", zona="Prati"),
+            RunCase(city="Roma", zone="Centro"),
+            RunCase(city="Roma", zone="Prati"),
         ],
     )
 
@@ -541,8 +541,8 @@ async def test_run_experiment_isolates_a_configuration_error_and_continues(
     assert records[0].status == RunStatus.HARNESS_ERROR
     assert records[1].status == RunStatus.OK
     # Both records end up on disk: the run is complete and auditable.
-    for zona in ("Centro", "Prati"):
-        rid = make_run_id("iso-harness", "Roma", zona, "analyze", "groq")
+    for zone in ("Centro", "Prati"):
+        rid = make_run_id("iso-harness", "Roma", zone, "analyze", "groq")
         assert (tmp_path / "runs" / f"{rid}.json").exists()
 
 
@@ -577,7 +577,7 @@ async def test_a_configuration_error_does_not_go_unnoticed(
                 name="log-harness",
                 mode="analyze",
                 model="groq",
-                cases=[RunCase(citta="Roma", zona="Centro")],
+                cases=[RunCase(city="Roma", zone="Centro")],
             ),
             executor=FakeProfiler(),
             llm_client=_Unpriced(),
@@ -609,7 +609,7 @@ async def test_run_does_not_geocode_when_replaying(
 
     calls = {"n": 0}
 
-    def _boom(zona: str, citta: str) -> GeoResult:
+    def _boom(zone: str, city: str) -> GeoResult:
         calls["n"] += 1
         raise AssertionError("the run must not geocode")
 
@@ -625,7 +625,7 @@ async def test_run_does_not_geocode_when_replaying(
         name="exp",
         mode=mode,
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Colosseo")],
+        cases=[RunCase(city="Roma", zone="Colosseo")],
     )
     # analyze requires an llm_client (fake already used in the file); baseline does not.
     llm_client = FakeLLMClient() if mode == "analyze" else None
@@ -694,19 +694,19 @@ async def test_comparative_arms_share_one_snapshot(
         name="ablation",
         mode="analyze",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     cfg_groq = ExperimentConfig(
         name="ablation",
         mode="analyze",
         model="groq",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     cfg_baseline = ExperimentConfig(
         name="ablation",
         mode="baseline",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
 
     rec_claude = (
@@ -778,7 +778,7 @@ async def test_capture_once_replayed_by_other_arm(
 
     calls = 0
 
-    async def counting_inner(bbox: Bbox, citta: str) -> tuple[list[Poi], None]:
+    async def counting_inner(bbox: Bbox, city: str) -> tuple[list[Poi], None]:
         nonlocal calls
         calls += 1
         return _sample_pois(), None
@@ -794,7 +794,7 @@ async def test_capture_once_replayed_by_other_arm(
         name="ablation",
         mode="baseline",
         model="groq",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     records = await run_experiment(
         cfg_baseline,
@@ -863,7 +863,7 @@ async def test_no_ontology_arm_replays_the_snapshot_of_the_complete_arm(
                 name="ablation-analyze-groq",
                 mode="analyze",
                 model="groq",
-                cases=[RunCase(citta="Roma", zona="Centro")],
+                cases=[RunCase(city="Roma", zone="Centro")],
             ),
             executor=profiler,
             llm_client=full_client,
@@ -878,7 +878,7 @@ async def test_no_ontology_arm_replays_the_snapshot_of_the_complete_arm(
                 name="ablation-no-ontology-groq",
                 mode="no_ontology_prompt",
                 model="groq",
-                cases=[RunCase(citta="Roma", zona="Centro")],
+                cases=[RunCase(city="Roma", zone="Centro")],
             ),
             executor=profiler,
             llm_client=ablated_client,
@@ -917,7 +917,7 @@ def _many_pois(n: int) -> list[Poi]:
             lon=12.0,
             osm_tags="amenity=bank",
             ontology_class="Bank",
-            citta="Roma",
+            city="Roma",
         )
         for i in range(n)
     ]
@@ -981,7 +981,7 @@ async def test_no_ontology_arm_receives_the_complete_arm_prompt_settings(
                 name=f"iso-{mode}",
                 mode=mode,
                 model="groq",
-                cases=[RunCase(citta="Roma", zona="Centro")],
+                cases=[RunCase(city="Roma", zone="Centro")],
             ),
             executor=FakeProfiler(),
             llm_client=FakeLLMClient(),
@@ -999,17 +999,17 @@ async def test_no_ontology_arm_receives_the_complete_arm_prompt_settings(
     # An ablated arm in error would make the comparison above vacuous.
     assert full_rec.status is RunStatus.OK
     assert ablated_rec.status is RunStatus.OK
-    assert full_rec.poi_nel_prompt is not None
-    assert ablated_rec.poi_nel_prompt is not None
-    assert set(ablated_rec.poi_nel_prompt) == set(full_rec.poi_nel_prompt)
-    assert 0 < len(ablated_rec.poi_nel_prompt) < ablated_rec.n_poi == 12
+    assert full_rec.pois_in_prompt is not None
+    assert ablated_rec.pois_in_prompt is not None
+    assert set(ablated_rec.pois_in_prompt) == set(full_rec.pois_in_prompt)
+    assert 0 < len(ablated_rec.pois_in_prompt) < ablated_rec.n_poi == 12
     assert full_rec.provenance.request_token_budget == reduced_budget
 
 
 async def test_baseline_record_has_no_poi_in_prompt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """#349: the baseline builds no prompt, so ``poi_nel_prompt`` is
+    """#349: the baseline builds no prompt, so ``pois_in_prompt`` is
     ``None`` like on the records prior to #349."""
     from crime_risk_analyzer.rag import retrieval
     from tests.eval._doubles import FakeProfiler
@@ -1023,7 +1023,7 @@ async def test_baseline_record_has_no_poi_in_prompt(
             name="base",
             mode="baseline",
             model="groq",
-            cases=[RunCase(citta="Roma", zona="Centro")],
+            cases=[RunCase(city="Roma", zone="Centro")],
         ),
         executor=FakeProfiler(),
         results_dir=tmp_path,
@@ -1031,7 +1031,7 @@ async def test_baseline_record_has_no_poi_in_prompt(
         ontology_hash="def",
     )
     assert rec.status is RunStatus.OK
-    assert rec.poi_nel_prompt is None
+    assert rec.pois_in_prompt is None
 
 
 async def test_no_ontology_arm_is_not_a_vacuous_arm(
@@ -1056,7 +1056,7 @@ async def test_no_ontology_arm_is_not_a_vacuous_arm(
             name="no-onto",
             mode="no_ontology_prompt",
             model="groq",
-            cases=[RunCase(citta="Roma", zona="Centro")],
+            cases=[RunCase(city="Roma", zone="Centro")],
         ),
         executor=FakeProfiler(),
         llm_client=FakeLLMClient(),
@@ -1107,7 +1107,7 @@ async def test_no_ontology_arm_is_measured_on_the_block_its_prompt_asks_for(
             name="no-onto",
             mode="no_ontology_prompt",
             model="groq",
-            cases=[RunCase(citta="Roma", zona="Centro")],
+            cases=[RunCase(city="Roma", zone="Centro")],
         ),
         executor=FakeProfiler(),
         llm_client=FakeLLMClient(response),
@@ -1130,12 +1130,12 @@ async def test_no_ontology_arm_requires_an_llm_client(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="llm_client"):
         await run_case(
-            RunCase(citta="Roma", zona="Centro"),
+            RunCase(city="Roma", zone="Centro"),
             ExperimentConfig(
                 name="no-onto",
                 mode="no_ontology_prompt",
                 model="groq",
-                cases=[RunCase(citta="Roma", zona="Centro")],
+                cases=[RunCase(city="Roma", zone="Centro")],
             ),
             executor=FakeProfiler(),
             llm_client=None,
@@ -1145,7 +1145,7 @@ async def test_no_ontology_arm_requires_an_llm_client(tmp_path: Path) -> None:
         )
 
 
-def _legacy_record(experiment: str, citta: str, zona: str):
+def _legacy_record(experiment: str, city: str, zone: str):
     from crime_risk_analyzer.eval.schema import (
         Metrics,
         Provenance,
@@ -1155,22 +1155,22 @@ def _legacy_record(experiment: str, citta: str, zona: str):
 
     # run_id in PRE-#157 format: no __rep suffix.
     return RunRecord(
-        run_id=f"{experiment}__{citta}__{zona}__analyze__groq".lower(),
+        run_id=f"{experiment}__{city}__{zone}__analyze__groq".lower(),
         experiment=experiment,
-        citta=citta,
-        zona=zona,
+        city=city,
+        zone=zone,
         mode="analyze",
         model_id="m",
         status=RunStatus.OK,
         metrics=Metrics(
             grounding=0.8, hallucination=0.2, latency_ms=1000, cost_usd=0.001
         ),
-        narrativa="x",
+        narrative="x",
         n_poi=1,
         provenance=Provenance(
             code_commit="c",
             ontology_hash="o",
-            snapshot_id=f"{citta}__{zona}".lower(),
+            snapshot_id=f"{city}__{zone}".lower(),
             model_id="m",
             prompt_hash="p",
             temperature=0.0,
@@ -1229,15 +1229,15 @@ def test_guard_no_legacy_runs_ignores_repeated_and_other_experiments(
     rec = RunRecord(
         run_id=make_run_id("exp", "Roma", "Colosseo", "analyze", "groq", 0),
         experiment="exp",
-        citta="Roma",
-        zona="Colosseo",
+        city="Roma",
+        zone="Colosseo",
         mode="analyze",
         model_id="m",
         status=RunStatus.OK,
         metrics=Metrics(
             grounding=0.8, hallucination=0.2, latency_ms=1000, cost_usd=0.001
         ),
-        narrativa="x",
+        narrative="x",
         n_poi=1,
         provenance=Provenance(
             code_commit="c",
@@ -1281,15 +1281,15 @@ def test_guard_no_legacy_runs_clean_stale_removes_only_target(tmp_path: Path) ->
     rep = RunRecord(
         run_id=make_run_id("exp", "Roma", "Colosseo", "analyze", "groq", 0),
         experiment="exp",
-        citta="Roma",
-        zona="Colosseo",
+        city="Roma",
+        zone="Colosseo",
         mode="analyze",
         model_id="m",
         status=RunStatus.OK,
         metrics=Metrics(
             grounding=0.8, hallucination=0.2, latency_ms=1000, cost_usd=0.001
         ),
-        narrativa="x",
+        narrative="x",
         n_poi=1,
         provenance=Provenance(
             code_commit="c",
@@ -1346,8 +1346,8 @@ async def test_run_experiment_propagates_and_records_the_context_format(
             name="exp",
             mode="analyze",
             model="groq",
-            cases=[RunCase(citta="Roma", zona="Centro")],
-            context_format="per_classe",
+            cases=[RunCase(city="Roma", zone="Centro")],
+            context_format="per_class",
         ),
         executor=FakeProfiler(),
         llm_client=_Recording(),
@@ -1356,7 +1356,7 @@ async def test_run_experiment_propagates_and_records_the_context_format(
         ontology_hash="def",
     )
 
-    assert records[0].provenance.context_format == "per_classe"
+    assert records[0].provenance.context_format == "per_class"
     assert "raggruppati per classe TERMINUS" in seen[0]
 
 
@@ -1386,7 +1386,7 @@ async def test_run_experiment_default_keeps_the_historical_prompt(
             name="exp",
             mode="analyze",
             model="groq",
-            cases=[RunCase(citta="Roma", zona="Centro")],
+            cases=[RunCase(city="Roma", zone="Centro")],
         ),
         executor=FakeProfiler(),
         llm_client=_Recording(),
@@ -1433,13 +1433,13 @@ def test_record_from_response_copies_risk_models() -> None:
         run_id="r",
         snapshot_id="s",
         config=ExperimentConfig(name="exp", mode="analyze", model="claude", cases=[]),
-        case=RunCase(citta="Roma", zona="Centro"),
+        case=RunCase(city="Roma", zone="Centro"),
         model_id="claude-sonnet-4-6",
         resp=resp,
         code_commit="a",
         ontology_hash="b",
-        snapshot_catturato_il=None,
-        snapshot_configurazione_canonica=None,
+        snapshot_captured_at=None,
+        snapshot_canonical_config=None,
     )
 
     # Verify that the record carries the risk_models.
@@ -1463,7 +1463,7 @@ async def _run_case_istat(tmp_path: Path, text: str) -> RunRecord:
             lon=12.4922,
             osm_tags="amenity=bank",
             ontology_class="Bank",
-            citta="Roma",
+            city="Roma",
         )
     ]
     write_snapshot(snapshot_path(tmp_path, make_snapshot_key("Roma", "Colosseo")), pois)
@@ -1471,7 +1471,7 @@ async def _run_case_istat(tmp_path: Path, text: str) -> RunRecord:
         name="istat",
         mode="analyze",
         model="groq",
-        cases=[RunCase(citta="Roma", zona="Colosseo")],
+        cases=[RunCase(city="Roma", zone="Colosseo")],
         istat=True,
     )
     profiles = {
@@ -1509,16 +1509,16 @@ async def test_run_case_with_istat_writes_provenance_raw_text_and_metrics(
     )
     rec = await _run_case_istat(tmp_path, text)
     assert rec.provenance.istat is True
-    assert rec.provenance.istat_versione_dati == istat_data().versione
-    assert rec.narrativa_grezza == text
-    assert "999" not in rec.narrativa
-    assert rec.istat_frasi_scartate == 1
+    assert rec.provenance.istat_data_version == istat_data().version
+    assert rec.raw_narrative == text
+    assert "999" not in rec.narrative
+    assert rec.istat_discarded_sentences == 1
     assert rec.istat_metrics is not None
-    assert (rec.istat_metrics.versione, rec.istat_metrics.voci_fornite) == (4, 1)
-    assert (rec.istat_metrics.frasi_istat, rec.istat_metrics.voci_citate) == (1, 1)
+    assert (rec.istat_metrics.version, rec.istat_metrics.items_provided) == (4, 1)
+    assert (rec.istat_metrics.istat_sentences, rec.istat_metrics.items_cited) == (1, 1)
     # #369: the record says which sentences M1 did not measure, and how many.
-    assert rec.frasi_escluse_m1 == [istat]
-    assert rec.istat_metrics.frasi_escluse_m1 == 1
+    assert rec.m1_excluded_sentences == [istat]
+    assert rec.istat_metrics.m1_excluded_sentences == 1
     assert (rec.metrics.grounding, rec.metrics.hallucination) == (0.5, 0.5)
 
 
@@ -1536,11 +1536,11 @@ async def test_run_case_with_istat_separates_excluded_without_item_of_the_prompt
         f"{thefts}. {kidnappings}.\n"
     )
     rec = await _run_case_istat(tmp_path, text)
-    assert rec.frasi_escluse_m1 == [thefts, kidnappings]
-    assert rec.frasi_escluse_senza_voce == [kidnappings]
+    assert rec.m1_excluded_sentences == [thefts, kidnappings]
+    assert rec.m1_excluded_without_item == [kidnappings]
     assert rec.istat_metrics is not None
-    assert rec.istat_metrics.frasi_escluse_m1 == 2
-    assert rec.istat_metrics.frasi_escluse_senza_voce == 1
+    assert rec.istat_metrics.m1_excluded_sentences == 2
+    assert rec.istat_metrics.m1_excluded_without_item == 1
     assert (rec.metrics.grounding, rec.metrics.hallucination) == (1.0, 0.0)
 
 
@@ -1556,7 +1556,7 @@ async def test_run_case_with_istat_off_raw_text_equals_the_narrative(
         name="exp",
         mode="analyze",
         model="groq",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     rec = await run_case(
         cfg.cases[0],
@@ -1567,14 +1567,14 @@ async def test_run_case_with_istat_off_raw_text_equals_the_narrative(
         code_commit="c",
         ontology_hash="o",
     )
-    assert rec.narrativa_grezza == rec.narrativa
-    assert (rec.provenance.istat, rec.istat_metrics, rec.istat_frasi_scartate) == (
+    assert rec.raw_narrative == rec.narrative
+    assert (rec.provenance.istat, rec.istat_metrics, rec.istat_discarded_sentences) == (
         False,
         None,
         0,
     )
-    assert rec.frasi_escluse_m1 is None
-    assert rec.frasi_escluse_senza_voce is None
+    assert rec.m1_excluded_sentences is None
+    assert rec.m1_excluded_without_item is None
 
 
 async def test_m1_on_istat_record_grades_raw_text_without_excluded_istat_sentences(
@@ -1596,18 +1596,18 @@ async def test_m1_on_istat_record_grades_raw_text_without_excluded_istat_sentenc
     )
 
     data = istat_data()
-    total = data.delitti.valore("058091", "TOT", data.delitti.anno)
-    assert total is not None and total.delitti is not None
+    total = data.offences.value("058091", "TOT", data.offences.year)
+    assert total is not None and total.offences is not None
     # Without thousands separator: M1 splits the sentences at every period.
-    figure = str(total.delitti)
+    figure = str(total.offences)
     text = (
         "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\nBanca A: rapina in banca. "
         "Si stimano 999 episodi l'anno. "
         f"Nel Comune di Roma si contano {figure} delitti denunciati nel 2024.\n"
     )
     rec = await _run_case_istat(tmp_path, text)
-    assert rec.istat_frasi_scartate == 2
-    assert "999" not in rec.narrativa and figure not in rec.narrativa
+    assert rec.istat_discarded_sentences == 2
+    assert "999" not in rec.narrative and figure not in rec.narrative
     assert (rec.metrics.grounding, rec.metrics.hallucination) == (0.5, 0.5)
     # F8: the record says with which budget the request was built.
     assert rec.provenance.request_token_budget == DEFAULT_REQUEST_TOKEN_BUDGET
@@ -1629,11 +1629,11 @@ async def test_m1_on_istat_record_is_recomputed_from_the_record(tmp_path: Path) 
         "Secondo l'ISTAT a Roma i furti vicino a Banca A sono in calo.\n"
     )
     rec = await _run_case_istat(tmp_path, text)
-    excluded = rec.frasi_escluse_m1
+    excluded = rec.m1_excluded_sentences
     assert excluded is not None
     assert excluded == ["Secondo l'ISTAT a Roma i furti sono in calo"]
-    assert rec.narrativa_grezza is not None
-    measured = _measured_sentences(rec.narrativa_grezza, rec.mode)
+    assert rec.raw_narrative is not None
+    measured = _measured_sentences(rec.raw_narrative, rec.mode)
     for excluded_sentence in excluded:
         measured.remove(excluded_sentence)
     response = AnalyzeResponse.model_construct(
@@ -1664,19 +1664,19 @@ def test_vacuous_istat_record_declares_no_excluded_sentences() -> None:
         config=ExperimentConfig(
             name="istat", mode="analyze", model="groq", cases=[], istat=True
         ),
-        case=RunCase(citta="Roma", zona="Centro"),
+        case=RunCase(city="Roma", zone="Centro"),
         model_id="m",
         resp=resp,
         code_commit="a",
         ontology_hash="b",
-        snapshot_catturato_il=None,
-        snapshot_configurazione_canonica=None,
+        snapshot_captured_at=None,
+        snapshot_canonical_config=None,
     )
     assert record.metrics.quality_vacuous is True
-    assert record.frasi_escluse_m1 == []
-    assert record.frasi_escluse_senza_voce == []
+    assert record.m1_excluded_sentences == []
+    assert record.m1_excluded_without_item == []
     assert record.istat_metrics is not None
-    assert record.istat_metrics.frasi_escluse_m1 == 0
+    assert record.istat_metrics.m1_excluded_sentences == 0
     without = record.model_copy(update={"experiment": "base", "istat_metrics": None})
     md = to_markdown(
         compare_records([record], [without], label_a="istat", label_b="base")
@@ -1695,7 +1695,7 @@ async def test_baseline_does_not_record_an_llm_budget(tmp_path: Path) -> None:
         name="base",
         mode="baseline",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     rec = await run_case(
         cfg.cases[0],
@@ -1715,7 +1715,7 @@ async def test_baseline_does_not_record_an_llm_budget(tmp_path: Path) -> None:
 def _write_case_snapshots(tmp_path: Path, cases: list[RunCase]) -> None:
     for case in cases:
         write_snapshot(
-            snapshot_path(tmp_path, make_snapshot_key(case.citta, case.zona)),
+            snapshot_path(tmp_path, make_snapshot_key(case.city, case.zone)),
             _sample_pois(),
         )
 
@@ -1738,7 +1738,7 @@ async def _events_with_pause(
     async def _sleep(seconds: float) -> None:
         events.append(f"pausa {seconds}")
 
-    cases = [RunCase(citta="Roma", zona="Centro"), RunCase(citta="Roma", zona="Prati")]
+    cases = [RunCase(city="Roma", zone="Centro"), RunCase(city="Roma", zone="Prati")]
     _write_case_snapshots(tmp_path, cases)
     records = await run_experiment(
         ExperimentConfig(name="p", mode=mode, model="groq", cases=cases),
@@ -1790,7 +1790,7 @@ async def test_run_experiment_rejects_invalid_pause(
         name="x",
         mode="baseline",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     with pytest.raises(ValueError, match="pause_seconds"):
         await run_experiment(

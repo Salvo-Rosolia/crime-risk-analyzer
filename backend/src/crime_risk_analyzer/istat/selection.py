@@ -90,9 +90,9 @@ RULE_ISTAT_SELECTION = (
 class RawSelection(NamedTuple):
     """Selection line read from the response, not yet anchored to the data."""
 
-    rischio: str
-    voce: str
-    peso: str
+    risk: str
+    item: str
+    weight: str
 
 
 class IstatSelection(BaseModel):
@@ -100,10 +100,10 @@ class IstatSelection(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    riga: IstatRow
+    row: IstatRow
     hazard: str
-    rischio: str
-    peso: Weight
+    risk: str
+    weight: Weight
 
 
 class SelectionDiscards(BaseModel):
@@ -111,11 +111,11 @@ class SelectionDiscards(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    malformate: int = 0
-    peso_non_valido: int = 0
-    voce_non_nel_blocco: int = 0
-    rischio_non_collegato: int = 0
-    doppione: int = 0
+    malformed: int = 0
+    invalid_weight: int = 0
+    item_not_in_block: int = 0
+    unlinked_risk: int = 0
+    duplicate: int = 0
 
 
 def _key(text: str) -> str:
@@ -191,14 +191,14 @@ def resolve_selection(
     seen: set[tuple[str, str, str]] = set()
     invalid_weight = item_not_in_block = risk_not_linked = duplicate = 0
     for g in raw:
-        weight = _WEIGHT_OF.get(_key(g.peso).strip(" .*_"))
+        weight = _WEIGHT_OF.get(_key(g.weight).strip(" .*_"))
         if weight is None:
             invalid_weight += 1
             continue
         with_item = [
             r
             for r in rows
-            if r.item != TOTAL_ITEM and _key(r.item_label) == _key(g.voce)
+            if r.item != TOTAL_ITEM and _key(r.item_label) == _key(g.item)
         ]
         if not with_item:
             item_not_in_block += 1
@@ -207,7 +207,7 @@ def resolve_selection(
             (r, c)
             for r in with_item
             for c in r.links
-            if _key(c.hazard_label_it) == _key(g.rischio)
+            if _key(c.hazard_label_it) == _key(g.risk)
         ]
         if not linked:
             risk_not_linked += 1
@@ -221,17 +221,17 @@ def resolve_selection(
             new += 1
             selections.append(
                 IstatSelection(
-                    riga=row, hazard=c.hazard, rischio=c.hazard_label_it, peso=weight
+                    row=row, hazard=c.hazard, risk=c.hazard_label_it, weight=weight
                 )
             )
         if not new:
             duplicate += 1
     discards = SelectionDiscards(
-        malformate=malformed,
-        peso_non_valido=invalid_weight,
-        voce_non_nel_blocco=item_not_in_block,
-        rischio_non_collegato=risk_not_linked,
-        doppione=duplicate,
+        malformed=malformed,
+        invalid_weight=invalid_weight,
+        item_not_in_block=item_not_in_block,
+        unlinked_risk=risk_not_linked,
+        duplicate=duplicate,
     )
     return selections, discards
 
@@ -244,7 +244,7 @@ def compose_sentence(selection: IstatSelection) -> str | None:
     the item and the risk can both be read in the sentence. The trend is only said
     if computed.
     """
-    row = selection.riga
+    row = selection.row
     kind = compare_to_italy(row)
     parts: list[str] = []
     if kind is not None:
@@ -256,7 +256,7 @@ def compose_sentence(selection: IstatSelection) -> str | None:
         return None
     return (
         f"Secondo i dati ISTAT del {row.place_name} ({row.year}), la voce "
-        f"«{row.item_label}» (rischio: {selection.rischio}) ha {' e '.join(parts)}."
+        f"«{row.item_label}» (rischio: {selection.risk}) ha {' e '.join(parts)}."
     )
 
 
@@ -266,9 +266,7 @@ def compose_sentences(selections: Sequence[IstatSelection]) -> list[str]:
     The order does not depend on the weight or on the order of the model's lines: an
     order decided by the model would read like a ranking (D9).
     """
-    ordered = sorted(
-        selections, key=lambda s: (s.riga.place_code, s.riga.item, s.hazard)
-    )
+    ordered = sorted(selections, key=lambda s: (s.row.place_code, s.row.item, s.hazard))
     sentences = (compose_sentence(s) for s in ordered)
     return [s for s in sentences if s is not None]
 
