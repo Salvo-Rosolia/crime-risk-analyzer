@@ -37,12 +37,12 @@
     "brace-expansion": "^5.0.8"
   },
   "dependencies": {
-    "@angular/common": "^20.3.35",
-    "@angular/compiler": "^20.3.35",
-    "@angular/core": "^20.3.35",
-    "@angular/forms": "^20.3.35",
-    "@angular/platform-browser": "^20.3.35",
-    "@angular/router": "^20.3.35",
+    "@angular/common": "^20.3.36",
+    "@angular/compiler": "^20.3.36",
+    "@angular/core": "^20.3.36",
+    "@angular/forms": "^20.3.36",
+    "@angular/platform-browser": "^20.3.36",
+    "@angular/router": "^20.3.36",
     "@fontsource/ibm-plex-mono": "^5.2.7",
     "@fontsource/ibm-plex-sans": "^5.2.8",
     "leaflet": "^1.9.4",
@@ -53,7 +53,7 @@
   "devDependencies": {
     "@angular/build": "^20.3.43",
     "@angular/cli": "^20.3.43",
-    "@angular/compiler-cli": "^20.3.35",
+    "@angular/compiler-cli": "^20.3.36",
     "@playwright/test": "^1.65.2",
     "@types/jest": "^30.0.0",
     "@types/leaflet": "^1.9.23",
@@ -64,7 +64,7 @@
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "jest-preset-angular": "^17.0.3",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "~5.9.2",
     "typescript-eslint": "8.74.0"
   },
