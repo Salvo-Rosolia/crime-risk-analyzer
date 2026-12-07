@@ -1,8 +1,8 @@
 """ISTAT data of the package: cached loading and validation (#345, spec 4.1).
 
 Two committed files, produced by hand by ``scripts/istat_refresh.py`` (D2: no
-ISTAT API at runtime): ``delitti.json`` (reported offences and rates per place,
-item and year) and ``luoghi.json`` (simplified polygons of provinces and
+ISTAT API at runtime): ``offences.json`` (reported offences and rates per place,
+item and year) and ``places.json`` (simplified polygons of provinces and
 provincial capitals).
 
 Loaded ONCE per process, like ``i18n/terminus_labels``: a data update requires a
@@ -30,8 +30,6 @@ __all__ = [
     "IstatDataError",
     "OffencesFile",
     "Place",
-    "PLACE_TYPE_FROM_FILE",
-    "FilePlaceType",
     "PlaceType",
     "YearValue",
     "clear_cache",
@@ -44,8 +42,8 @@ __all__ = [
 #: Folder of the data files (the package itself). Module variable read at every
 #: load: tests replace it with a temporary folder.
 _DATA_DIR = Path(__file__).parent
-OFFENCES_FILE = "delitti.json"
-PLACES_FILE = "luoghi.json"
+OFFENCES_FILE = "offences.json"
+PLACES_FILE = "places.json"
 
 #: Code of Italy in the dataset (national rate).
 ITALY_CODE = "IT"
@@ -54,15 +52,6 @@ ITALY_CODE = "IT"
 TOTAL_ITEM = "TOT"
 
 PlaceType = Literal["municipality", "province"]
-
-#: Place types as written in the files (``luoghi.json``, the uploaded boundaries): the
-#: on-disk values stay Italian (renamed by #569), and are translated to
-#: :data:`PlaceType` when read.
-FilePlaceType = Literal["comune", "provincia"]
-PLACE_TYPE_FROM_FILE: dict[FilePlaceType, PlaceType] = {
-    "comune": "municipality",
-    "provincia": "province",
-}
 
 
 class IstatDataError(Exception):
@@ -74,82 +63,82 @@ class YearValue(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    delitti: int
-    #: ``None`` if ISTAT does not publish it; together with ``tasso_sotto_soglia``
+    offences: int
+    #: ``None`` if ISTAT does not publish it; together with ``rate_below_threshold``
     #: the reason is the "below half of the minimum figure" flag ("less than 0.1").
-    tasso: float | None
-    tasso_sotto_soglia: bool = False
+    rate: float | None
+    rate_below_threshold: bool = False
 
 
 class OffencesFile(BaseModel):
-    """Content of ``delitti.json``."""
+    """Content of ``offences.json``."""
 
     model_config = ConfigDict(frozen=True)
 
     dataset: str
-    titolo: str
+    title: str
     url: str
-    estratto_il: str
-    licenza: str
-    anno: int
-    anno_confronto: int
-    voci: dict[str, str]
-    valori: dict[str, dict[str, dict[str, YearValue | None]]]
+    extracted_on: str
+    license: str
+    year: int
+    comparison_year: int
+    items: dict[str, str]
+    values: dict[str, dict[str, dict[str, YearValue | None]]]
 
-    def valore(self, luogo: str, voce: str, anno: int) -> YearValue | None:
-        """Values of ``luogo``/``voce`` in ``anno``; ``None`` if missing."""
-        return self.valori.get(luogo, {}).get(voce, {}).get(str(anno))
+    def value(self, place: str, item: str, year: int) -> YearValue | None:
+        """Values of ``place``/``item`` in ``year``; ``None`` if missing."""
+        return self.values.get(place, {}).get(item, {}).get(str(year))
 
 
 class _PlaceRecord(BaseModel):
-    codice: str
-    tipo: FilePlaceType
-    nome: str
-    nome_breve: str
-    provincia: str | None = None
+    code: str
+    type: PlaceType
+    name: str
+    short_name: str
+    province: str | None = None
     bbox: tuple[float, float, float, float]
-    punto_interno: tuple[float, float]
-    geometria: dict[str, object]
+    interior_point: tuple[float, float]
+    geometry: dict[str, object]
 
 
 class _PlacesFile(BaseModel):
-    fonte: str
+    source: str
     url: list[str]
-    licenza: str
-    generato_il: str
-    luoghi: list[_PlaceRecord]
+    license: str
+    generated_on: str
+    places: list[_PlaceRecord]
 
 
 @dataclass(frozen=True)
 class Place:
     """Provincial capital or province of the dataset, with its boundary.
 
-    ``nome`` is the citation form ("Comune di Roma"), ``nome_breve`` the one the
-    narrative writes in prose ("Roma"). ``bbox`` and ``punto_interno`` are in
+    ``name`` is the citation form ("Comune di Roma"), ``short_name`` the one the
+    narrative writes in prose ("Roma"). ``bbox`` and ``interior_point`` are in
     ``(lon, lat)``.
     """
 
-    codice: str
-    tipo: PlaceType
-    nome: str
-    nome_breve: str
-    provincia: str | None
+    code: str
+    type: PlaceType
+    name: str
+    short_name: str
+    province: str | None
     bbox: tuple[float, float, float, float]
-    punto_interno: tuple[float, float]
-    confine: CityBoundary
+    interior_point: tuple[float, float]
+    boundary: CityBoundary
 
 
 @dataclass(frozen=True)
 class IstatData:
     """Loaded data: values and places (sorted by type and code)."""
 
-    delitti: OffencesFile
-    luoghi: tuple[Place, ...]
+    offences: OffencesFile
+    places: tuple[Place, ...]
 
     @property
-    def versione(self) -> str:
+    def version(self) -> str:
         """Extraction date: identifies the copy of the data used by a response."""
-        return self.delitti.estratto_il
+        return self.offences.extracted_on
 
 
 def load_data(directory: Path | None = None) -> IstatData:
@@ -164,29 +153,29 @@ def load_data(directory: Path | None = None) -> IstatData:
         )
         places = tuple(
             Place(
-                codice=r.codice,
-                tipo=PLACE_TYPE_FROM_FILE[r.tipo],
-                nome=r.nome,
-                nome_breve=r.nome_breve,
-                provincia=r.provincia,
+                code=r.code,
+                type=r.type,
+                name=r.name,
+                short_name=r.short_name,
+                province=r.province,
                 bbox=r.bbox,
-                punto_interno=r.punto_interno,
-                confine=boundary_from_geojson(r.geometria),
+                interior_point=r.interior_point,
+                boundary=boundary_from_geojson(r.geometry),
             )
             for r in sorted(
-                places_file.luoghi,
-                key=lambda r: (PLACE_TYPE_FROM_FILE[r.tipo], r.codice),
+                places_file.places,
+                key=lambda r: (r.type, r.code),
             )
         )
     except (OSError, ValueError) as exc:
         raise IstatDataError(f"dati ISTAT non caricabili da {base}: {exc}") from exc
-    if ITALY_CODE not in offences.valori:
-        raise IstatDataError("delitti.json non contiene la riga Italia")
-    codes = {place.codice for place in places}
-    without_polygon = sorted(set(offences.valori) - {ITALY_CODE} - codes)
+    if ITALY_CODE not in offences.values:
+        raise IstatDataError("offences.json non contiene la riga Italia")
+    codes = {place.code for place in places}
+    without_polygon = sorted(set(offences.values) - {ITALY_CODE} - codes)
     if without_polygon:
         raise IstatDataError(f"luoghi senza poligono: {without_polygon}")
-    return IstatData(delitti=offences, luoghi=places)
+    return IstatData(offences=offences, places=places)
 
 
 @lru_cache(maxsize=1)
@@ -214,7 +203,7 @@ def istat_data_or_none() -> IstatData | None:
 def data_version() -> str | None:
     """Version of the data in use, ``None`` if unavailable."""
     data = istat_data_or_none()
-    return data.versione if data is not None else None
+    return data.version if data is not None else None
 
 
 def clear_cache() -> None:

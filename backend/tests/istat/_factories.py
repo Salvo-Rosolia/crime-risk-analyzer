@@ -36,7 +36,7 @@ def make_row(
     italy: float | None = 1788.7,
     variation: int | None = -10,
     reason: str | None = None,
-    rottura_2016: bool = False,
+    break_2016: bool = False,
     links: tuple[Link, ...] | None = None,
 ) -> IstatRow:
     return IstatRow(
@@ -55,7 +55,7 @@ def make_row(
         italy_rate=italy,
         change_pct=variation,
         no_change_reason=reason,
-        break_2016=rottura_2016,
+        break_2016=break_2016,
         links=(make_link(),) if links is None else links,
     )
 
@@ -81,7 +81,7 @@ def make_frame(
         # The total includes facts decriminalised in 2016: no variation (#353).
         variation=None,
         reason=REASON_BREAK_2016,
-        rottura_2016=True,
+        break_2016=True,
         links=(),
     )
 

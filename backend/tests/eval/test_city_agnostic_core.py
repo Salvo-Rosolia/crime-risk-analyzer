@@ -23,7 +23,7 @@ def _poi(name: str, ontology_class: str) -> Poi:
         "lon": 12.0,
         "osm_tags": "amenity=bank",
         "ontology_class": ontology_class,
-        "citta": "Roma",
+        "city": "Roma",
     }
 
 
@@ -38,8 +38,8 @@ def _capture(
     pois: list[Poi], boundary: CityBoundary, switch_ms: int = 1200
 ) -> ca.CityCapture:
     return ca.CityCapture(
-        citta="Roma",
-        zona="Colosseo",
+        city="Roma",
+        zone="Colosseo",
         lat=41.0,
         lon=12.0,
         bbox=(41.0, 12.0, 41.5, 12.5),
@@ -116,8 +116,8 @@ def test_build_record_sets_pass_flags() -> None:
 
 def test_build_record_sets_fail_flags() -> None:
     capture = ca.CityCapture(
-        citta="X",
-        zona="Y",
+        city="X",
+        zone="Y",
         lat=41.0,
         lon=12.0,
         bbox=(41.0, 12.0, 41.5, 12.5),

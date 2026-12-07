@@ -38,7 +38,7 @@ def _poi(poi_id: str, name: str, ontology_class: str) -> Poi:
         lon=12.5,
         osm_tags="amenity=bank",
         ontology_class=ontology_class,
-        citta="Roma",
+        city="Roma",
     )
 
 
@@ -400,7 +400,7 @@ def _istat_context(lat: float, lon: float, hazards: list[str]) -> _Ctx:
         lon=lon,
         osm_tags="amenity=bank",
         ontology_class="Bank",
-        citta="Roma",
+        city="Roma",
     )
     ontology_profile = _Profile(
         ontology_class="Bank",

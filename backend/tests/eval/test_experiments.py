@@ -19,7 +19,7 @@ EXPERIMENTS_DIR = Path(__file__).resolve().parents[2] / "experiments"
 
 def _zones(name: str) -> list[tuple[str, str]]:
     cfg = load_config(EXPERIMENTS_DIR / f"{name}.json")
-    return [(c.citta, c.zona) for c in cfg.cases]
+    return [(c.city, c.zone) for c in cfg.cases]
 
 
 def test_ablation_configs_parse_with_expected_names() -> None:
@@ -67,10 +67,10 @@ def test_no_ontology_arm_shares_the_zones_of_the_complete_arm() -> None:
 def test_ablation_zones_anchored_to_c1_roster() -> None:
     """The 4 zones are anchored to the #31 roster (the first 4: 3 guaranteed +
     Turin)."""
-    roster_pairs = [(city.citta, city.zona) for city in ROSTER]
+    roster_pairs = [(city.city, city.zone) for city in ROSTER]
     zones = _zones("ablation-analyze")
-    for zona in zones:
-        assert zona in roster_pairs, f"{zona} is not in the C1 validation roster"
+    for zone in zones:
+        assert zone in roster_pairs, f"{zone} is not in the C1 validation roster"
     assert zones == roster_pairs[:4]
 
 

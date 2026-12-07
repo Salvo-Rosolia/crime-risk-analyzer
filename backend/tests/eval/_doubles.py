@@ -22,7 +22,7 @@ from crime_risk_analyzer.overpass_client import Poi
 TEST_BBOX = Bbox(41.0, 12.0, 41.1, 12.1)
 
 
-def write_snapshot(path: Path, pois: list[Poi], *, citta: str = "Roma") -> None:
+def write_snapshot(path: Path, pois: list[Poi], *, city: str = "Roma") -> None:
     """``save_snapshot`` with a sample provenance.
 
     Since #241 area and city are mandatory in ``save_snapshot``: a provenance
@@ -31,7 +31,7 @@ def write_snapshot(path: Path, pois: list[Poi], *, citta: str = "Roma") -> None:
     about the provenance: they go through here instead of repeating values they are not
     verifying. Whoever verifies the provenance calls ``save_snapshot`` directly.
     """
-    save_snapshot(path, pois, bbox=TEST_BBOX, citta=citta)
+    save_snapshot(path, pois, bbox=TEST_BBOX, city=city)
 
 
 def make_poi(
@@ -42,7 +42,7 @@ def make_poi(
     lon: float = 12.49,
     osm_tags: str = "amenity=bank",
     ontology_class: str = "Bank",
-    citta: str = "Roma",
+    city: str = "Roma",
 ) -> Poi:
     """Build a fresh ``Poi`` dict with sensible defaults; override per field."""
     return {
@@ -52,7 +52,7 @@ def make_poi(
         "lon": lon,
         "osm_tags": osm_tags,
         "ontology_class": ontology_class,
-        "citta": citta,
+        "city": city,
     }
 
 

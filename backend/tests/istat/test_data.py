@@ -27,40 +27,40 @@ def _clean_cache() -> Iterator[None]:  # pyright: ignore[reportUnusedFunction]
 
 
 def _write(directory: Path, offences: object, places: object) -> None:
-    (directory / "delitti.json").write_text(json.dumps(offences), encoding="utf-8")
-    (directory / "luoghi.json").write_text(json.dumps(places), encoding="utf-8")
+    (directory / "offences.json").write_text(json.dumps(offences), encoding="utf-8")
+    (directory / "places.json").write_text(json.dumps(places), encoding="utf-8")
 
 
 def _minimal_offences(values: dict[str, object]) -> dict[str, object]:
     return {
         "dataset": "73_67",
-        "titolo": "t",
+        "title": "t",
         "url": "u",
-        "estratto_il": "2026-10-06",
-        "licenza": "CC BY 4.0",
-        "anno": 2024,
-        "anno_confronto": 2014,
-        "voci": {"TOT": "totale"},
-        "valori": values,
+        "extracted_on": "2026-10-06",
+        "license": "CC BY 4.0",
+        "year": 2024,
+        "comparison_year": 2014,
+        "items": {"TOT": "totale"},
+        "values": values,
     }
 
 
 def _minimal_places(codes: list[str]) -> dict[str, object]:
     square = [[[[12.0, 41.0], [13.0, 41.0], [13.0, 42.0], [12.0, 42.0], [12.0, 41.0]]]]
     return {
-        "fonte": "f",
+        "source": "f",
         "url": ["u"],
-        "licenza": "CC BY 4.0",
-        "generato_il": "2026-10-06",
-        "luoghi": [
+        "license": "CC BY 4.0",
+        "generated_on": "2026-10-06",
+        "places": [
             {
-                "codice": c,
-                "tipo": "provincia",
-                "nome": f"Provincia di {c}",
-                "nome_breve": c,
+                "code": c,
+                "type": "province",
+                "name": f"Provincia di {c}",
+                "short_name": c,
                 "bbox": [12.0, 41.0, 13.0, 42.0],
-                "punto_interno": [12.5, 41.5],
-                "geometria": {"type": "MultiPolygon", "coordinates": square},
+                "interior_point": [12.5, 41.5],
+                "geometry": {"type": "MultiPolygon", "coordinates": square},
             }
             for c in codes
         ],
@@ -69,16 +69,16 @@ def _minimal_places(codes: list[str]) -> dict[str, object]:
 
 def test_loads_the_real_files() -> None:
     data = load_data()
-    assert len(data.luoghi) == 214
-    assert data.versione == data.delitti.estratto_il
-    assert data.delitti.anno == 2024
-    rome = data.delitti.valore("058091", "THEFT", 2024)
-    assert rome is not None and rome.delitti > 0
-    assert data.delitti.valore("058091", "NONESISTE", 2024) is None
+    assert len(data.places) == 214
+    assert data.version == data.offences.extracted_on
+    assert data.offences.year == 2024
+    rome = data.offences.value("058091", "THEFT", 2024)
+    assert rome is not None and rome.offences > 0
+    assert data.offences.value("058091", "NONESISTE", 2024) is None
 
 
 def test_places_sorted_by_type_and_code() -> None:
-    keys = [(place.tipo, place.codice) for place in load_data().luoghi]
+    keys = [(place.type, place.code) for place in load_data().places]
     assert keys == sorted(keys)
 
 
@@ -88,8 +88,8 @@ def test_missing_files_raise(tmp_path: Path) -> None:
 
 
 def test_invalid_json_raises(tmp_path: Path) -> None:
-    (tmp_path / "delitti.json").write_text("{", encoding="utf-8")
-    (tmp_path / "luoghi.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "offences.json").write_text("{", encoding="utf-8")
+    (tmp_path / "places.json").write_text("{}", encoding="utf-8")
     with pytest.raises(IstatDataError):
         load_data(tmp_path)
 
@@ -139,4 +139,4 @@ def test_outcome_cached_even_when_it_fails(
 
 
 def test_real_data_version() -> None:
-    assert data_version() == load_data().versione
+    assert data_version() == load_data().version

@@ -38,10 +38,10 @@ def _onto(body: str) -> str:
     return f"Sintesi della zona.\n\nRischi da ontologia [ONTOLOGIA]\n{body}"
 
 
-def _calc(narrativa: str, poi: str = "Banca X") -> RiskAnchoring | None:
+def _calc(narrative: str, poi: str = "Banca X") -> RiskAnchoring | None:
     models = _models(poi)
     return risk_anchoring(
-        narrativa,
+        narrative,
         mode="analyze",
         poi_names=[m.poi for m in models],
         risk_models=models,
@@ -52,11 +52,11 @@ def test_sentence_with_italian_risk_label() -> None:
     r = _calc(_onto("Possibile rapina in banca nella zona."))
     assert r is not None
     assert r == RiskAnchoring(
-        frasi_misurate=1,
-        frasi_ancorate_rischio=1,
-        frasi_ancorate_solo_poi=0,
-        frasi_ancorate_poi_e_rischio=0,
-        conforme=True,
+        measured_sentences=1,
+        risk_anchored_sentences=1,
+        poi_only_anchored_sentences=0,
+        poi_and_risk_anchored_sentences=0,
+        conforming=True,
     )
     assert r.risk_anchoring_share == 1.0
 
@@ -64,27 +64,27 @@ def test_sentence_with_italian_risk_label() -> None:
 def test_sentence_with_only_the_poi_name() -> None:
     r = _calc(_onto("La Banca X attira molte persone."))
     assert r is not None
-    assert (r.frasi_ancorate_rischio, r.frasi_ancorate_solo_poi) == (0, 1)
+    assert (r.risk_anchored_sentences, r.poi_only_anchored_sentences) == (0, 1)
     assert r.risk_anchoring_share == 0.0
 
 
 def test_sentence_with_risk_and_poi_counts_as_risk() -> None:
     r = _calc(_onto("Alla Banca X e' possibile una rapina in banca."))
     assert r is not None
-    assert (r.frasi_ancorate_rischio, r.frasi_ancorate_solo_poi) == (1, 0)
+    assert (r.risk_anchored_sentences, r.poi_only_anchored_sentences) == (1, 0)
 
 
 def test_sentence_without_anchors() -> None:
     r = _calc(_onto("Zona molto frequentata. Rapina in banca possibile."))
     assert r is not None
-    assert r.frasi_misurate == 2
-    assert (r.frasi_ancorate_rischio, r.frasi_ancorate_solo_poi) == (1, 0)
+    assert r.measured_sentences == 2
+    assert (r.risk_anchored_sentences, r.poi_only_anchored_sentences) == (1, 0)
     assert r.risk_anchoring_share == pytest.approx(0.5)
 
 
 def test_risk_identifier_anchors() -> None:
     r = _calc(_onto("Rischio Bank_robbery."))
-    assert r is not None and r.frasi_ancorate_rischio == 1
+    assert r is not None and r.risk_anchored_sentences == 1
 
 
 def test_empty_narrative_not_gradable() -> None:
@@ -105,11 +105,11 @@ def test_without_measured_block_not_conforming() -> None:
     r = _calc("Testo libero che parla di rapina in banca alla Banca X.")
     assert r is not None
     assert r == RiskAnchoring(
-        frasi_misurate=0,
-        frasi_ancorate_rischio=0,
-        frasi_ancorate_solo_poi=0,
-        frasi_ancorate_poi_e_rischio=0,
-        conforme=False,
+        measured_sentences=0,
+        risk_anchored_sentences=0,
+        poi_only_anchored_sentences=0,
+        poi_and_risk_anchored_sentences=0,
+        conforming=False,
     )
     assert r.risk_anchoring_share == 0.0
 
@@ -123,7 +123,7 @@ def test_other_arms_block_not_conforming() -> None:
         poi_names=["Banca X"],
         risk_models=models,
     )
-    assert r is not None and r.conforme is False
+    assert r is not None and r.conforming is False
 
 
 def test_ablated_arm_measured_on_its_own_block() -> None:
@@ -136,11 +136,11 @@ def test_ablated_arm_measured_on_its_own_block() -> None:
         risk_models=models,
     )
     assert r == RiskAnchoring(
-        frasi_misurate=2,
-        frasi_ancorate_rischio=1,
-        frasi_ancorate_solo_poi=1,
-        frasi_ancorate_poi_e_rischio=0,
-        conforme=True,
+        measured_sentences=2,
+        risk_anchored_sentences=1,
+        poi_only_anchored_sentences=1,
+        poi_and_risk_anchored_sentences=0,
+        conforming=True,
     )
 
 
@@ -149,11 +149,11 @@ def test_sentence_with_poi_and_risk_counts_in_both_items() -> None:
     # with the point and the risk is anchored by the risk and counts here too.
     r = _calc(_onto("Alla Banca X c'e' rischio di rapina in banca. Rapina in banca."))
     assert r == RiskAnchoring(
-        frasi_misurate=2,
-        frasi_ancorate_rischio=2,
-        frasi_ancorate_solo_poi=0,
-        frasi_ancorate_poi_e_rischio=1,
-        conforme=True,
+        measured_sentences=2,
+        risk_anchored_sentences=2,
+        poi_only_anchored_sentences=0,
+        poi_and_risk_anchored_sentences=1,
+        conforming=True,
     )
 
 
@@ -179,13 +179,13 @@ def test_header_present_but_empty_block_not_conforming() -> None:
         "Rischi dal contesto [CONTESTO]\nRapina in banca alla Banca X."
     )
     assert r is not None
-    assert r == RiskAnchoring(0, 0, 0, 0, conforme=False)
+    assert r == RiskAnchoring(0, 0, 0, 0, conforming=False)
 
 
 _grade = metrics._grade  # pyright: ignore[reportPrivateUsage]
 
 
-def _response(narrativa: str) -> AnalyzeResponse:
+def _response(narrative: str) -> AnalyzeResponse:
     poi = [
         PoiOut(
             id="1",
@@ -212,7 +212,7 @@ def _response(narrativa: str) -> AnalyzeResponse:
         poi=poi,
         # As in production: one entry per POI, even without risks.
         risk_models=[*_models(), RiskModel(poi_id="2", poi="Bar Y", risks=[])],
-        narrative=narrativa,
+        narrative=narrative,
         confidence_summary=ConfidenceSummary(verificato=1),
         llm_used="claude-x",
         latency_ms=10,
@@ -250,11 +250,11 @@ def test_poi_plus_poi_and_risk_matches_m1(body: str) -> None:
         risk_models=resp.risk_models,
     )
     assert graded is not None and r is not None
-    if r.conforme:
+    if r.conforming:
         assert (
-            r.frasi_ancorate_poi_e_rischio + r.frasi_ancorate_solo_poi,
-            r.frasi_misurate,
+            r.poi_and_risk_anchored_sentences + r.poi_only_anchored_sentences,
+            r.measured_sentences,
         ) == graded
     else:
         # Not conforming: M1 gives (0, 1), here zero sentences and anchoring 0.0.
-        assert graded == (0, 1) and r.frasi_misurate == 0
+        assert graded == (0, 1) and r.measured_sentences == 0

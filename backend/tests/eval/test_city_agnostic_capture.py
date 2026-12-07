@@ -54,11 +54,11 @@ def _poi() -> Poi:
         "lon": 12.0,
         "osm_tags": "amenity=bank",
         "ontology_class": "Bank",
-        "citta": "Roma",
+        "city": "Roma",
     }
 
 
-def _fake_boundary(citta: str) -> CityBoundary:
+def _fake_boundary(city: str) -> CityBoundary:
     return _BOUNDARY
 
 
@@ -91,8 +91,8 @@ class _FakeGeolocator:
 
 def _capture(pois: list[Poi] | None = None) -> ca.CityCapture:
     return ca.CityCapture(
-        citta="Roma",
-        zona="Colosseo",
+        city="Roma",
+        zone="Colosseo",
         lat=41.89,
         lon=12.49,
         bbox=(41.0, 12.0, 41.5, 12.5),
@@ -113,7 +113,7 @@ def test_capture_path_under_snapshots(tmp_path: Path) -> None:
 
 def test_save_and_load_outcome_roundtrip(tmp_path: Path) -> None:
     outcome = ca.CaptureOutcome(
-        status="ok", citta="Roma", zona="Colosseo", capture=_capture()
+        status="ok", city="Roma", zone="Colosseo", capture=_capture()
     )
     path = ca.capture_path(tmp_path, "Roma")
     ca.save_outcome(path, outcome)
@@ -137,7 +137,7 @@ def test_save_outcome_writes_lf_line_endings(
 
     monkeypatch.setattr(Path, "write_text", _spy)
     outcome = ca.CaptureOutcome(
-        status="ok", citta="Roma", zona="Colosseo", capture=_capture()
+        status="ok", city="Roma", zone="Colosseo", capture=_capture()
     )
     path = ca.capture_path(tmp_path, "Roma")
     ca.save_outcome(path, outcome)
@@ -148,18 +148,18 @@ def test_save_outcome_writes_lf_line_endings(
 async def test_capture_city_times_and_fetches_boundary(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def _fake_geocode(zona: str, citta: str) -> dict[str, object]:
+    def _fake_geocode(zone: str, city: str) -> dict[str, object]:
         return {"lat": 41.89, "lon": 12.49, "bbox": Bbox(41.0, 12.0, 41.5, 12.5)}
 
     monkeypatch.setattr(ca, "geocode_zone", _fake_geocode)
 
-    async def _fake_source(bbox: Bbox, citta: str) -> list[Poi]:
+    async def _fake_source(bbox: Bbox, city: str) -> list[Poi]:
         return [_poi()]
 
     capture = await ca.capture_city(
         "Roma", "Colosseo", poi_source=_fake_source, boundary_source=_fake_boundary
     )
-    assert capture.citta == "Roma"
+    assert capture.city == "Roma"
     assert capture.bbox == (41.0, 12.0, 41.5, 12.5)
     assert capture.pois == [_poi()]
     assert capture.switch_ms >= 0
@@ -277,14 +277,14 @@ def test_fetch_city_boundary_raises_zone_not_found_for_non_polygon_geometry(
 async def test_capture_roster_isolates_failures(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def _fake_geocode(zona: str, citta: str) -> dict[str, object]:
-        if citta == "Napoli":
+    def _fake_geocode(zone: str, city: str) -> dict[str, object]:
+        if city == "Napoli":
             raise ZoneNotFoundError("zona non trovata")
         return {"lat": 41.0, "lon": 12.0, "bbox": Bbox(41.0, 12.0, 41.5, 12.5)}
 
     monkeypatch.setattr(ca, "geocode_zone", _fake_geocode)
 
-    async def _fake_source(bbox: Bbox, citta: str) -> list[Poi]:
+    async def _fake_source(bbox: Bbox, city: str) -> list[Poi]:
         return [_poi()]
 
     roster = (ca.RosterCity("Roma", "Colosseo"), ca.RosterCity("Napoli", "Garibaldi"))
@@ -306,14 +306,14 @@ async def test_capture_roster_continues_after_failure_precedes_success(
 ) -> None:
     """M3: a city that fails must not make the following one disappear."""
 
-    def _fake_geocode(zona: str, citta: str) -> dict[str, object]:
-        if citta == "Napoli":
+    def _fake_geocode(zone: str, city: str) -> dict[str, object]:
+        if city == "Napoli":
             raise ZoneNotFoundError("zona non trovata")
         return {"lat": 41.0, "lon": 12.0, "bbox": Bbox(41.0, 12.0, 41.5, 12.5)}
 
     monkeypatch.setattr(ca, "geocode_zone", _fake_geocode)
 
-    async def _fake_source(bbox: Bbox, citta: str) -> list[Poi]:
+    async def _fake_source(bbox: Bbox, city: str) -> list[Poi]:
         return [_poi()]
 
     roster = (ca.RosterCity("Napoli", "Garibaldi"), ca.RosterCity("Roma", "Colosseo"))
@@ -346,12 +346,12 @@ def test_boundary_geolocator_wires_user_agent_into_header() -> None:
 async def test_capture_roster_isolates_overpass_failure(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def _fake_geocode(zona: str, citta: str) -> dict[str, object]:
+    def _fake_geocode(zone: str, city: str) -> dict[str, object]:
         return {"lat": 41.0, "lon": 12.0, "bbox": Bbox(41.0, 12.0, 41.5, 12.5)}
 
     monkeypatch.setattr(ca, "geocode_zone", _fake_geocode)
 
-    async def _boom(bbox: Bbox, citta: str) -> list[Poi]:
+    async def _boom(bbox: Bbox, city: str) -> list[Poi]:
         raise OverpassError("overpass giù")
 
     await ca.capture_roster(
@@ -374,47 +374,47 @@ def _fixed_clock() -> datetime:
 
 def test_outcome_roundtrip_preserves_provenance(tmp_path: Path) -> None:
     prov = ca.OutcomeProvenance(
-        catturato_il=_INSTANT.isoformat(),
-        configurazione_canonica=dict(current_canonical_config()),
+        captured_at=_INSTANT.isoformat(),
+        canonical_config=dict(current_canonical_config()),
     )
     outcome = ca.CaptureOutcome(
         status="ok",
-        citta="Roma",
-        zona="Colosseo",
+        city="Roma",
+        zone="Colosseo",
         capture=_capture(),
-        provenienza=prov,
+        provenance=prov,
     )
     path = ca.capture_path(tmp_path, "Roma")
     ca.save_outcome(path, outcome)
     loaded = ca.load_outcome(path)
     assert loaded == outcome
-    assert loaded.provenienza is not None
-    assert loaded.provenienza.catturato_il == "2026-10-21T09:30:00+00:00"
+    assert loaded.provenance is not None
+    assert loaded.provenance.captured_at == "2026-10-21T09:30:00+00:00"
 
 
 def test_old_outcome_without_provenance_loads_as_none(tmp_path: Path) -> None:
     outcome = ca.CaptureOutcome(
-        status="failed", citta="Roma", zona="Colosseo", error_type="X", error="e"
+        status="failed", city="Roma", zone="Colosseo", error_type="X", error="e"
     )
     path = ca.capture_path(tmp_path, "Roma")
     ca.save_outcome(path, outcome)
     data = json.loads(path.read_text(encoding="utf-8"))
-    data.pop("provenienza")
+    data.pop("provenance")
     path.write_text(json.dumps(data), encoding="utf-8")
-    assert ca.load_outcome(path).provenienza is None
+    assert ca.load_outcome(path).provenance is None
 
 
 async def test_capture_roster_writes_provenance_on_ok_and_failed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def _fake_geocode(zona: str, citta: str) -> dict[str, object]:
-        if citta == "Napoli":
+    def _fake_geocode(zone: str, city: str) -> dict[str, object]:
+        if city == "Napoli":
             raise ZoneNotFoundError("zona non trovata")
         return {"lat": 41.0, "lon": 12.0, "bbox": Bbox(41.0, 12.0, 41.5, 12.5)}
 
     monkeypatch.setattr(ca, "geocode_zone", _fake_geocode)
 
-    async def _fake_source(bbox: Bbox, citta: str) -> list[Poi]:
+    async def _fake_source(bbox: Bbox, city: str) -> list[Poi]:
         return [_poi()]
 
     roster = (ca.RosterCity("Roma", "Colosseo"), ca.RosterCity("Napoli", "Garibaldi"))
@@ -426,13 +426,13 @@ async def test_capture_roster_writes_provenance_on_ok_and_failed(
         clock=_fixed_clock,
     )
 
-    for citta, status in (("Roma", "ok"), ("Napoli", "failed")):
-        outcome = ca.load_outcome(ca.capture_path(tmp_path, citta))
+    for city, status in (("Roma", "ok"), ("Napoli", "failed")):
+        outcome = ca.load_outcome(ca.capture_path(tmp_path, city))
         assert outcome.status == status
-        assert outcome.provenienza is not None
-        assert outcome.provenienza.catturato_il == _INSTANT.isoformat()
-        assert outcome.provenienza.configurazione_canonica == current_canonical_config()
-        assert "taglio_osm" not in ca.OutcomeProvenance.model_fields
+        assert outcome.provenance is not None
+        assert outcome.provenance.captured_at == _INSTANT.isoformat()
+        assert outcome.provenance.canonical_config == current_canonical_config()
+        assert "osm_cut" not in ca.OutcomeProvenance.model_fields
 
 
 @pytest.mark.integration
@@ -468,7 +468,7 @@ async def test_capture_city_live_source_stays_fail_fast_on_a_single_endpoint(
     monkeypatch.setenv("OVERPASS_FALLBACK_URLS", json.dumps([mirror]))
     get_settings.cache_clear()
 
-    def _fake_geocode(zona: str, citta: str) -> dict[str, object]:
+    def _fake_geocode(zone: str, city: str) -> dict[str, object]:
         return {"lat": 41.89, "lon": 12.49, "bbox": Bbox(41.0, 12.0, 41.5, 12.5)}
 
     monkeypatch.setattr(ca, "geocode_zone", _fake_geocode)

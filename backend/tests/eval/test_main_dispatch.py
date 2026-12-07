@@ -33,7 +33,7 @@ def _write_config(tmp_path: Path, *, mode: Mode) -> Path:
         name="exp",
         mode=mode,
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     path = tmp_path / "cfg.json"
     path.write_text(cfg.model_dump_json(), encoding="utf-8")
@@ -305,7 +305,7 @@ def test_main_city_agnostic_report_routes_to_build_report(
     ) -> tuple[Path, Path, Path]:
         calls.append((results_dir, graph, ontology_hash))
         (results_dir / "records.json").write_text(
-            json.dumps({"summary": {"avvisi": []}}), encoding="utf-8"
+            json.dumps({"summary": {"warnings": []}}), encoding="utf-8"
         )
         return (
             results_dir / "records.json",
@@ -351,7 +351,7 @@ def test_main_city_agnostic_report_prints_warnings_on_stderr(
     ) -> tuple[Path, Path, Path]:
         records = results_dir / "records.json"
         records.write_text(
-            json.dumps({"summary": {"avvisi": warnings}, "records": []}),
+            json.dumps({"summary": {"warnings": warnings}, "records": []}),
             encoding="utf-8",
         )
         return (records, results_dir / "report.csv", results_dir / "report.md")

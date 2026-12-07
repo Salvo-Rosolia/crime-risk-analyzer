@@ -69,7 +69,7 @@ def _poi_at(poi_id: str, lat: float, lon: float, ontology_class: str = "Bank") -
         lon=lon,
         osm_tags="amenity=bank",
         ontology_class=ontology_class,
-        citta="Roma",
+        city="Roma",
     )
 
 
@@ -303,7 +303,7 @@ async def test_fetch_pois_maps_contract_fields() -> None:
         "lon": pytest.approx(12.4922),
         "osm_tags": "amenity=bank",
         "ontology_class": "Bank",
-        "citta": "Roma",
+        "city": "Roma",
     }
 
 
@@ -876,7 +876,7 @@ async def test_relation_becomes_poi_with_typed_id_and_coordinates_from_center() 
             "lon": pytest.approx(9.1916105),
             "osm_tags": "amenity=place_of_worship",
             "ontology_class": "Place_of_worship",
-            "citta": "Milano",
+            "city": "Milano",
         }
     ]
 
@@ -1793,7 +1793,7 @@ async def test_capture_does_not_write_a_snapshot_from_a_truncated_response(
         )
 
     path = tmp_path / "snap.json"
-    source = capturing_source(path, inner=inner, zona="Colosseo")
+    source = capturing_source(path, inner=inner, zone="Colosseo")
 
     with pytest.raises(OverpassError, match="incomplete response"):
         await source(_BBOX, "Roma")

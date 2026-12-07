@@ -138,8 +138,8 @@ def test_data_item_label_with_dangerous_text_reports_the_line() -> None:
 
 def test_place_name_in_boundaries_with_dangerous_text() -> None:
     bad = json.loads(json.dumps(BOUNDARIES))
-    bad["features"][0]["properties"]["nome"] = "Comune <script>"
-    bad["features"][0]["properties"]["nome_breve"] = "x" * 500
+    bad["features"][0]["properties"]["name"] = "Comune <script>"
+    bad["features"][0]["properties"]["short_name"] = "x" * 500
     report = _report(with_fields(boundaries=boundaries_json(bad)))
     assert _codes(report.errors) == ["text_not_allowed"] * 2
     assert {p.file for p in report.errors} == {"boundaries"}

@@ -107,17 +107,17 @@ def variance_markdown(
     shows the range ``K={k}..{k_hi}`` instead of the single maximum ``K``.
     """
     std_a: dict[tuple[str, str], ZoneVariance] = {
-        (v.citta, v.zona): v for v in folded_a.variances
+        (v.city, v.zone): v for v in folded_a.variances
     }
     std_b: dict[tuple[str, str], ZoneVariance] = {
-        (v.citta, v.zona): v for v in folded_b.variances
+        (v.city, v.zone): v for v in folded_b.variances
     }
     metrics = ("grounding", "hallucination", "latency_ms", "cost_usd")
     n_col_a = f"n_{comparison.label_a}"
     n_col_b = f"n_{comparison.label_b}"
     nfb_col_a = f"n_fallback_{comparison.label_a}"
     nfb_col_b = f"n_fallback_{comparison.label_b}"
-    cols = ["citta", "zona"]
+    cols = ["city", "zone"]
     for m in metrics:
         cols.extend([f"{m}_{comparison.label_a}", f"{m}_{comparison.label_b}"])
     cols.extend([n_col_a, n_col_b, nfb_col_a, nfb_col_b])
@@ -133,8 +133,8 @@ def variance_markdown(
         "| " + " | ".join("---" for _ in cols) + " |",
     ]
     for z in comparison.zones:
-        key = (z.citta, z.zona)
-        cells = [z.citta, z.zona]
+        key = (z.city, z.zone)
+        cells = [z.city, z.zone]
         va = std_a[key]
         vb = std_b[key]
         for m in metrics:

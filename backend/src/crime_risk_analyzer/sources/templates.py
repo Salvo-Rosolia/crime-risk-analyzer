@@ -6,7 +6,7 @@ templates are consistent with each other and with the ontology template, so the
 four of them together pass the sources check with the default (TERMINUS)
 vocabulary. CSV: ``;`` as separator and UTF-8 with BOM, so that Italian Excel
 opens the columns separated (the reader accepts both ``,`` and ``;`` and ignores
-the BOM); in the ``tasso`` column the decimal comma is accepted in ``;`` files.
+the BOM); in the ``rate`` column the decimal comma is accepted in ``;`` files.
 The ontology template is Turtle, UTF-8 without BOM.
 """
 
@@ -62,8 +62,8 @@ _MODELS: dict[CsvTemplateName, tuple[tuple[str, ...], tuple[tuple[str, ...], ...
     "hazard_table": (
         (*HAZARD_COLUMNS, *HAZARD_OPTIONAL_COLUMNS),
         (
-            ("Bank_robbery", "THEFT", "piu_larga", "no", ""),
-            ("Vandalism", "", "", "si", "Nessuna voce adeguata"),
+            ("Bank_robbery", "THEFT", "broader", "no", ""),
+            ("Vandalism", "", "", "yes", "Nessuna voce adeguata"),
         ),
     ),
 }

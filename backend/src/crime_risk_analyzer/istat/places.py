@@ -33,11 +33,11 @@ def place_of(lat: float, lon: float, *, data: IstatData | None = None) -> Place 
     if source is None:
         return None
     for place_type in _PRIORITY:
-        for place in source.luoghi:
+        for place in source.places:
             if (
-                place.tipo == place_type
+                place.type == place_type
                 and _in_bbox(place, lat, lon)
-                and point_in_multipolygon((lon, lat), place.confine)
+                and point_in_multipolygon((lon, lat), place.boundary)
             ):
                 return place
     return None

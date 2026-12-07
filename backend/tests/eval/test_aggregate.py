@@ -21,8 +21,8 @@ def _rec(
     return RunRecord(
         run_id=run_id,
         experiment=experiment,
-        citta="Roma",
-        zona="Centro",
+        city="Roma",
+        zone="Centro",
         mode="analyze",
         model_id="claude-sonnet-4-6",
         status=status,
@@ -33,7 +33,7 @@ def _rec(
             cost_usd=0.003,
             quality_vacuous=quality_vacuous,
         ),
-        narrativa="x",
+        narrative="x",
         n_poi=2,
         provenance=Provenance(
             code_commit="a",
@@ -60,7 +60,7 @@ def test_to_csv_has_header_and_row() -> None:
     csv = to_csv([_rec("r1", "exp")])
     lines = csv.strip().splitlines()
     expected_header = (
-        "run_id,citta,zona,mode,model_id,status,"
+        "run_id,city,zone,mode,model_id,status,"
         "grounding,hallucination,quality_vacuous,latency_ms,cost_usd"
     )
     assert lines[0] == expected_header

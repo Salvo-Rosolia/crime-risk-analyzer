@@ -18,15 +18,15 @@ def test_run_record_roundtrip() -> None:
     rec = RunRecord(
         run_id="exp__roma__centro__analyze__claude",
         experiment="exp",
-        citta="Roma",
-        zona="Centro",
+        city="Roma",
+        zone="Centro",
         mode="analyze",
         model_id="claude-sonnet-4-6",
         status=RunStatus.OK,
         metrics=Metrics(
             grounding=1.0, hallucination=0.0, latency_ms=120, cost_usd=0.003
         ),
-        narrativa="Analisi.",
+        narrative="Analisi.",
         n_poi=3,
         provenance=Provenance(
             code_commit="abc123",
@@ -56,9 +56,9 @@ def test_experiment_config() -> None:
         name="ablation",
         mode="baseline",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
-    assert cfg.cases[0].zona == "Centro"
+    assert cfg.cases[0].zone == "Centro"
 
 
 def test_experiment_config_rejects_wrong_case_mode() -> None:
@@ -69,7 +69,7 @@ def test_experiment_config_rejects_wrong_case_mode() -> None:
             name="ablation",
             mode="Baseline",  # pyright: ignore[reportArgumentType]
             model="claude",
-            cases=[RunCase(citta="Roma", zona="Centro")],
+            cases=[RunCase(city="Roma", zone="Centro")],
         )
 
 
@@ -81,7 +81,7 @@ def test_experiment_config_rejects_wrong_case_model() -> None:
             name="ablation",
             mode="baseline",
             model="Claude",  # pyright: ignore[reportArgumentType]
-            cases=[RunCase(citta="Roma", zona="Centro")],
+            cases=[RunCase(city="Roma", zone="Centro")],
         )
 
 
@@ -92,7 +92,7 @@ def test_experiment_config_rejects_unknown_mode() -> None:
             name="ablation",
             mode="dry-run",  # pyright: ignore[reportArgumentType]
             model="claude",
-            cases=[RunCase(citta="Roma", zona="Centro")],
+            cases=[RunCase(city="Roma", zone="Centro")],
         )
 
 
@@ -107,7 +107,7 @@ def test_experiment_config_accepts_the_no_ontology_arm() -> None:
         name="ablation-no-ontology-groq",
         mode="no_ontology_prompt",
         model="groq",
-        cases=[RunCase(citta="Roma", zona="Colosseo")],
+        cases=[RunCase(city="Roma", zone="Colosseo")],
     )
     assert cfg.mode == "no_ontology_prompt"
 
@@ -124,15 +124,15 @@ def test_no_ontology_arm_rejects_the_grouped_context_format() -> None:
             name="ablation-no-ontology-groq",
             mode="no_ontology_prompt",
             model="groq",
-            cases=[RunCase(citta="Roma", zona="Colosseo")],
-            context_format="per_classe",
+            cases=[RunCase(city="Roma", zone="Colosseo")],
+            context_format="per_class",
         )
 
 
 def test_experiment_config_defaults_to_the_historical_context_format() -> None:
     """#273: the variant is opt-in, so no existing experiment moves."""
     cfg = ExperimentConfig(
-        name="exp", mode="analyze", model="groq", cases=[RunCase(citta="R", zona="C")]
+        name="exp", mode="analyze", model="groq", cases=[RunCase(city="R", zone="C")]
     )
     assert cfg.context_format == "per_poi"
 
@@ -178,23 +178,23 @@ def test_provenance_records_the_grouped_format() -> None:
         temperature=0.0,
         seed=0,
         experiment="exp",
-        context_format="per_classe",
+        context_format="per_class",
     )
-    assert prov.context_format == "per_classe"
-    assert "per_classe" in prov.model_dump_json()
+    assert prov.context_format == "per_class"
+    assert "per_class" in prov.model_dump_json()
 
 
 def test_run_record_carries_risk_models() -> None:
     rec = RunRecord(
         run_id="r",
         experiment="exp",
-        citta="Roma",
-        zona="Centro",
+        city="Roma",
+        zone="Centro",
         mode="analyze",
         model_id="claude-sonnet-4-6",
         status=RunStatus.OK,
         metrics=Metrics(grounding=1.0, hallucination=0.0, latency_ms=1, cost_usd=0.0),
-        narrativa="x",
+        narrative="x",
         n_poi=1,
         risk_models=[RiskModel(poi_id="node/1", poi="Banca A", risks=[])],
         provenance=Provenance(
@@ -215,13 +215,13 @@ def test_run_record_risk_models_defaults_to_empty_list() -> None:
     rec = RunRecord(
         run_id="r",
         experiment="exp",
-        citta="Roma",
-        zona="Centro",
+        city="Roma",
+        zone="Centro",
         mode="analyze",
         model_id="m",
         status=RunStatus.ERROR,
         metrics=Metrics(grounding=0.0, hallucination=0.0, latency_ms=0, cost_usd=0.0),
-        narrativa="",
+        narrative="",
         n_poi=0,
         provenance=Provenance(
             code_commit="a",
@@ -259,4 +259,4 @@ def test_istat_off_by_default_and_old_records_valid() -> None:
         "experiment": "e",
     }
     prov = Provenance.model_validate(old)
-    assert (prov.istat, prov.istat_versione_dati) == (False, None)
+    assert (prov.istat, prov.istat_data_version) == (False, None)

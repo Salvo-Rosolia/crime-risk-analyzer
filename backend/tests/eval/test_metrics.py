@@ -34,7 +34,7 @@ from tests.istat._factories import BANK_ROBBERIES, istat_poi, make_row
 
 
 def _resp(
-    narrativa: str,
+    narrative: str,
     *,
     with_citation: bool = True,
     tokens: tuple[int, int] = (10, 20),
@@ -68,7 +68,7 @@ def _resp(
                 ],
             )
         ],
-        narrative=narrativa,
+        narrative=narrative,
         confidence_summary=ConfidenceSummary(verificato=1),
         llm_used="claude-sonnet-4-6",
         latency_ms=120,
@@ -123,7 +123,7 @@ def test_compute_metrics_saves_the_m1_version() -> None:
     # #408: the version goes out in the record, so a comparison sees whether two runs
     # were graded with the same semantics.
     r = _resp(_narrative("Banca A presenta rischio rapina."))
-    assert compute_metrics(r).versione == METRICS_VERSION
+    assert compute_metrics(r).version == METRICS_VERSION
 
 
 def test_grounding_full_when_ontology_sentence_backed() -> None:
@@ -276,11 +276,11 @@ def test_no_anchors_is_vacuous_nothing_to_cite() -> None:
 
 
 def test_hazards_cited_in_returns_the_lowercased_measured_block() -> None:
-    narrativa = (
+    narrative = (
         "Overview.\n\n[ONTOLOGIA]\nLa zona presenta Rapina al viaggiatore "
         "vicino alla stazione."
     )
-    block = hazards_cited_in(narrativa, "analyze")
+    block = hazards_cited_in(narrative, "analyze")
     assert "rapina al viaggiatore" in block
     assert "attacco informatico" not in block
 
@@ -472,7 +472,7 @@ def _resp_istat(raw: str, *, poi: str = "Banca A") -> AnalyzeResponse:
         context_without_istat="ZONA: Colosseo",
         rows=_ISTAT_BLOCK.rows,
     )
-    resp = _resp(outcome.testo_filtrato)
+    resp = _resp(outcome.filtered_text)
     return resp.model_copy(
         update={
             "raw_narrative": raw,
@@ -717,7 +717,7 @@ def test_m1_istat_prose_on_the_label_row_passes_the_place() -> None:
 
 
 def test_m1_istat_prose_on_the_label_row_is_never_excluded() -> None:
-    """#369, C2: contract of ``frasi_istat_m1``. The prose on the label row
+    """#369, C2: contract of ``istat_m1_sentences``. The prose on the label row
     passes the place but is not an M1 sentence: it does not appear among the check's
     intervals nor among the excluded sentences, even when it speaks of the datum."""
     prose = "Secondo l'ISTAT nel Comune di Roma i furti sono in calo"
@@ -728,7 +728,7 @@ def test_m1_istat_prose_on_the_label_row_is_never_excluded() -> None:
     resp = _resp_istat(raw)
     assert resp.istat_check is not None
     block_start = raw.index("\n", raw.index("[ONTOLOGIA]")) + 1
-    intervals = resp.istat_check.frasi_istat_m1
+    intervals = resp.istat_check.istat_m1_sentences
     assert intervals and all(a >= block_start for a, _ in intervals)
     excluded = m1_excluded_sentences(resp)
     assert excluded is not None
@@ -801,7 +801,7 @@ def _m1_and_istat_sentences(
 ) -> tuple[list[tuple[int, int]], tuple[tuple[int, int], ...]]:
     resp = _resp_istat(raw)
     assert resp.istat_check is not None
-    return _measured_spans(raw, "analyze"), resp.istat_check.frasi_istat_m1
+    return _measured_spans(raw, "analyze"), resp.istat_check.istat_m1_sentences
 
 
 @pytest.mark.parametrize("raw", _ALL_ISTAT)
@@ -829,13 +829,13 @@ def _record_istat(resp: AnalyzeResponse) -> RunRecord:
         config=ExperimentConfig(
             name="istat", mode="analyze", model="groq", cases=[], istat=True
         ),
-        case=RunCase(citta="Roma", zona="Colosseo"),
+        case=RunCase(city="Roma", zone="Colosseo"),
         model_id="m",
         resp=resp,
         code_commit="a",
         ontology_hash="b",
-        snapshot_catturato_il=None,
-        snapshot_configurazione_canonica=None,
+        snapshot_captured_at=None,
+        snapshot_canonical_config=None,
     )
 
 
@@ -860,10 +860,10 @@ def test_anchoring_from_istat_record_splits_the_m1_sentences(raw: str) -> None:
     graded = metrics._grade(resp, "analyze")  # pyright: ignore[reportPrivateUsage]
     r = _anchoring_from_record(resp)
     assert graded is not None and r is not None
-    if r.frasi_misurate:
+    if r.measured_sentences:
         assert (
-            r.frasi_ancorate_rischio + r.frasi_ancorate_solo_poi,
-            r.frasi_misurate,
+            r.risk_anchored_sentences + r.poi_only_anchored_sentences,
+            r.measured_sentences,
         ) == graded
     else:
         # Without block, or with the block made only of excluded ISTAT sentences: M1
@@ -880,15 +880,16 @@ def test_anchoring_from_record_without_excluded_sentences_measures_the_raw_text(
     the raw text, not the displayed narrative."""
     resp = _resp_istat(_narrative(f"{_ANCHORED} Si stimano 999 episodi l'anno."))
     record = _record_istat(resp)
-    assert record.frasi_escluse_m1 == []
-    assert record.narrativa != record.narrativa_grezza
+    assert record.m1_excluded_sentences == []
+    assert record.narrative != record.raw_narrative
     graded = metrics._grade(resp, "analyze")  # pyright: ignore[reportPrivateUsage]
     r = _anchoring_from_record(resp)
     assert r is not None
-    assert (r.frasi_ancorate_rischio + r.frasi_ancorate_solo_poi, r.frasi_misurate) == (
-        graded
-    )
-    assert r.frasi_misurate == 2
+    assert (
+        r.risk_anchored_sentences + r.poi_only_anchored_sentences,
+        r.measured_sentences,
+    ) == (graded)
+    assert r.measured_sentences == 2
 
 
 def test_block_of_only_excluded_istat_sentences_is_conforming() -> None:
@@ -897,7 +898,7 @@ def test_block_of_only_excluded_istat_sentences_is_conforming() -> None:
     r = _anchoring_from_record(
         _resp_istat(_narrative(f"{_ISTAT} Il tasso dei furti e' piu' alto."))
     )
-    assert r == RiskAnchoring(0, 0, 0, 0, conforme=True)
+    assert r == RiskAnchoring(0, 0, 0, 0, conforming=True)
 
 
 def test_anchoring_with_excluded_sentences_removes_one_sentence_per_item() -> None:
@@ -909,7 +910,7 @@ def test_anchoring_with_excluded_sentences_removes_one_sentence_per_item() -> No
         risk_models=[],
         excluded_sentences=[_NOT_ANCHORED.rstrip(".")],
     )
-    assert r == RiskAnchoring(2, 0, 1, 0, conforme=True)
+    assert r == RiskAnchoring(2, 0, 1, 0, conforming=True)
 
 
 def test_anchoring_excluded_sentence_absent_from_the_block_raises() -> None:

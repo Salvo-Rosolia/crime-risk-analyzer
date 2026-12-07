@@ -41,10 +41,10 @@ m:Rapina a owl:Class ; rdfs:label "Rapina"@it, "Robbery"@en .
 m:Furto a owl:Class ; rdfs:label "Furto"@it, "Theft"@en .
 """
 
-OSM_CSV = "osm_tag,classe\namenity=bank,Banca\namenity=hospital,Ospedale\n"
+OSM_CSV = "osm_tag,class\namenity=bank,Banca\namenity=hospital,Ospedale\n"
 
 DATA_CSV = (
-    "luogo,voce,voce_etichetta,anno,delitti,tasso,tasso_sotto_soglia\n"
+    "place,item,item_label,year,offences,rate,rate_below_threshold\n"
     "IT,TOT,totale,2024,2000000,3400.0,no\n"
     "IT,TOT,totale,2014,2100000,3500.0,no\n"
     "IT,ROB,rapine,2024,30000,50.0,no\n"
@@ -60,9 +60,9 @@ DATA_CSV = (
 )
 
 HAZARD_CSV = (
-    "hazard,voce,corrispondenza,serie_non_confrontabile,nota\n"
-    "Rapina,ROB,esatta,no,\n"
-    "Furto,THEFT,piu_larga,si,Serie interrotta nel 2016\n"
+    "hazard,item,match_kind,non_comparable_series,note\n"
+    "Rapina,ROB,exact,no,\n"
+    "Furto,THEFT,broader,yes,Serie interrotta nel 2016\n"
 )
 
 BOUNDARIES = {
@@ -71,10 +71,10 @@ BOUNDARIES = {
         {
             "type": "Feature",
             "properties": {
-                "codice": "001",
-                "tipo": "comune",
-                "nome": "Comune di Esempio",
-                "nome_breve": "Esempio",
+                "code": "001",
+                "type": "municipality",
+                "name": "Comune di Esempio",
+                "short_name": "Esempio",
             },
             "geometry": {
                 "type": "Polygon",

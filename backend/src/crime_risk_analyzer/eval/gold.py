@@ -9,7 +9,7 @@ manually whether the cited source holds up, obtaining two proportions -- precisi
 of the filter and residual hallucinations (N~30-40) -- instead of a correlation.
 
 The gold is NOT produced here: the author fills in by hand the columns
-``fonte_verificata``/``note`` of the sheet written by :func:`write_gold_worksheet`.
+``source_verified``/``note`` of the sheet written by :func:`write_gold_worksheet`.
 This module isolates the risks to annotate (:func:`collect_kept_risks`), writes
 the sheet (:func:`write_gold_worksheet`) and, once it is filled in, computes
 the final report (:func:`build_precision_report`/:func:`write_precision_report`).
@@ -31,20 +31,20 @@ from crime_risk_analyzer.models.vocab import Confidence, Tag
 class KeptRiskRow(BaseModel):
     """A kept risk (cited in the narrative), to be checked manually.
 
-    ``fonte_verificata``/``note`` are filled in EXTERNALLY by the author:
+    ``source_verified``/``note`` are filled in EXTERNALLY by the author:
     they stay ``None``/empty until the sheet written by
     :func:`write_gold_worksheet` is re-read after being filled in.
     """
 
     run_id: str
-    citta: str
-    zona: str
+    city: str
+    zone: str
     poi: str
     hazard: str
     tag: Tag | None
     confidence: Confidence
     source: str | None
-    fonte_verificata: bool | None = Field(
+    source_verified: bool | None = Field(
         default=None, description="Compilato a mano: la fonte regge alla verifica?"
     )
     note: str = Field(default="", description="Note libere dell'annotatore.")
@@ -69,7 +69,7 @@ def collect_kept_risks(records: list[RunRecord]) -> list[KeptRiskRow]:
     for record in records:
         if record.status != RunStatus.OK:
             continue
-        block = hazards_cited_in(record.narrativa, record.mode)
+        block = hazards_cited_in(record.narrative, record.mode)
         for model in record.risk_models:
             for risk in model.risks:
                 candidates = [risk.hazard, risk.hazard_label_it, risk.hazard_label_en]
@@ -78,8 +78,8 @@ def collect_kept_risks(records: list[RunRecord]) -> list[KeptRiskRow]:
                 rows.append(
                     KeptRiskRow(
                         run_id=record.run_id,
-                        citta=record.citta,
-                        zona=record.zona,
+                        city=record.city,
+                        zone=record.zone,
                         poi=model.poi,
                         hazard=risk.hazard,
                         tag=risk.tag,
@@ -95,28 +95,28 @@ def collect_kept_risks(records: list[RunRecord]) -> list[KeptRiskRow]:
 #: SAME file that ``write_gold_worksheet`` writes -- repeating the string in the
 #: two places would leave ``gold-report`` reading a path that does not exist at the
 #: first rename.
-WORKSHEET_FILENAME = "rischi_da_annotare.csv"
+WORKSHEET_FILENAME = "risks_to_annotate.csv"
 
 _WORKSHEET_COLUMNS = [
     "run_id",
-    "citta",
-    "zona",
+    "city",
+    "zone",
     "poi",
     "hazard",
     "tag",
     "confidence",
     "source",
-    "fonte_verificata",
+    "source_verified",
     "note",
 ]
 
 
 def _worksheet_cells(row: KeptRiskRow) -> list[str]:
-    verified = "" if row.fonte_verificata is None else str(row.fonte_verificata).lower()
+    verified = "" if row.source_verified is None else str(row.source_verified).lower()
     return [
         row.run_id,
-        row.citta,
-        row.zona,
+        row.city,
+        row.zone,
         row.poi,
         row.hazard,
         row.tag or "",
@@ -130,7 +130,7 @@ def _worksheet_cells(row: KeptRiskRow) -> list[str]:
 def write_gold_worksheet(
     results_dir: Path, records: list[RunRecord], *, force: bool = False
 ) -> Path:
-    """Write ``results/gold/rischi_da_annotare.csv`` (empty judgement columns).
+    """Write ``results/gold/risks_to_annotate.csv`` (empty judgement columns).
 
     Works on ``records`` already in memory (the CLI caller loads them upstream
     with ``aggregate.load_runs``), like :func:`collect_kept_risks`, to stay
@@ -162,7 +162,7 @@ def write_gold_worksheet(
     return path
 
 
-#: Tokens accepted in the ``fonte_verificata`` column, filled in BY HAND: whoever
+#: Tokens accepted in the ``source_verified`` column, filled in BY HAND: whoever
 #: annotates writes in Italian ("vero", "sì", "x") or in English, not only the
 #: ``true``/``false`` that this module serializes. Comparison on the
 #: stripped, lowercased value.
@@ -171,11 +171,11 @@ _FALSE_TOKENS = frozenset({"false", "falso", "f", "0", "no", "n"})
 
 
 def _parse_verified_source(raw: str, *, run_id: str) -> bool | None:
-    """Interpret a hand-filled ``fonte_verificata`` cell.
+    """Interpret a hand-filled ``source_verified`` cell.
 
     Fail loudly on out-of-vocabulary values instead of collapsing them to ``False``:
     a "vero" read as false would silently inflate
-    ``allucinazioni_residue`` -- the number for which the whole mechanism exists.
+    ``residual_hallucinations`` -- the number for which the whole mechanism exists.
     Empty cell = "nobody has looked yet" (``None``), not "the source does not
     hold up".
     """
@@ -187,7 +187,7 @@ def _parse_verified_source(raw: str, *, run_id: str) -> bool | None:
     if value in _FALSE_TOKENS:
         return False
     raise ValueError(
-        f"valore fonte_verificata non riconosciuto: {value!r} (run_id={run_id!r}); "
+        f"valore source_verified non riconosciuto: {value!r} (run_id={run_id!r}); "
         f"ammessi: {sorted(_TRUE_TOKENS)} / {sorted(_FALSE_TOKENS)} / vuoto"
     )
 
@@ -197,20 +197,20 @@ def load_worksheet(path: Path) -> list[KeptRiskRow]:
     rows: list[KeptRiskRow] = []
     with path.open(encoding="utf-8", newline="") as fh:
         for record in csv.DictReader(fh):
-            fonte_verificata = _parse_verified_source(
-                record.get("fonte_verificata") or "", run_id=record["run_id"]
+            source_verified = _parse_verified_source(
+                record.get("source_verified") or "", run_id=record["run_id"]
             )
             rows.append(
                 KeptRiskRow(
                     run_id=record["run_id"],
-                    citta=record["citta"],
-                    zona=record["zona"],
+                    city=record["city"],
+                    zone=record["zone"],
                     poi=record["poi"],
                     hazard=record["hazard"],
                     tag=record["tag"] or None,  # type: ignore[arg-type]
                     confidence=record["confidence"],  # type: ignore[arg-type]
                     source=record["source"] or None,
-                    fonte_verificata=fonte_verificata,
+                    source_verified=source_verified,
                     note=record.get("note", ""),
                 )
             )
@@ -220,34 +220,34 @@ def load_worksheet(path: Path) -> list[KeptRiskRow]:
 class PrecisionReport(BaseModel):
     """Filter precision + residual hallucinations on an annotated sample."""
 
-    n_totale: int = Field(ge=0, description="Righe totali nel foglio.")
-    n_annotati: int = Field(ge=0, description="Righe con fonte_verificata compilata.")
-    precisione_filtro: float | None = Field(
-        default=None, description="% fonte_verificata=True sugli annotati."
+    n_total: int = Field(ge=0, description="Righe totali nel foglio.")
+    n_annotated: int = Field(ge=0, description="Righe con source_verified compilata.")
+    filter_precision: float | None = Field(
+        default=None, description="% source_verified=True sugli annotati."
     )
-    allucinazioni_residue: float | None = Field(
-        default=None, description="% fonte_verificata=False sugli annotati."
+    residual_hallucinations: float | None = Field(
+        default=None, description="% source_verified=False sugli annotati."
     )
 
 
 def build_precision_report(rows: list[KeptRiskRow]) -> PrecisionReport:
     """Percentages on the ANNOTATED risks only; ``None`` with zero annotations.
 
-    ``None`` (not ``0.0``) when ``n_annotati == 0``: a percentage at zero
+    ``None`` (not ``0.0``) when ``n_annotated == 0``: a percentage at zero
     would claim "no source holds up" when in reality nobody has yet
     looked -- same principle already applied to ``Metrics.quality_vacuous``
     (#240).
     """
-    annotated = [r for r in rows if r.fonte_verificata is not None]
+    annotated = [r for r in rows if r.source_verified is not None]
     n_annotated = len(annotated)
     if n_annotated == 0:
-        return PrecisionReport(n_totale=len(rows), n_annotati=0)
-    n_verified = sum(1 for r in annotated if r.fonte_verificata)
+        return PrecisionReport(n_total=len(rows), n_annotated=0)
+    n_verified = sum(1 for r in annotated if r.source_verified)
     return PrecisionReport(
-        n_totale=len(rows),
-        n_annotati=n_annotated,
-        precisione_filtro=n_verified / n_annotated,
-        allucinazioni_residue=(n_annotated - n_verified) / n_annotated,
+        n_total=len(rows),
+        n_annotated=n_annotated,
+        filter_precision=n_verified / n_annotated,
+        residual_hallucinations=(n_annotated - n_verified) / n_annotated,
     )
 
 
@@ -256,9 +256,9 @@ def _report_markdown(report: PrecisionReport) -> str:
         return "n/d" if value is None else f"{value:.1%}"
 
     return (
-        f"rischi totali: {report.n_totale} · annotati: {report.n_annotati}\n"
-        f"- precisione del filtro: {pct(report.precisione_filtro)}\n"
-        f"- allucinazioni residue: {pct(report.allucinazioni_residue)}\n"
+        f"rischi totali: {report.n_total} · annotati: {report.n_annotated}\n"
+        f"- precisione del filtro: {pct(report.filter_precision)}\n"
+        f"- allucinazioni residue: {pct(report.residual_hallucinations)}\n"
     )
 
 
@@ -266,18 +266,16 @@ def _report_csv(report: PrecisionReport) -> str:
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(
-        ["n_totale", "n_annotati", "precisione_filtro", "allucinazioni_residue"]
+        ["n_total", "n_annotated", "filter_precision", "residual_hallucinations"]
     )
     writer.writerow(
         [
-            report.n_totale,
-            report.n_annotati,
+            report.n_total,
+            report.n_annotated,
+            "" if report.filter_precision is None else f"{report.filter_precision:.4f}",
             ""
-            if report.precisione_filtro is None
-            else f"{report.precisione_filtro:.4f}",
-            ""
-            if report.allucinazioni_residue is None
-            else f"{report.allucinazioni_residue:.4f}",
+            if report.residual_hallucinations is None
+            else f"{report.residual_hallucinations:.4f}",
         ]
     )
     return buf.getvalue()

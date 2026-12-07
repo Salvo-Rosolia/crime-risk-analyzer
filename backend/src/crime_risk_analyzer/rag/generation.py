@@ -592,7 +592,7 @@ class GenerationResult(BaseModel):
         exclude=True,
         description="Esito del controllo delle cifre: solo in memoria, per l'harness.",
     )
-    istat_scelta_scarti: SelectionDiscards = Field(
+    istat_selection_discards: SelectionDiscards = Field(
         default_factory=SelectionDiscards,
         exclude=True,
         description=(
@@ -600,7 +600,7 @@ class GenerationResult(BaseModel):
             "misura."
         ),
     )
-    istat_scelta: list[IstatSelection] = Field(
+    istat_selection: list[IstatSelection] = Field(
         default_factory=list[IstatSelection],
         exclude=True,
         description=(
@@ -726,9 +726,9 @@ _BLOCK_TOKEN_MARGIN = 2
 class BuiltContext(NamedTuple):
     """Assembled user_content and what the figures check needs (#345)."""
 
-    testo: str
+    text: str
     text_without_istat: str
-    blocco_istat: IstatBlock
+    istat_block: IstatBlock
     #: The POIs that entered the prompt, in selection order (which is the order of the
     #: prompt with the ``per_poi`` format) (#349): the no-ontology arm lists the
     #: same set, not all the points. Mandatory: with an empty default a
@@ -791,7 +791,7 @@ def _truncation_note(
 #: Formats of the POI block of the ``user_content`` (#273).
 #:
 #: ``per_poi`` is the historical format and stays the DEFAULT: one block per point, with
-#: the set of hazards repeated for each POI of the same class. ``per_classe``
+#: the set of hazards repeated for each POI of the same class. ``per_class``
 #: writes that set ONCE per class, listing below the points that belong to it.
 #: It is not a cosmetic rewrite: on real zones the
 #: repetition is half of the list (20 POIs of the Colosseo = 135 hazard lines
@@ -803,7 +803,7 @@ def _truncation_note(
 #: Keeping the old one as default, the evaluation machine can measure the two
 #: prompts on the same snapshots and the choice becomes a result instead of
 #: an impression — and no number collected so far moves.
-ContextFormat = Literal["per_poi", "per_classe"]
+ContextFormat = Literal["per_poi", "per_class"]
 
 #: Explicit default: the historical format. Changing it moves the narrative and makes
 #: the collected metrics not comparable, so it must be done with the numbers in hand.
@@ -1028,7 +1028,7 @@ def _assemble_context(
     question_norm: str,
     note: str | None,
     context_format: ContextFormat = DEFAULT_CONTEXT_FORMAT,
-    blocco_istat: str = "",
+    istat_block_text: str = "",
 ) -> str:
     """Serialises the ``user_content`` for a given set of POIs.
 
@@ -1064,13 +1064,13 @@ def _assemble_context(
         )
         lines.append("  " + "; ".join(vocab))
         lines.append("")
-    if blocco_istat:
-        lines.extend(blocco_istat.split("\n"))
+    if istat_block_text:
+        lines.extend(istat_block_text.split("\n"))
         lines.append("")
     if note:
         lines.append(note)
         lines.append("")
-    if context_format == "per_classe":
+    if context_format == "per_class":
         lines.append(
             "POI RILEVANTI (raggruppati per classe TERMINUS: hazard, "
             "vulnerabilita' e citazione dipendono dalla classe, non dal punto):"
@@ -1212,7 +1212,7 @@ def build_context(
         question_norm=question_norm,
         note=note,
         context_format=context_format,
-        blocco_istat=block.text,
+        istat_block_text=block.text,
     )
     return BuiltContext(text, without_istat, block, tuple(selected))
 
@@ -1270,7 +1270,7 @@ def build_context_str(
         question=question,
         context_budget_tokens=context_budget_tokens,
         context_format=context_format,
-    ).testo
+    ).text
 
 
 def _risk_models_from_context(context_dict: dict[str, Any]) -> list[RiskModel]:
@@ -1324,7 +1324,7 @@ class ZoneRequest(NamedTuple):
     """System prompt and built context of the zone request (#345)."""
 
     system_prompt: str
-    contesto: BuiltContext
+    context: BuiltContext
 
 
 def prepare_zone_request(
@@ -1335,7 +1335,7 @@ def prepare_zone_request(
     max_tokens: int = DEFAULT_MAX_TOKENS,
     context_format: ContextFormat = DEFAULT_CONTEXT_FORMAT,
     istat: bool = False,
-    istat_scelta: bool = False,
+    istat_selection: bool = False,
 ) -> ZoneRequest:
     """Prepares the zone request without calling the model (#345, F9).
 
@@ -1353,37 +1353,37 @@ def prepare_zone_request(
     switch off would have chosen.
     """
     prompt_istat = (
-        SYSTEM_PROMPT_ISTAT_SELECTION if istat_scelta else SYSTEM_PROMPT_ISTAT
+        SYSTEM_PROMPT_ISTAT_SELECTION if istat_selection else SYSTEM_PROMPT_ISTAT
     )
     istat_requested = istat and has_istat_rows(context_dict.get("validated_risks", []))
     allowance_without_istat = (
         request_token_budget - _estimate_tokens(SYSTEM_PROMPT) - max_tokens
     )
-    contesto: BuiltContext | None = None
+    context: BuiltContext | None = None
     if istat_requested:
         allowance_with_istat = (
             request_token_budget - _estimate_tokens(prompt_istat) - max_tokens
         )
-        contesto = build_context(
+        context = build_context(
             context_dict,
             question=question,
             context_budget_tokens=allowance_with_istat,
             context_format=context_format,
             istat=True,
         )
-    if contesto is None or not contesto.blocco_istat.text:
+    if context is None or not context.istat_block.text:
         # Off, no rows, or attempt not materialised: the selection is redone
         # from scratch with the allowance and the switch of an off run, so the
         # result is byte-identical to ``istat=False``.
-        contesto = build_context(
+        context = build_context(
             context_dict,
             question=question,
             context_budget_tokens=allowance_without_istat,
             context_format=context_format,
             istat=False,
         )
-    system_prompt = prompt_istat if contesto.blocco_istat.text else SYSTEM_PROMPT
-    return ZoneRequest(system_prompt=system_prompt, contesto=contesto)
+    system_prompt = prompt_istat if context.istat_block.text else SYSTEM_PROMPT
+    return ZoneRequest(system_prompt=system_prompt, context=context)
 
 
 def prompt_poi_ids(
@@ -1391,12 +1391,12 @@ def prompt_poi_ids(
 ) -> list[str]:
     """Ids of the POIs in the order in which the zone prompt lists them (#349).
 
-    With the ``per_poi`` format it is the given order; with ``per_classe`` the prompt
+    With the ``per_poi`` format it is the given order; with ``per_class`` the prompt
     groups them by class (:func:`_group_by_class`, the same function that writes
     the prompt), so the order is that of the groups.
     """
     ordered = list(pois)
-    if context_format == "per_classe":
+    if context_format == "per_class":
         ordered = [p for g in _group_by_class(ordered).values() for p in g]
     return [str(p.get("poi_id", "")) for p in ordered]
 
@@ -1433,7 +1433,7 @@ def zone_prompt_pois(
         context_format=context_format,
         istat=istat,
     )
-    return list(request.contesto.selected_pois)
+    return list(request.context.selected_pois)
 
 
 async def generate_analysis(
@@ -1445,7 +1445,7 @@ async def generate_analysis(
     max_tokens: int = DEFAULT_MAX_TOKENS,
     context_format: ContextFormat = DEFAULT_CONTEXT_FORMAT,
     istat: bool = False,
-    istat_scelta: bool = False,
+    istat_selection: bool = False,
 ) -> GenerationResult:
     """Generates the risk analysis from the validated context.
 
@@ -1477,8 +1477,8 @@ async def generate_analysis(
     filtered text, ``raw_narrative`` the model's. Without rows, or off, the
     behaviour is the one from before.
 
-    ``istat_scelta`` (#366): the model does not write ISTAT sentences but chooses item
-    and weight per risk; the sentences are composed by the app
+    ``istat_selection`` (#366): the model does not write ISTAT sentences but chooses
+    item and weight per risk; the sentences are composed by the app
     (:mod:`~crime_risk_analyzer.istat.selection`) AFTER the check. The ISTAT check stays
     active only as a safety net on the text written by the model, not on the
     sentences composed by the app.
@@ -1494,34 +1494,34 @@ async def generate_analysis(
     :func:`prepare_zone_request`, shared with the budget measurement
     script.
     """
-    system_prompt, contesto = prepare_zone_request(
+    system_prompt, context = prepare_zone_request(
         context_dict,
         question=question,
         request_token_budget=request_token_budget,
         max_tokens=max_tokens,
         context_format=context_format,
         istat=istat,
-        istat_scelta=istat_scelta,
+        istat_selection=istat_selection,
     )
-    istat_enabled = bool(contesto.blocco_istat.text)
+    istat_enabled = bool(context.istat_block.text)
 
     start = time.perf_counter()
-    response = await llm_client.generate(system_prompt, contesto.testo)
+    response = await llm_client.generate(system_prompt, context.text)
     latency_ms = int((time.perf_counter() - start) * 1000)
 
     choices: list[IstatSelection] = []
     discards = SelectionDiscards()
     model_text = response.text
-    if istat_scelta and istat_enabled:
+    if istat_selection and istat_enabled:
         model_text, raw_choices, malformed_count = extract_selection(response.text)
         choices, discards = resolve_selection(
-            raw_choices, contesto.blocco_istat.rows, malformed=malformed_count
+            raw_choices, context.istat_block.rows, malformed=malformed_count
         )
     narrative, check = apply_check(
         model_text,
-        block=contesto.blocco_istat,
+        block=context.istat_block,
         spans=source_block_spans(model_text),
-        context=contesto.text_without_istat,
+        context=context.text_without_istat,
     )
     if choices:
         narrative = insert_sentences(
@@ -1554,13 +1554,13 @@ async def generate_analysis(
         raw_narrative=response.text,
         istat_enabled=istat_enabled,
         istat_data_version=istat_data_version() if istat_enabled else None,
-        istat_discarded_sentences=check.frasi_scartate if check else 0,
+        istat_discarded_sentences=check.discarded_sentences if check else 0,
         istat_check=check,
-        istat_scelta=choices,
-        istat_scelta_scarti=discards,
+        istat_selection=choices,
+        istat_selection_discards=discards,
         # #349: from the selection that actually built this prompt, not
         # recomputed.
         pois_in_prompt=prompt_poi_ids(
-            contesto.selected_pois, context_format=context_format
+            context.selected_pois, context_format=context_format
         ),
     )

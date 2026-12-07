@@ -42,20 +42,20 @@ def _rec(
     run_id: str,
     *,
     status: RunStatus,
-    narrativa: str,
+    narrative: str,
     risk_models: list[RiskModel],
     mode: Mode = "analyze",
 ) -> RunRecord:
     return RunRecord(
         run_id=run_id,
         experiment="exp",
-        citta="Roma",
-        zona="Centro",
+        city="Roma",
+        zone="Centro",
         mode=mode,
         model_id="m",
         status=status,
         metrics=Metrics(grounding=1.0, hallucination=0.0, latency_ms=1, cost_usd=0.0),
-        narrativa=narrativa,
+        narrative=narrative,
         n_poi=1,
         risk_models=risk_models,
         provenance=_prov(run_id),
@@ -67,7 +67,7 @@ def _cited_record(run_id: str = "r1", *, mode: Mode = "analyze") -> RunRecord:
     return _rec(
         run_id,
         status=RunStatus.OK,
-        narrativa=(
+        narrative=(
             "Overview.\n\n[ONTOLOGIA]\nRapina al viaggiatore vicino alla stazione."
         ),
         risk_models=[
@@ -93,7 +93,7 @@ def test_collect_kept_risks_keeps_only_hazards_cited_in_narrative() -> None:
     rec = _rec(
         "r1",
         status=RunStatus.OK,
-        narrativa=(
+        narrative=(
             "Overview.\n\n[ONTOLOGIA]\nRapina al viaggiatore vicino alla stazione."
         ),
         risk_models=[
@@ -123,7 +123,7 @@ def test_collect_kept_risks_keeps_only_hazards_cited_in_narrative() -> None:
     assert len(rows) == 1
     assert rows[0].hazard == "Robbery"
     assert rows[0].source == "Railway_station → havingHazard → Robbery"
-    assert rows[0].fonte_verificata is None
+    assert rows[0].source_verified is None
     assert rows[0].note == ""
 
 
@@ -131,7 +131,7 @@ def test_collect_kept_risks_skips_non_ok_status() -> None:
     rec = _rec(
         "r2",
         status=RunStatus.FALLBACK,
-        narrativa="",
+        narrative="",
         risk_models=[
             RiskModel(
                 poi_id="node/1",
@@ -148,8 +148,8 @@ def test_collect_kept_risks_skips_non_ok_status() -> None:
 def test_precision_report_none_when_nothing_annotated() -> None:
     row = KeptRiskRow(
         run_id="r",
-        citta="Roma",
-        zona="Centro",
+        city="Roma",
+        zone="Centro",
         poi="P",
         hazard="Robbery",
         tag="ONTOLOGIA",
@@ -157,73 +157,73 @@ def test_precision_report_none_when_nothing_annotated() -> None:
         source=None,
     )
     report = build_precision_report([row])
-    assert report.n_totale == 1
-    assert report.n_annotati == 0
-    assert report.precisione_filtro is None
-    assert report.allucinazioni_residue is None
+    assert report.n_total == 1
+    assert report.n_annotated == 0
+    assert report.filter_precision is None
+    assert report.residual_hallucinations is None
 
 
 def test_precision_report_all_verified() -> None:
     row = KeptRiskRow(
         run_id="r",
-        citta="Roma",
-        zona="Centro",
+        city="Roma",
+        zone="Centro",
         poi="P",
         hazard="Robbery",
         tag="ONTOLOGIA",
         confidence="verificato",
         source="x",
-        fonte_verificata=True,
+        source_verified=True,
     )
     report = build_precision_report([row])
-    assert report.precisione_filtro == 1.0
-    assert report.allucinazioni_residue == 0.0
+    assert report.filter_precision == 1.0
+    assert report.residual_hallucinations == 0.0
 
 
 def test_precision_report_all_fabricated() -> None:
     row = KeptRiskRow(
         run_id="r",
-        citta="Roma",
-        zona="Centro",
+        city="Roma",
+        zone="Centro",
         poi="P",
         hazard="Robbery",
         tag="ONTOLOGIA",
         confidence="verificato",
         source="x",
-        fonte_verificata=False,
+        source_verified=False,
     )
     report = build_precision_report([row])
-    assert report.precisione_filtro == 0.0
-    assert report.allucinazioni_residue == 1.0
+    assert report.filter_precision == 0.0
+    assert report.residual_hallucinations == 1.0
 
 
 def test_precision_report_mixed() -> None:
     verified = KeptRiskRow(
         run_id="r1",
-        citta="Roma",
-        zona="Centro",
+        city="Roma",
+        zone="Centro",
         poi="P",
         hazard="Robbery",
         tag="ONTOLOGIA",
         confidence="verificato",
         source="x",
-        fonte_verificata=True,
+        source_verified=True,
     )
     fabricated = KeptRiskRow(
         run_id="r2",
-        citta="Roma",
-        zona="Centro",
+        city="Roma",
+        zone="Centro",
         poi="P",
         hazard="Cyber_attack",
         tag="ONTOLOGIA",
         confidence="verificato",
         source="y",
-        fonte_verificata=False,
+        source_verified=False,
     )
     report = build_precision_report([verified, fabricated])
-    assert report.n_annotati == 2
-    assert report.precisione_filtro == pytest.approx(0.5)
-    assert report.allucinazioni_residue == pytest.approx(0.5)
+    assert report.n_annotated == 2
+    assert report.filter_precision == pytest.approx(0.5)
+    assert report.residual_hallucinations == pytest.approx(0.5)
 
 
 def test_write_gold_worksheet_and_reread_roundtrip(tmp_path: Path) -> None:
@@ -232,11 +232,11 @@ def test_write_gold_worksheet_and_reread_roundtrip(tmp_path: Path) -> None:
     reloaded = load_worksheet(path)
     assert len(reloaded) == 1
     assert reloaded[0].hazard == "Robbery"
-    assert reloaded[0].fonte_verificata is None
+    assert reloaded[0].source_verified is None
 
 
 def _mark_verified_source(path: Path, *, value: str) -> None:
-    """Rewrite the sheet setting ``fonte_verificata`` on the FIRST data row.
+    """Rewrite the sheet setting ``source_verified`` on the FIRST data row.
 
     Finds the column by NAME (not by fixed position): a replace on a fixed
     string like ``",,"`` would depend on the exact layout of empty columns
@@ -247,7 +247,7 @@ def _mark_verified_source(path: Path, *, value: str) -> None:
     with path.open(encoding="utf-8", newline="") as fh:
         rows = list(csv.reader(fh))
     header, data_rows = rows[0], rows[1:]
-    col = header.index("fonte_verificata")
+    col = header.index("source_verified")
     data_rows[0][col] = value
     buf = io.StringIO()
     writer = csv.writer(buf)
@@ -258,7 +258,7 @@ def _mark_verified_source(path: Path, *, value: str) -> None:
 
 def test_write_precision_report_after_manual_edit(tmp_path: Path) -> None:
     worksheet_path = write_gold_worksheet(tmp_path, [_cited_record()])
-    # Simulate the manual filling: set fonte_verificata=true on the row.
+    # Simulate the manual filling: set source_verified=true on the row.
     _mark_verified_source(worksheet_path, value="true")
     csv_path, md_path = write_precision_report(tmp_path, worksheet_path)
     assert csv_path.exists() and md_path.exists()
@@ -277,7 +277,7 @@ def test_write_precision_report_after_manual_edit(tmp_path: Path) -> None:
         "VERO",
         "v",
         "1",
-        "si",
+        "yes",
         "sì",
         "Sì",
         "s",
@@ -291,25 +291,25 @@ def test_load_worksheet_reads_truthy_tokens_as_true(tmp_path: Path, value: str) 
     """An Italian annotator writes "vero"/"x"/"sì", not only ``true``.
 
     Before, these values silently collapsed to ``False``, corrupting
-    precisely ``allucinazioni_residue`` -- the number for which the mechanism exists.
+    precisely ``residual_hallucinations`` -- the number for which the mechanism exists.
     """
     path = write_gold_worksheet(tmp_path, [_cited_record()])
     _mark_verified_source(path, value=value)
-    assert load_worksheet(path)[0].fonte_verificata is True
+    assert load_worksheet(path)[0].source_verified is True
 
 
 @pytest.mark.parametrize("value", ["false", "FALSO", "falso", "f", "0", "no", "N", "n"])
 def test_load_worksheet_reads_falsy_tokens_as_false(tmp_path: Path, value: str) -> None:
     path = write_gold_worksheet(tmp_path, [_cited_record()])
     _mark_verified_source(path, value=value)
-    assert load_worksheet(path)[0].fonte_verificata is False
+    assert load_worksheet(path)[0].source_verified is False
 
 
 def test_load_worksheet_reads_blank_as_not_annotated(tmp_path: Path) -> None:
     """Empty cell = "nobody has looked yet", not "the source does not hold up"."""
     path = write_gold_worksheet(tmp_path, [_cited_record()])
     _mark_verified_source(path, value="   ")
-    assert load_worksheet(path)[0].fonte_verificata is None
+    assert load_worksheet(path)[0].source_verified is None
 
 
 def test_load_worksheet_rejects_unrecognized_value(tmp_path: Path) -> None:
@@ -355,7 +355,7 @@ def test_write_gold_worksheet_force_overwrites(tmp_path: Path) -> None:
 
     write_gold_worksheet(tmp_path, [_cited_record()], force=True)
 
-    assert load_worksheet(path)[0].fonte_verificata is None
+    assert load_worksheet(path)[0].source_verified is None
 
 
 def test_write_gold_worksheet_overwrites_empty_file_without_force(
@@ -383,14 +383,14 @@ def test_kept_risk_row_has_no_numeric_scoring_field() -> None:
     """
     assert set(KeptRiskRow.model_fields) == {
         "run_id",
-        "citta",
-        "zona",
+        "city",
+        "zone",
         "poi",
         "hazard",
         "tag",
         "confidence",
         "source",
-        "fonte_verificata",
+        "source_verified",
         "note",
     }
 
@@ -447,7 +447,7 @@ def test_main_gold_sample_reports_an_empty_worksheet(
     not_cited = _rec(
         "r1",
         status=RunStatus.OK,
-        narrativa="Overview.\n\n[ONTOLOGIA]\nNessun rischio riconducibile.",
+        narrative="Overview.\n\n[ONTOLOGIA]\nNessun rischio riconducibile.",
         risk_models=[
             RiskModel(
                 poi_id="node/1",

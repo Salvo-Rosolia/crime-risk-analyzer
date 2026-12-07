@@ -153,9 +153,9 @@ async def test_data_version_from_bound_set_without_monkeypatch() -> None:
         kind="custom",
         istat=IstatSource(
             dati=active.istat.dati,
-            mappatura=active.istat.mappatura,
-            voci_rottura=active.istat.voci_rottura,
-            versione="X",
+            hazard_mapping=active.istat.hazard_mapping,
+            break_items=active.istat.break_items,
+            version="X",
         ),
     )
     with bind(custom):

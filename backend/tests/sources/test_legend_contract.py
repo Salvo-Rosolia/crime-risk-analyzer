@@ -49,10 +49,10 @@ _PARSER_COLUMNS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 
 _VALID_PROPERTIES = {
-    "codice": "001",
-    "tipo": "comune",
-    "nome": "Comune di Esempio",
-    "nome_breve": "Esempio",
+    "code": "001",
+    "type": "municipality",
+    "name": "Comune di Esempio",
+    "short_name": "Esempio",
 }
 
 
@@ -88,7 +88,7 @@ def test_boundaries_require_every_contract_property(missing: str) -> None:
 
 
 def _hazard_error_codes(match: str) -> list[str]:
-    table = HAZARD_CSV.replace(",esatta,", f",{match},")
+    table = HAZARD_CSV.replace(",exact,", f",{match},")
     _, report = check_sources(
         with_fields(hazard_table=table.encode("utf-8")), VOCABULARY
     )
@@ -96,12 +96,12 @@ def _hazard_error_codes(match: str) -> list[str]:
 
 
 def test_hazard_match_values_are_the_contract_ones() -> None:
-    for match in CONTRACT["values"]["corrispondenza"]:
+    for match in CONTRACT["values"]["match_kind"]:
         assert _hazard_error_codes(match) == [], match
     assert _hazard_error_codes("quasi_uguale") != []
 
 
 def test_boundary_types_are_the_contract_ones() -> None:
-    for kind in CONTRACT["values"]["tipo"]:
-        assert _error_codes({**_VALID_PROPERTIES, "tipo": kind}) == [], kind
-    assert _error_codes({**_VALID_PROPERTIES, "tipo": "regione"}) != []
+    for kind in CONTRACT["values"]["type"]:
+        assert _error_codes({**_VALID_PROPERTIES, "type": kind}) == [], kind
+    assert _error_codes({**_VALID_PROPERTIES, "type": "regione"}) != []

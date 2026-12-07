@@ -46,7 +46,7 @@ _BANK = PoiRiskProfile(
 
 def _pois(city: str) -> list[Poi]:
     return [
-        make_poi(lon=12.4920, citta=city),
+        make_poi(lon=12.4920, city=city),
     ]
 
 
@@ -60,7 +60,7 @@ def _dense_pois(city: str) -> list[Poi]:
     """
     return [
         *_pois(city),
-        make_poi(id="node/2", name="Banca B", lat=41.8901, lon=12.4921, citta=city),
+        make_poi(id="node/2", name="Banca B", lat=41.8901, lon=12.4921, city=city),
     ]
 
 
@@ -262,7 +262,7 @@ async def test_fast_response_context_hash_matches_the_cached_context() -> None:
 def _pois_by_radius(city: str) -> list[Poi]:
     return [
         *_pois(city),
-        make_poi(id="node/2", name="Banca Lontana", lat=42.100, lon=12.700, citta=city),
+        make_poi(id="node/2", name="Banca Lontana", lat=42.100, lon=12.700, city=city),
     ]
 
 

@@ -6,7 +6,7 @@
     "lon": 12.49386,
     "osm_tags": "amenity=bank",
     "ontology_class": "Bank",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "465627962",
@@ -15,7 +15,7 @@
     "lon": 12.4954479,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "1660412603",
@@ -24,7 +24,7 @@
     "lon": 12.4900911,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "4377755228",
@@ -33,7 +33,7 @@
     "lon": 12.4891075,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "1542758952",
@@ -42,7 +42,7 @@
     "lon": 12.4939673,
     "osm_tags": "amenity=bureau_de_change",
     "ontology_class": "Bank",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "202877536",
@@ -51,7 +51,7 @@
     "lon": 12.4981244,
     "osm_tags": "amenity=hospital",
     "ontology_class": "Hospital",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "685494953",
@@ -60,7 +60,7 @@
     "lon": 12.4908351,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "4269910891",
@@ -69,7 +69,7 @@
     "lon": 12.4910032,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "4715498561",
@@ -78,7 +78,7 @@
     "lon": 12.4951407,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "7203162603",
@@ -87,7 +87,7 @@
     "lon": 12.4953314,
     "osm_tags": "amenity=police",
     "ontology_class": "National_police",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "11058143111",
@@ -96,7 +96,7 @@
     "lon": 12.4944652,
     "osm_tags": "amenity=police",
     "ontology_class": "National_police",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "13526023453",
@@ -105,7 +105,7 @@
     "lon": 12.4958065,
     "osm_tags": "amenity=courthouse",
     "ontology_class": "Government_office",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "13526023454",
@@ -114,7 +114,7 @@
     "lon": 12.4958492,
     "osm_tags": "amenity=courthouse",
     "ontology_class": "Government_office",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "11058143130",
@@ -123,7 +123,7 @@
     "lon": 12.4906319,
     "osm_tags": "amenity=school",
     "ontology_class": "School",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "1190977619",
@@ -132,7 +132,7 @@
     "lon": 12.4908043,
     "osm_tags": "amenity=school",
     "ontology_class": "School",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "1190977620",
@@ -141,7 +141,7 @@
     "lon": 12.4911284,
     "osm_tags": "amenity=school",
     "ontology_class": "School",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "6251333335",
@@ -150,7 +150,7 @@
     "lon": 12.4932551,
     "osm_tags": "amenity=library",
     "ontology_class": "Public_building",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "6251333336",
@@ -159,7 +159,7 @@
     "lon": 12.4942545,
     "osm_tags": "amenity=library",
     "ontology_class": "Public_building",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "6251346678",
@@ -168,7 +168,7 @@
     "lon": 12.4930525,
     "osm_tags": "amenity=library",
     "ontology_class": "Public_building",
-    "citta": "Roma"
+    "city": "Roma"
   },
   {
     "id": "44449059",
@@ -177,6 +177,6 @@
     "lon": 12.4939774,
     "osm_tags": "amenity=place_of_worship",
     "ontology_class": "Place_of_worship",
-    "citta": "Roma"
+    "city": "Roma"
   }
 ]

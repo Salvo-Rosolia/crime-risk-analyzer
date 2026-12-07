@@ -31,7 +31,7 @@ GOOD_SID = "0123456789abcdef0123456789abcdef"
 
 def _osm_csv(n: int) -> bytes:
     rows = "".join(f"amenity=a{i},Banca\n" for i in range(n))
-    return ("osm_tag,classe\n" + rows).encode()
+    return ("osm_tag,class\n" + rows).encode()
 
 
 def test_osm_table_at_the_selector_cap_is_accepted() -> None:
