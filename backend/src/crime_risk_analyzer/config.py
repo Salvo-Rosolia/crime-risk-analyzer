@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     # and the weight, and the app composes the sentences. Acts only with
     # ``istat_context_enabled`` on. Opt-in until the evaluation says it
     # improves things (#368/#369).
-    istat_scelta_modello: bool = False
+    istat_model_selection: bool = False
     # User-uploaded sources (#416): the set is valid for the session and expires
     # after this time from last use (sliding window). The session cap limits
     # memory (each set keeps in RAM an OWL graph of up to 20 MB): beyond it, the

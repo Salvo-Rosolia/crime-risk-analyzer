@@ -132,6 +132,12 @@ uv run python -m scripts.migrate_disk_formats --input DIR --in-place [--dry-run]
 
 Con `--output` l'input non viene mai modificato: per un archivio di run, migra una copia.
 
+## Variabili d'ambiente rinominate (#574)
+
+`ISTAT_SCELTA_MODELLO` si chiama ora `ISTAT_MODEL_SELECTION` (campo `istat_model_selection`
+in `Settings`). Nessun alias: il vecchio nome viene ignorato in silenzio, quindi chi
+lo aveva impostato (in `.env` o nell'ambiente di deploy) deve rinominarlo.
+
 ## Test
 
 ```bash

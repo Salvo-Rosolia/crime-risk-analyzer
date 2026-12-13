@@ -386,16 +386,16 @@ def test_env_example_aligned_with_budget_and_istat_defaults() -> None:
 def test_istat_model_selection_default_off_and_from_env(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """#366: the "model chooses the voci" mode is opt-in (A/B with sentences)."""
-    monkeypatch.delenv("ISTAT_SCELTA_MODELLO", raising=False)
-    assert Settings(_env_file=None).istat_scelta_modello is False  # pyright: ignore[reportCallIssue]
-    monkeypatch.setenv("ISTAT_SCELTA_MODELLO", "true")
-    assert Settings(_env_file=None).istat_scelta_modello is True  # pyright: ignore[reportCallIssue]
+    """#366: the "model chooses the items" mode is opt-in (A/B with sentences)."""
+    monkeypatch.delenv("ISTAT_MODEL_SELECTION", raising=False)
+    assert Settings(_env_file=None).istat_model_selection is False  # pyright: ignore[reportCallIssue]
+    monkeypatch.setenv("ISTAT_MODEL_SELECTION", "true")
+    assert Settings(_env_file=None).istat_model_selection is True  # pyright: ignore[reportCallIssue]
 
 
 def test_env_example_has_the_selection_switch_off() -> None:
-    assert _env_example_values()["ISTAT_SCELTA_MODELLO"] == "false"
-    assert Settings.model_fields["istat_scelta_modello"].default is False
+    assert _env_example_values()["ISTAT_MODEL_SELECTION"] == "false"
+    assert Settings.model_fields["istat_model_selection"].default is False
 
 
 # Fields intentionally absent from the template: none today. Add a name here
