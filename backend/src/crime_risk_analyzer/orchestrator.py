@@ -69,18 +69,19 @@ from crime_risk_analyzer.rag.retrieval import (
     RetrievalStats,
     retrieve,
 )
+from crime_risk_analyzer.request_model import StrictRequest
 
 logger = logging.getLogger(__name__)
 
 
-class Center(BaseModel):
+class Center(StrictRequest):
     """Centre of the circle drawn on the map (#318)."""
 
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
 
 
-class _AreaRequest(BaseModel):
+class _AreaRequest(StrictRequest):
     """Base of the bodies that carry the AREA to analyse, in one of the TWO modes.
 
     The circle drawn on the map does not replace the two text fields: the two
@@ -524,7 +525,7 @@ def _build_poi_list(
         # misattribution.
         if poi["id"] != vr["poi_id"]:
             raise ValueError(
-                "pois e validated_risks disallineati: "
+                "pois and validated_risks are misaligned: "
                 f"{poi['id']!r} != {vr['poi_id']!r}"
             )
         confidence: Confidence | None = (

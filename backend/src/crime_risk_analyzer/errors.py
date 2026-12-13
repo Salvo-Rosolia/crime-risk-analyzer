@@ -19,6 +19,8 @@ Map (orchestrator.md):
   * :class:`UnknownPoiTypeError` -> ``422`` (``poi_type`` outside the catalogue, #143)
   * :class:`SourceValidationError` -> ``422`` (invalid source files, #416)
   * :class:`SourcesExpiredError` -> ``410`` (session sources expired, #416)
+  * unknown request-body field -> ``422`` ``unknown_field`` (#572); other
+    validation errors keep the default list shape, serialisation-safe
 
 No city allowlist (#191): a non-existent Italian city is not rejected upstream,
 but fails at geocoding as :class:`ZoneNotFoundError` (422).
@@ -38,8 +40,11 @@ those branches remains a 500.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable, Mapping
+from typing import Any, cast
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from crime_risk_analyzer.geocoding import (
@@ -217,6 +222,73 @@ async def _handle_sources_expired(
     )
 
 
+#: Max unknown-field names echoed in the ``unknown_field`` message (#572).
+_MAX_NAMES_ECHOED = 10
+
+
+def _safe_text(value: object) -> str:
+    """``str(value)`` that is always UTF-8 encodable (lone surrogates -> ``?``)."""
+    return str(value).encode("utf-8", errors="replace").decode("utf-8")
+
+
+def _safe_loc(loc: object) -> list[str | int]:
+    parts: list[object] = (
+        list(cast("Iterable[object]", loc)) if isinstance(loc, (tuple, list)) else []
+    )
+    return [p if isinstance(p, int) else _safe_text(p) for p in parts]
+
+
+def _error_entry(err: Mapping[str, Any]) -> dict[str, Any]:
+    """Default-shaped entry (``type``, ``loc``, ``msg``) WITHOUT ``input``/``ctx``.
+
+    The raw ``input`` may hold values JSON cannot carry (lone surrogates, NaN,
+    inf): echoing it made FastAPI's default handler crash with a 500.
+    """
+    return {
+        "type": _safe_text(err.get("type", "")),
+        "loc": _safe_loc(err.get("loc", ())),
+        "msg": _safe_text(err.get("msg", "")),
+    }
+
+
+def _unknown_field_message(names: list[str]) -> str:
+    shown = ", ".join(repr(n) if n == "" else n for n in names[:_MAX_NAMES_ECHOED])
+    extra = len(names) - _MAX_NAMES_ECHOED
+    suffix = f" (+{extra} altri)" if extra > 0 else ""
+    return f"campi non riconosciuti nella richiesta: {shown}{suffix}"
+
+
+async def handle_request_validation(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Body validation errors -> ``422``, always safe to serialise (#572).
+
+    * Unknown body fields (``extra_forbidden``, from ``StrictRequest``) -> the
+      error envelope ``{"detail": {"error_code": "unknown_field", "message"}}``
+      naming them (first 10, then "(+N altri)"). If OTHER validation errors
+      coexist, they are kept in ``detail["errors"]`` in the default shape.
+    * No unknown field -> FastAPI's default 422 shape (list ``detail`` of
+      ``type``/``loc``/``msg``), built here without the raw ``input``: echoing
+      it crashed on lone surrogates and NaN/inf values (500).
+    """
+    entries = [(err, _error_entry(err)) for err in exc.errors()]
+    unknown = [
+        ".".join(str(p) for p in e["loc"][1:])
+        for err, e in entries
+        if err.get("type") == "extra_forbidden"
+    ]
+    others = [e for err, e in entries if err.get("type") != "extra_forbidden"]
+    if not unknown:
+        return JSONResponse(status_code=422, content={"detail": others})
+    detail: dict[str, Any] = {
+        "error_code": "unknown_field",
+        "message": _unknown_field_message(unknown),
+    }
+    if others:
+        detail["errors"] = others
+    return JSONResponse(status_code=422, content={"detail": detail})
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Registers on ``app`` the central domain error -> HTTP map.
 
@@ -237,3 +309,4 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(UnknownPoiTypeError, _handle_unknown_poi_type)  # pyright: ignore[reportArgumentType]
     app.add_exception_handler(SourceValidationError, _handle_source_validation)  # pyright: ignore[reportArgumentType]
     app.add_exception_handler(SourcesExpiredError, _handle_sources_expired)  # pyright: ignore[reportArgumentType]
+    app.add_exception_handler(RequestValidationError, handle_request_validation)  # pyright: ignore[reportArgumentType]

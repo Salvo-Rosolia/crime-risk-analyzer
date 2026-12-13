@@ -134,7 +134,7 @@ export class ApiService {
   /**
    * ZONE narrative in phase 2 (`POST /analyze/narrative`, #259/#292): phase 1 of `/analyze`
    * no longer calls the LLM, so `question` goes here — sending it to phase 1 would have no
-   * effect, the backend would silently ignore it. `contextHash` is the fingerprint received from
+   * effect: the backend rejects unknown fields with a 422 (`unknown_field`). `contextHash` is the fingerprint received from
    * phase 1, sent back verbatim (#242): the backend compares it, never uses it to build the prompt.
    */
   zoneNarrative(
