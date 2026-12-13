@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import time
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
 
 from crime_risk_analyzer import zone_context_cache
 from crime_risk_analyzer.context_fingerprint import (
@@ -50,6 +50,7 @@ from crime_risk_analyzer.rag.generation import (
 )
 from crime_risk_analyzer.rag.grounding import ground
 from crime_risk_analyzer.rag.retrieval import GeoSource, retrieve
+from crime_risk_analyzer.request_model import StrictRequest
 from crime_risk_analyzer.zone_context_cache import ZoneContext
 
 logger = logging.getLogger(__name__)
@@ -126,7 +127,7 @@ async def run_analysis_fast(
     )
 
 
-class ZoneNarrativeRequest(BaseModel):
+class ZoneNarrativeRequest(StrictRequest):
     """Body of ``POST /analyze/narrative`` (#259).
 
     It carries ``question`` but not ``poi_type``: the asymmetry with
