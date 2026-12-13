@@ -1,4 +1,4 @@
-luogo,voce,voce_etichetta,anno,delitti,tasso,tasso_sotto_soglia
+place,item,item_label,year,offences,rate,rate_below_threshold
 IT,TOT,totale,2024,2399347,4069.6,no
 IT,TOT,totale,2014,2812936,4663.3,no
 IT,ROBBER,rapine,2024,28709,48.7,no

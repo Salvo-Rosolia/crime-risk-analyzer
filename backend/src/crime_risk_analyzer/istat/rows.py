@@ -160,34 +160,34 @@ def istat_row(
     ``break_items`` (non-comparable series) by default comes from the active set
     (#414): those of the catalog with the default set.
     """
-    file = data.delitti
-    current = file.valore(place.codice, item, file.anno)
-    past = file.valore(place.codice, item, file.anno_confronto)
-    italy = file.valore(ITALY_CODE, item, file.anno)
+    file = data.offences
+    current = file.value(place.code, item, file.year)
+    past = file.value(place.code, item, file.comparison_year)
+    italy = file.value(ITALY_CODE, item, file.year)
     if break_items is None:
         active = active_istat()
-        break_items = BREAK_ITEMS_2016 if active is None else active.voci_rottura
+        break_items = BREAK_ITEMS_2016 if active is None else active.break_items
     has_break = item in break_items
     pct, reason = variation(
-        current.delitti if current else None,
-        past.delitti if past else None,
+        current.offences if current else None,
+        past.offences if past else None,
         break_2016=has_break,
     )
     return IstatRow(
-        place_code=place.codice,
-        place_name=place.nome,
-        place_short=place.nome_breve,
-        place_type=place.tipo,
+        place_code=place.code,
+        place_name=place.name,
+        place_short=place.short_name,
+        place_type=place.type,
         item=item,
-        item_label=file.voci.get(item, item),
-        year=file.anno,
-        comparison_year=file.anno_confronto,
-        offences=current.delitti if current else None,
-        comparison_offences=past.delitti if past else None,
-        rate=current.tasso if current else None,
-        rate_below_threshold=current.tasso_sotto_soglia if current else False,
-        italy_rate=italy.tasso if italy else None,
-        italy_rate_below_threshold=italy.tasso_sotto_soglia if italy else False,
+        item_label=file.items.get(item, item),
+        year=file.year,
+        comparison_year=file.comparison_year,
+        offences=current.offences if current else None,
+        comparison_offences=past.offences if past else None,
+        rate=current.rate if current else None,
+        rate_below_threshold=current.rate_below_threshold if current else False,
+        italy_rate=italy.rate if italy else None,
+        italy_rate_below_threshold=italy.rate_below_threshold if italy else False,
         change_pct=pct,
         no_change_reason=reason,
         break_2016=has_break,
@@ -219,21 +219,21 @@ def istat_for_poi(
     place = place_of(lat, lon, data=source)
     if place is None:
         return None
-    table = HAZARD_MAPPING if active is None else active.mappatura
-    breaks = BREAK_ITEMS_2016 if active is None else active.voci_rottura
+    table = HAZARD_MAPPING if active is None else active.hazard_mapping
+    breaks = BREAK_ITEMS_2016 if active is None else active.break_items
     by_item: dict[str, list[Link]] = {}
     for hazard in dict.fromkeys(hazards):
         mapping = table.get(hazard)
-        if mapping is None or mapping.voce_istat is None:
+        if mapping is None or mapping.istat_item is None:
             continue
-        # Invariant guaranteed by the Task 2 tests: voce_istat None <=>
-        # corrispondenza None, so here corrispondenza is always set.
-        assert mapping.corrispondenza is not None
-        by_item.setdefault(mapping.voce_istat, []).append(
+        # Invariant guaranteed by the Task 2 tests: istat_item None <=>
+        # match_kind None, so here match_kind is always set.
+        assert mapping.match_kind is not None
+        by_item.setdefault(mapping.istat_item, []).append(
             Link(
                 hazard=hazard,
                 hazard_label_it=label_it(hazard),
-                match_kind=mapping.corrispondenza,
+                match_kind=mapping.match_kind,
             )
         )
     if not by_item:

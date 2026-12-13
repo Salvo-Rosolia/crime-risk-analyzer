@@ -71,7 +71,7 @@ class _RecordingLLMClient:
 
 def _pois(city: str) -> list[Poi]:
     return [
-        make_poi(id="1", citta=city),
+        make_poi(id="1", city=city),
         make_poi(
             id="2",
             name="Bar Roma",
@@ -79,7 +79,7 @@ def _pois(city: str) -> list[Poi]:
             lon=12.50,
             osm_tags="amenity=bar",
             ontology_class="GenericUrbanPOI",
-            citta=city,
+            city=city,
         ),
     ]
 
@@ -302,7 +302,7 @@ def test_analyze_rejects_out_of_range_radius(monkeypatch: pytest.MonkeyPatch) ->
 def _pois_by_radius(city: str) -> list[Poi]:
     """One POI at the exact center of the request + one more than a km away (#318)."""
     return [
-        make_poi(id="vicino", citta=city),
+        make_poi(id="vicino", city=city),
         make_poi(
             id="lontano",
             name="Bar Roma",
@@ -310,7 +310,7 @@ def _pois_by_radius(city: str) -> list[Poi]:
             lon=12.50,
             osm_tags="amenity=bar",
             ontology_class="GenericUrbanPOI",
-            citta=city,
+            city=city,
         ),
     ]
 

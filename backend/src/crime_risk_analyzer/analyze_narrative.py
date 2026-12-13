@@ -226,7 +226,7 @@ async def run_zone_narrative(
     request_token_budget: int = DEFAULT_REQUEST_TOKEN_BUDGET,
     max_tokens: int = DEFAULT_MAX_TOKENS,
     istat_context_enabled: bool = False,
-    istat_scelta_modello: bool = False,
+    istat_model_selection: bool = False,
 ) -> ZoneNarrativeResponse:
     """Phase 2 (#259): generates the narrative on the context already warmed by
     :func:`run_analysis_fast`, rebuilding it on a cold cache.
@@ -304,7 +304,7 @@ async def run_zone_narrative(
             request_token_budget=request_token_budget,
             max_tokens=max_tokens,
             istat=istat_context_enabled,
-            istat_scelta=istat_scelta_modello,
+            istat_selection=istat_model_selection,
         )
     except LLMError as exc:
         logger.warning(

@@ -235,6 +235,6 @@ def test_the_example_years_are_those_of_the_data() -> None:
     """C-6: an update of the ISTAT data must also update the example."""
     from crime_risk_analyzer.istat.data import istat_data
 
-    delitti = istat_data().delitti
-    assert f"({delitti.anno})" in ISTAT_EXAMPLE
-    assert f"dal {delitti.anno_confronto}" in ISTAT_EXAMPLE
+    offences = istat_data().offences
+    assert f"({offences.year})" in ISTAT_EXAMPLE
+    assert f"dal {offences.comparison_year}" in ISTAT_EXAMPLE

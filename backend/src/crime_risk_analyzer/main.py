@@ -271,7 +271,7 @@ async def analyze_narrative(
         request_token_budget=settings.llm_request_token_budget,
         max_tokens=settings.llm_max_tokens,
         istat_context_enabled=settings.istat_context_enabled,
-        istat_scelta_modello=settings.istat_scelta_modello,
+        istat_model_selection=settings.istat_scelta_modello,
     )
 
 

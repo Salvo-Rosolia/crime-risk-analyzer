@@ -79,7 +79,7 @@ def fingerprint(
 
     Only the fields that feed the POI prompt enter the digest: ``id``,
     ``name``, ``ontology_class`` (zone composition and IT labels) and
-    ``lat``/``lon`` (neighbour distances). ``osm_tags`` and ``citta`` stay out,
+    ``lat``/``lon`` (neighbour distances). ``osm_tags`` and ``city`` stay out,
     as they do not feed it: a re-tag on OSM must not invalidate a still valid
     narrative.
 
@@ -99,12 +99,12 @@ def fingerprint(
     with the switch off (or without data). With ``None`` the serialisation is the
     same POI list as before, so the digest is byte-identical to the pre-#354 one.
     With a version (even an empty one) the canonical text is a JSON object
-    ``{"istat_versione": ..., "pois": [...]}``: an object never coincides with a
+    ``{"istat_version": ..., "pois": [...]}``: an object never coincides with a
     list, so the two forms cannot collide by construction.
 
     ``sources_id`` (#416): id of the user-uploaded source set, ``None`` with the
     default set (digest unchanged). With an id the canonical object also carries
-    ``"fonti"``: two sessions with different sources never share a fingerprint,
+    ``"sources"``: two sessions with different sources never share a fingerprint,
     so phase 2 of one cannot accept that of the other.
     """
     rows = [
@@ -117,10 +117,10 @@ def fingerprint(
     else:
         obj: dict[str, object] = {}
         if istat_version is not None:
-            obj["istat_versione"] = istat_version
+            obj["istat_version"] = istat_version
         obj["pois"] = rows
         if sources_id is not None:
-            obj["fonti"] = sources_id
+            obj["sources"] = sources_id
         payload = obj
     canonical = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

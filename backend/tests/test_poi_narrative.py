@@ -65,7 +65,7 @@ class _RaisingLLMClient:
 
 def _pois(city: str) -> list[Poi]:
     return [
-        make_poi(id=_POI_ID, lon=12.4920, citta=city),
+        make_poi(id=_POI_ID, lon=12.4920, city=city),
         make_poi(
             id="node/2",
             name="Liceo Cavour",
@@ -73,7 +73,7 @@ def _pois(city: str) -> list[Poi]:
             lon=12.4921,
             osm_tags="amenity=school",
             ontology_class="School",
-            citta=city,
+            city=city,
         ),
     ]
 
@@ -345,7 +345,7 @@ async def _divergent_poi_source(bbox: Bbox, city: str) -> list[Poi]:
             lon=12.4922,
             osm_tags="amenity=pharmacy",
             ontology_class="Pharmacy",
-            citta=city,
+            city=city,
         ),
     ]
 

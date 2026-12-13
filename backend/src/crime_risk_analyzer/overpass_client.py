@@ -2,7 +2,7 @@
 
 Queries Overpass in the bounding box of a city for a list of OSM keys and
 returns the POIs in the RETRIEVAL contract: each POI exposes ``id``, ``name``,
-``lat``, ``lon``, ``osm_tags``, ``ontology_class`` and ``citta``. The
+``lat``, ``lon``, ``osm_tags``, ``ontology_class`` and ``city``. The
 ``confidence`` and ``sparql_path`` fields are NOT added here: they are produced
 by the downstream grounding/SPARQL layer.
 
@@ -275,9 +275,8 @@ class Poi(TypedDict):
     lon: float
     osm_tags: str
     ontology_class: str
-    #: Name of the city. Kept as ``citta``: it is the key written in the snapshot files
-    #: on disk (on-disk formats are renamed by #569, not by the API contract).
-    citta: str
+    #: Name of the city: also the key written in the POI snapshot files on disk.
+    city: str
 
 
 class OsmCut(TypedDict):
@@ -479,7 +478,7 @@ def _to_poi(element: Mapping[str, object], city: str) -> Poi | None:
         lon=lon,
         osm_tags=osm_tag,
         ontology_class=current_osm().map(osm_tag),
-        citta=city,
+        city=city,
     )
 
 

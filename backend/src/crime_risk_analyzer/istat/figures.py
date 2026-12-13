@@ -95,7 +95,7 @@ ISTAT figures, and the check verifies what the sentence says about the datum.
      (for the ISTAT sentences of M1 it is instead, point 8);
      an introduction ending in ":" however passes the place to the list that follows
      it even across blank lines, as long as the list continues (fix 6).
-     The ``luogo`` field only says whether the place is explicit, ``luogo_ereditato``
+     The ``place`` field only says whether the place is explicit, ``inherited_place``
      whether it is inherited;
    - ``direzione_contraria``: in a sentence that talks about the ISTAT datum, trend
      words ("in aumento", "in calo", "scesi", "si sono ridotti", "stabile",
@@ -134,8 +134,8 @@ ISTAT figures, and the check verifies what the sentence says about the datum.
    consistent if the real trend is not a decline. A negated trend or comparison on
    an item without trend or classification stays unverifiable and is removed; the
    same word negated and not negated in the same sentence is not verified on the
-   trend and is a mixed comparison. The ``direzione_negata`` and
-   ``confronto_negato`` fields of the outcome report it. Limit: a nearby negation
+   trend and is a mixed comparison. The ``direction_negated`` and
+   ``comparison_negated`` fields of the outcome report it. Limit: a nearby negation
    that does not govern the word ("i furti non denunciati sono in calo") inverts it
    all the same and the sentence is removed.
 
@@ -242,7 +242,7 @@ class BlockSpan(NamedTuple):
 class Number(NamedTuple):
     """Extracted number: normalised absolute value, explicit sign, percentage."""
 
-    valore: Decimal
+    value: Decimal
     segno: str
     percentuale: bool
 
@@ -370,39 +370,39 @@ class CheckedSentence(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    testo: str
-    blocco: Block
-    inizio: int
-    fine: int
+    text: str
+    block: Block
+    start: int
+    end: int
     #: ``None`` = kept; otherwise the reason why it is removed.
-    motivo: Reason | None = None
+    reason: Reason | None = None
     #: Numbers outside the fixed list.
-    cifre: int = 0
+    figures: int = 0
     #: ISTAT figures written by the model (#365: always removed, expected 0).
-    cifre_istat: int = 0
-    voci: tuple[str, ...] = ()
+    istat_figures: int = 0
+    items: tuple[str, ...] = ()
     #: The sentence talks about the ISTAT datum (point 4 of the module).
-    parla_di_istat: bool = False
+    talks_about_istat: bool = False
     #: The sentence EXPLICITLY names at least one place of the rows.
-    luogo: bool = False
+    place: bool = False
     #: The sentence talks about the datum without naming a place and uses the one
     #: said before in the same paragraph (fix 3).
-    luogo_ereditato: bool = False
+    inherited_place: bool = False
     #: Codes of the places the sentence was verified with (explicit or
     #: inherited); empty if none.
-    luoghi: tuple[str, ...] = ()
-    direzione: Direction = ""
+    places: tuple[str, ...] = ()
+    direction: Direction = ""
     #: The trend is negated ("non sono in calo", #386).
-    direzione_negata: bool = False
+    direction_negated: bool = False
     #: ``None`` if the sentence does not use direction words on an item with a
     #: variation.
-    direzione_coerente: bool | None = None
-    confronto: Comparison = ""
+    direction_consistent: bool | None = None
+    comparison: Comparison = ""
     #: The comparison is negated ("non e' piu' alto di quello italiano", #386).
-    confronto_negato: bool = False
+    comparison_negated: bool = False
     #: ``None`` if the sentence does not compare a classified item with the Italian
     #: datum.
-    confronto_coerente: bool | None = None
+    comparison_consistent: bool | None = None
 
 
 class CheckOutcome(BaseModel):
@@ -410,23 +410,23 @@ class CheckOutcome(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    frasi: tuple[CheckedSentence, ...]
-    testo_filtrato: str
+    sentences: tuple[CheckedSentence, ...]
+    filtered_text: str
     #: Offsets in the raw text of the sentences of the block measured by M1 that talk
     #: about the ISTAT datum (#369, point 8 of the module). They are M1 sentences
     #: (:func:`split_sentences_m1`), not the filter's; M1 excludes those that name
     #: neither a POI nor a risk.
-    frasi_istat_m1: tuple[tuple[int, int], ...]
-    numeri_in_lettere: int
-    righe: tuple[IstatRow, ...]
+    istat_m1_sentences: tuple[tuple[int, int], ...]
+    numbers_in_words: int
+    rows: tuple[IstatRow, ...]
     #: Codes of the items of the rows written by the model (uppercase, whole
     #: word): they are counted for the evaluation, they do not remove the sentence.
-    codici_voce: int = 0
+    item_codes: int = 0
 
     @property
-    def frasi_scartate(self) -> int:
+    def discarded_sentences(self) -> int:
         """How many sentences the filter removed."""
-        return sum(1 for f in self.frasi if f.motivo is not None)
+        return sum(1 for f in self.sentences if f.reason is not None)
 
 
 def _value(body: str) -> Decimal:
@@ -476,7 +476,7 @@ def extract_numbers(text: str, allowed: set[Decimal] | None = None) -> list[Numb
 
 def values_of_text(text: str) -> set[Decimal]:
     """Values of all the numbers of a text, line by line."""
-    return {n.valore for line in text.split("\n") for n in extract_numbers(line)}
+    return {n.value for line in text.split("\n") for n in extract_numbers(line)}
 
 
 def split_sentences(text: str) -> list[tuple[int, int]]:
@@ -843,9 +843,9 @@ def _is_istat_figure(n: Number, rules: _Rules) -> bool:
     """``True`` if ``n`` is an ISTAT figure: count/rate always, variation only if
     written with ``%`` (minor ruling b). The width of the period without ``%`` does
     not get here: :func:`_evaluate` excludes it first (F2 of the final review)."""
-    if n.valore in rules.figures:
+    if n.value in rules.figures:
         return True
-    return n.percentuale and n.valore in rules.variations
+    return n.percentuale and n.value in rules.variations
 
 
 def _markers(rows: Sequence[IstatRow]) -> re.Pattern[str]:
@@ -977,8 +977,8 @@ def _evaluate(
     not_fixed = [
         n
         for n in numbers
-        if n.valore not in rules.fixed
-        and (n.percentuale or n.valore not in rules.intervals)
+        if n.value not in rules.fixed
+        and (n.percentuale or n.value not in rules.intervals)
     ]
     istat = [n for n in not_fixed if _is_istat_figure(n, rules)]
     items, risk_items = _named(text, rules.labels, rules.risks)
@@ -1023,7 +1023,7 @@ def _evaluate(
         else None
     )
     reason: Reason | None = None
-    if any(n.valore not in rules.allowed for n in numbers):
+    if any(n.value not in rules.allowed for n in numbers):
         reason = "numero_non_ammesso"
     elif istat:
         reason = "cifra_istat_fuori_blocco"
@@ -1039,24 +1039,24 @@ def _evaluate(
         # or with different classes in the same sentence (#365 D3, B2, C1).
         reason = "confronto_contrario"
     return CheckedSentence(
-        testo=text,
-        blocco=block,
-        inizio=start,
-        fine=end,
-        motivo=reason,
-        cifre=len(not_fixed),
-        cifre_istat=len(istat),
-        voci=tuple(sorted(items)),
-        parla_di_istat=talks,
-        luogo=explicit_places is not None,
-        luogo_ereditato=inherited,
-        luoghi=tuple(sorted(frozenset[str]().union(*places))) if places else (),
-        direzione=direction,
-        direzione_negata=negated_direction,
-        direzione_coerente=direction_consistent,
-        confronto=comparison,
-        confronto_negato=negated_comparison,
-        confronto_coerente=comparison_consistent,
+        text=text,
+        block=block,
+        start=start,
+        end=end,
+        reason=reason,
+        figures=len(not_fixed),
+        istat_figures=len(istat),
+        items=tuple(sorted(items)),
+        talks_about_istat=talks,
+        place=explicit_places is not None,
+        inherited_place=inherited,
+        places=tuple(sorted(frozenset[str]().union(*places))) if places else (),
+        direction=direction,
+        direction_negated=negated_direction,
+        direction_consistent=direction_consistent,
+        comparison=comparison,
+        comparison_negated=negated_comparison,
+        comparison_consistent=comparison_consistent,
     )
 
 
@@ -1117,19 +1117,19 @@ def _evaluate_paragraphs(
             in_list = True
         awaiting_list = False
         sentence = _evaluate(narrative[a:b], block, a, b, rules, inherited, istat_list)
-        kept = sentence.motivo is None or inherit_from_removed
-        if kept and sentence.parla_di_istat and sentence.luoghi:
+        kept = sentence.reason is None or inherit_from_removed
+        if kept and sentence.talks_about_istat and sentence.places:
             # The groups of places are inherited (#386), not just the codes: after
             # "nel Comune di Bari e nella Provincia di Bari" the sentence must hold
             # for both also in the sentences that follow.
-            if sentence.luogo:
-                inherited = _named_places(sentence.testo, rules.places)
-            introduces = sentence.testo.rstrip().endswith(":")
+            if sentence.place:
+                inherited = _named_places(sentence.text, rules.places)
+            introduces = sentence.text.rstrip().endswith(":")
             if introduces:
                 awaiting_list, in_list = True, False
             # A list line inherits the place and does not close it; a new explicit
             # place without ":" does (C-2, #385).
-            istat_list = introduces or (istat_list and not sentence.luogo)
+            istat_list = introduces or (istat_list and not sentence.place)
         sentences.append(sentence)
         previous_block, previous_end = block, b
     return tuple(sentences)
@@ -1195,7 +1195,7 @@ def _istat_sentences_m1(
     istat = {
         s
         for s, v in zip(sentences, evaluated[len(prose) :], strict=True)
-        if v.parla_di_istat
+        if v.talks_about_istat
     }
     return tuple(
         s
@@ -1273,13 +1273,13 @@ def _orphan_labels(
         if b.field != "istat":
             continue
         body = [
-            s for s in sentences if s.blocco == "istat" and b.start <= s.inizio < b.end
+            s for s in sentences if s.block == "istat" and b.start <= s.start < b.end
         ]
-        if body and all(s.motivo for s in body):
+        if body and all(s.reason for s in body):
             cuts += [
-                (s.inizio, s.fine)
+                (s.start, s.end)
                 for s in sentences
-                if s.blocco == "intestazione" and b.line_start <= s.inizio < b.start
+                if s.block == "intestazione" and b.line_start <= s.start < b.start
             ]
     return cuts
 
@@ -1367,19 +1367,19 @@ def check_figures(
     sentences = _evaluate_paragraphs(
         narrative, _sentences(narrative, cuts), adapted, rules
     )
-    removed = [(s.inizio, s.fine) for s in sentences if s.motivo]
+    removed = [(s.start, s.end) for s in sentences if s.reason]
     filtered = (
         _tidy(_without(narrative, removed + _orphan_labels(sentences, adapted)))
         if removed
         else narrative
     )
     return CheckOutcome(
-        frasi=sentences,
-        testo_filtrato=filtered,
-        frasi_istat_m1=_istat_sentences_m1(narrative, blocks, adapted, rules),
-        numeri_in_lettere=len(_IN_WORDS.findall(narrative.lower())),
-        righe=tuple(rows),
-        codici_voce=sum(
+        sentences=sentences,
+        filtered_text=filtered,
+        istat_m1_sentences=_istat_sentences_m1(narrative, blocks, adapted, rules),
+        numbers_in_words=len(_IN_WORDS.findall(narrative.lower())),
+        rows=tuple(rows),
+        item_codes=sum(
             len(re.findall(rf"\b{re.escape(code)}\b", narrative))
             for code in {r.item for r in rows}
         ),
@@ -1419,4 +1419,4 @@ def apply_check(
         context_without_istat=context,
         rows=block.rows,
     )
-    return outcome.testo_filtrato, outcome
+    return outcome.filtered_text, outcome

@@ -87,13 +87,13 @@ class _Spy:
     def __init__(
         self, text: str = "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\nRapina.\n"
     ) -> None:
-        self.testo = text
+        self.text = text
         self.calls: list[tuple[str, str]] = []
 
     async def generate(self, system_prompt: str, user_content: str) -> LLMResponse:
         self.calls.append((system_prompt, user_content))
         return LLMResponse(
-            text=self.testo,
+            text=self.text,
             llm_used="openai/gpt-oss-120b",
             tokens_input=10,
             tokens_output=20,
@@ -219,16 +219,16 @@ async def test_figures_check_filters_the_narrative_and_keeps_the_raw() -> None:
 
 
 def test_an_item_shared_by_two_poi_appears_once() -> None:
-    contesto = build_context(
+    context = build_context(
         _ctx(
             _poi("node/1", istat_poi(BANK_ROBBERIES)),
             _poi("node/2", istat_poi(BANK_ROBBERIES)),
         ),
         istat=True,
     )
-    assert contesto.testo.count("rapine in banca:") == 1
-    assert "POI coinvolti" not in contesto.testo
-    assert contesto.text_without_istat == build_context_str(
+    assert context.text.count("rapine in banca:") == 1
+    assert "POI coinvolti" not in context.text
+    assert context.text_without_istat == build_context_str(
         _ctx(
             _poi("node/1", istat_poi(BANK_ROBBERIES)),
             _poi("node/2", istat_poi(BANK_ROBBERIES)),
@@ -244,9 +244,9 @@ def test_reserve_leaves_room_for_the_block_on_a_truncated_context() -> None:
     disabled = build_context(_ctx(*pois), context_budget_tokens=budget)
     enabled = build_context(_ctx(*pois), context_budget_tokens=budget, istat=True)
     assert disabled.included_poi_count < 30  # already truncated with ISTAT off
-    assert enabled.blocco_istat.text != ""
+    assert enabled.istat_block.text != ""
     assert enabled.included_poi_count < disabled.included_poi_count
-    assert _estimate_tokens(enabled.testo) <= budget
+    assert _estimate_tokens(enabled.text) <= budget
     assert 0 < ISTAT_RESERVE_MAX_TOKENS <= 1200
 
 
@@ -287,11 +287,11 @@ def test_items_truncation_note_does_not_touch_the_quoted_figure() -> None:
         for i in range(22)
     ]
     budget = _estimate_tokens(build_context_str(_ctx(*pois))) + 1200
-    contesto = build_context(_ctx(*pois), context_budget_tokens=budget, istat=True)
-    assert contesto.included_poi_count == 22  # no POI discarded, only the items
-    assert contesto.blocco_istat.cut_items == 1
+    context = build_context(_ctx(*pois), context_budget_tokens=budget, istat=True)
+    assert context.included_poi_count == 22  # no POI discarded, only the items
+    assert context.istat_block.cut_items == 1
     note = "NB: per limiti di lunghezza 1 voce ISTAT non e' riportata."
-    assert note in contesto.testo
+    assert note in context.text
 
     narrative = (
         "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n"
@@ -300,13 +300,13 @@ def test_items_truncation_note_does_not_touch_the_quoted_figure() -> None:
     )
     filtered_text, check_outcome = apply_check(
         narrative,
-        block=contesto.blocco_istat,
+        block=context.istat_block,
         spans=source_block_spans(narrative),
-        context=contesto.text_without_istat,
+        context=context.text_without_istat,
     )
     assert check_outcome is not None
     assert filtered_text == narrative
-    assert check_outcome.frasi_scartate == 0
+    assert check_outcome.discarded_sentences == 0
 
 
 async def test_data_version_from_the_bound_set_without_monkeypatch() -> None:
@@ -317,9 +317,9 @@ async def test_data_version_from_the_bound_set_without_monkeypatch() -> None:
         kind="custom",
         istat=IstatSource(
             dati=active.istat.dati,
-            mappatura=active.istat.mappatura,
-            voci_rottura=active.istat.voci_rottura,
-            versione="X",
+            hazard_mapping=active.istat.hazard_mapping,
+            break_items=active.istat.break_items,
+            version="X",
         ),
     )
     with bind(custom):
@@ -340,7 +340,7 @@ async def test_selection_prompt_and_request_without_a_rule_in_words() -> None:
         _ctx(_poi(istat=istat_poi(BANK_ROBBERIES))),
         spy,
         istat=True,
-        istat_scelta=True,
+        istat_selection=True,
     )
     system, user = spy.calls[0]
     assert system == SYSTEM_PROMPT_ISTAT_SELECTION
@@ -355,7 +355,7 @@ async def test_selection_off_or_istat_off_changes_nothing() -> None:
     ctx = _ctx(_poi(istat=istat_poi(BANK_ROBBERIES)))
     await generate_analysis(ctx, base, istat=False)
     await generate_analysis(
-        ctx, selection_without_istat, istat=False, istat_scelta=True
+        ctx, selection_without_istat, istat=False, istat_selection=True
     )
     await generate_analysis(ctx, istat_without_selection, istat=True)
     assert base.calls == selection_without_istat.calls
@@ -371,7 +371,7 @@ async def test_selection_the_app_composes_the_sentence_and_removes_the_block() -
         _ctx(_poi(istat=istat_poi(BANK_ROBBERIES))),
         _Spy(text),
         istat=True,
-        istat_scelta=True,
+        istat_selection=True,
     )
     assert "SCELTA DATI ISTAT" not in out.narrative
     assert out.raw_narrative == text
@@ -383,8 +383,8 @@ async def test_selection_the_app_composes_the_sentence_and_removes_the_block() -
         "andamento in calo dal 2014." in sources_id.ontology
     )
     assert sources_id.context == "Zona di transito."
-    assert [s.hazard for s in out.istat_scelta] == ["Bank_robbery"]
-    assert out.istat_scelta_scarti == SelectionDiscards()
+    assert [s.hazard for s in out.istat_selection] == ["Bank_robbery"]
+    assert out.istat_selection_discards == SelectionDiscards()
     assert "istat_scelta_scarti" not in out.model_dump()
     assert "istat_scelta" not in out.model_dump()
 
@@ -398,11 +398,11 @@ async def test_selection_unanchored_produces_no_sentences() -> None:
         _ctx(_poi(istat=istat_poi(BANK_ROBBERIES))),
         _Spy(text),
         istat=True,
-        istat_scelta=True,
+        istat_selection=True,
     )
     assert out.narrative == "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\nProsa."
-    assert out.istat_scelta == []
-    assert out.istat_scelta_scarti.voce_non_nel_blocco == 1
+    assert out.istat_selection == []
+    assert out.istat_selection_discards.item_not_in_block == 1
 
 
 async def test_selection_the_check_remains_a_safety_net_on_the_model_text() -> None:
@@ -415,7 +415,7 @@ async def test_selection_the_check_remains_a_safety_net_on_the_model_text() -> N
         _ctx(_poi(istat=istat_poi(BANK_ROBBERIES))),
         _Spy(text),
         istat=True,
-        istat_scelta=True,
+        istat_selection=True,
     )
     assert "conta 46" not in out.narrative
     assert out.istat_discarded_sentences == 1

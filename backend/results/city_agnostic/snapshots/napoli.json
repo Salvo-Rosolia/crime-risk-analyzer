@@ -1,10 +1,10 @@
 {
   "status": "ok",
-  "citta": "Napoli",
-  "zona": "Piazza Garibaldi",
+  "city": "Napoli",
+  "zone": "Piazza Garibaldi",
   "capture": {
-    "citta": "Napoli",
-    "zona": "Piazza Garibaldi",
+    "city": "Napoli",
+    "zone": "Piazza Garibaldi",
     "lat": 40.8519662,
     "lon": 14.2688071,
     "bbox": [
@@ -22,7 +22,7 @@
         "lon": 14.2700324,
         "osm_tags": "shop=mall",
         "ontology_class": "Shopping_center",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/2607295199",
@@ -31,7 +31,7 @@
         "lon": 14.2698397,
         "osm_tags": "railway=subway_entrance",
         "ontology_class": "Railway_station",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/7884578138",
@@ -40,7 +40,7 @@
         "lon": 14.2700419,
         "osm_tags": "railway=station",
         "ontology_class": "Railway_station",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/6886777286",
@@ -49,7 +49,7 @@
         "lon": 14.270471,
         "osm_tags": "railway=station",
         "ontology_class": "Railway_station",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/3062007804",
@@ -58,7 +58,7 @@
         "lon": 14.2695204,
         "osm_tags": "shop=tobacco",
         "ontology_class": "Tobacco_store",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/2528638393",
@@ -67,7 +67,7 @@
         "lon": 14.2695387,
         "osm_tags": "shop=jewelry",
         "ontology_class": "Jewellery",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/3062007807",
@@ -76,7 +76,7 @@
         "lon": 14.2704305,
         "osm_tags": "amenity=pharmacy",
         "ontology_class": "Pharmacy",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/13181378999",
@@ -85,7 +85,7 @@
         "lon": 14.2687364,
         "osm_tags": "amenity=atm",
         "ontology_class": "Bank",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/1295390657",
@@ -94,7 +94,7 @@
         "lon": 14.2688291,
         "osm_tags": "amenity=bank",
         "ontology_class": "Bank",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/4174239011",
@@ -103,7 +103,7 @@
         "lon": 14.2681935,
         "osm_tags": "highway=bus_stop",
         "ontology_class": "Bus_stops",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/7158648799",
@@ -112,7 +112,7 @@
         "lon": 14.268656,
         "osm_tags": "shop=tobacco",
         "ontology_class": "Tobacco_store",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/3062007796",
@@ -121,7 +121,7 @@
         "lon": 14.2709043,
         "osm_tags": "amenity=bank",
         "ontology_class": "Bank",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/2918993831",
@@ -130,7 +130,7 @@
         "lon": 14.267791,
         "osm_tags": "historic=memorial",
         "ontology_class": "Historical_monument",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/3344792612",
@@ -139,7 +139,7 @@
         "lon": 14.2703123,
         "osm_tags": "amenity=place_of_worship",
         "ontology_class": "Place_of_worship",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "way/1448717102",
@@ -148,7 +148,7 @@
         "lon": 14.2713787,
         "osm_tags": "amenity=bus_station",
         "ontology_class": "Bus_stops",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/4940709145",
@@ -157,7 +157,7 @@
         "lon": 14.2713616,
         "osm_tags": "highway=bus_stop",
         "ontology_class": "Bus_stops",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/9087609769",
@@ -166,7 +166,7 @@
         "lon": 14.2688014,
         "osm_tags": "amenity=pharmacy",
         "ontology_class": "Pharmacy",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/13823793272",
@@ -175,7 +175,7 @@
         "lon": 14.2717924,
         "osm_tags": "amenity=police",
         "ontology_class": "National_police",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/9748785718",
@@ -184,7 +184,7 @@
         "lon": 14.2673405,
         "osm_tags": "amenity=pharmacy",
         "ontology_class": "Pharmacy",
-        "citta": "Napoli"
+        "city": "Napoli"
       },
       {
         "id": "node/13810507282",
@@ -193,7 +193,7 @@
         "lon": 14.2672969,
         "osm_tags": "office=government",
         "ontology_class": "Government_office",
-        "citta": "Napoli"
+        "city": "Napoli"
       }
     ],
     "boundary": {
@@ -12163,15 +12163,15 @@
   },
   "error_type": null,
   "error": null,
-  "provenienza": {
-    "catturato_il": "2026-10-21T07:48:47.356109+00:00",
-    "configurazione_canonica": {
-      "selettori_hash": "647d695771617738fad8405f054ade740f66561b5028a19055661818fcac0c9a",
-      "n_selettori": 65,
+  "provenance": {
+    "captured_at": "2026-10-21T07:48:47.356109+00:00",
+    "canonical_config": {
+      "selectors_hash": "647d695771617738fad8405f054ade740f66561b5028a19055661818fcac0c9a",
+      "n_selectors": 65,
       "max_pois": 20,
       "per_selector_cap": 10,
       "per_class_cap": 3,
-      "tipi_elemento": [
+      "element_types": [
         "node",
         "way",
         "relation"

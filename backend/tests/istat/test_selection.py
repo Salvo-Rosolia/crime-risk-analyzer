@@ -51,7 +51,7 @@ def _text(*lines: str) -> str:
 
 
 def _rows_read(raw: list[RawSelection]) -> list[tuple[str, str, str]]:
-    return [(g.rischio, g.voce, g.peso) for g in raw]
+    return [(g.risk, g.item, g.weight) for g in raw]
 
 
 def test_extract_removes_the_block_and_reads_the_lines() -> None:
@@ -117,11 +117,11 @@ def test_resolve_anchors_to_the_rows_and_discards_the_rest() -> None:
         )
     )
     selections, discards = resolve_selection(raw, [make_frame(), _THEFTS, _ROBBERIES])
-    assert [(s.riga.item, s.hazard, s.peso) for s in selections] == [
+    assert [(s.row.item, s.hazard, s.weight) for s in selections] == [
         ("THEFT", "Property_theft", "alto")
     ]
     assert discards == SelectionDiscards(
-        rischio_non_collegato=1, voce_non_nel_blocco=1, doppione=1
+        unlinked_risk=1, item_not_in_block=1, duplicate=1
     )
 
 
@@ -129,7 +129,7 @@ def test_resolve_does_not_choose_the_total_frame() -> None:
     _, raw, _ = extract_selection(_text("Furto di beni | totale | alto"))
     selections, discards = resolve_selection(raw, [make_frame(), _THEFTS])
     assert selections == []
-    assert discards.voce_non_nel_blocco == 1
+    assert discards.item_not_in_block == 1
 
 
 def test_resolve_counts_out_of_vocabulary_weight_and_malformed() -> None:
@@ -137,8 +137,8 @@ def test_resolve_counts_out_of_vocabulary_weight_and_malformed() -> None:
         _text("Rapina | rapine | enorme", "Rapina | rapine", "Rapina | rapine | ALTO.")
     )
     selections, discards = resolve_selection(raw, [_ROBBERIES], malformed=malformed)
-    assert [s.peso for s in selections] == ["alto"]
-    assert discards == SelectionDiscards(peso_non_valido=1, malformate=1)
+    assert [s.weight for s in selections] == ["alto"]
+    assert discards == SelectionDiscards(invalid_weight=1, malformed=1)
 
 
 def test_resolve_normalises_typographic_apostrophe_and_accents() -> None:
@@ -157,10 +157,10 @@ def test_resolve_normalises_typographic_apostrophe_and_accents() -> None:
 
 def test_sentence_composed_by_the_app_without_internal_pieces() -> None:
     selection = IstatSelection(
-        riga=_ROBBERIES.model_copy(update={"change_pct": 20}),
+        row=_ROBBERIES.model_copy(update={"change_pct": 20}),
         hazard="Robbery",
-        rischio="Rapina",
-        peso="alto",
+        risk="Rapina",
+        weight="alto",
     )
     sentence = _sentence(selection)
     assert sentence == (
@@ -175,14 +175,14 @@ def test_sentence_composed_by_the_app_without_internal_pieces() -> None:
 def test_sentence_does_not_report_the_match_kind() -> None:
     """The wider or narrower item of the risk is not a piece to show."""
     wide = IstatSelection(
-        riga=_THEFTS, hazard="Property_theft", rischio="Furto di beni", peso="alto"
+        row=_THEFTS, hazard="Property_theft", risk="Furto di beni", weight="alto"
     )
     assert _sentence(wide).endswith("in calo dal 2014.")
     narrow_row = _THEFTS.model_copy(
         update={"links": (make_link("Property_theft", "Furto di beni", "narrower"),)}
     )
     narrow = IstatSelection(
-        riga=narrow_row, hazard="Property_theft", rischio="Furto di beni", peso="alto"
+        row=narrow_row, hazard="Property_theft", risk="Furto di beni", weight="alto"
     )
     assert _sentence(narrow) == _sentence(wide)
     for sentence in (_sentence(wide), _sentence(narrow)):
@@ -199,7 +199,7 @@ def test_the_sentence_direction_is_that_of_the_context_row(
     """Direction: a single classification, shared with the indicator row."""
     r = _ROBBERIES.model_copy(update={"change_pct": variation})
     assert variation_direction(r) == direction_word
-    selection = IstatSelection(riga=r, hazard="Robbery", rischio="Rapina", peso="alto")
+    selection = IstatSelection(row=r, hazard="Robbery", risk="Rapina", weight="alto")
     assert f"un andamento {direction_word} dal {r.comparison_year}" in _sentence(
         selection
     )
@@ -210,7 +210,7 @@ def test_sentence_omits_uncomputed_trend() -> None:
     without = _THEFTS.model_copy(update={"change_pct": None, "no_change_reason": "x"})
     sentence = _sentence(
         IstatSelection(
-            riga=without, hazard="Property_theft", rischio="Furto di beni", peso="alto"
+            row=without, hazard="Property_theft", risk="Furto di beni", weight="alto"
         )
     )
     assert "andamento" not in sentence
@@ -223,7 +223,7 @@ def test_without_comparison_or_trend_no_sentence() -> None:
         update={"change_pct": None, "rate": None, "italy_rate": None}
     )
     selection = IstatSelection(
-        riga=empty, hazard="Property_theft", rischio="Furto di beni", peso="alto"
+        row=empty, hazard="Property_theft", risk="Furto di beni", weight="alto"
     )
     assert compose_sentence(selection) is None
     assert compose_sentences([selection]) == []
@@ -239,10 +239,10 @@ def test_sentence_order_depends_neither_on_the_weight_nor_on_the_model_order() -
     ]
     for weights in combinations:
         thefts = IstatSelection(
-            riga=_THEFTS, hazard="h", rischio="Furto di beni", peso=weights[0]
+            row=_THEFTS, hazard="h", risk="Furto di beni", weight=weights[0]
         )
         robberies = IstatSelection(
-            riga=_ROBBERIES, hazard="r", rischio="Rapina", peso=weights[1]
+            row=_ROBBERIES, hazard="r", risk="Rapina", weight=weights[1]
         )
         for selections in ([thefts, robberies], [robberies, thefts]):
             orders.add(tuple(compose_sentences(selections)))

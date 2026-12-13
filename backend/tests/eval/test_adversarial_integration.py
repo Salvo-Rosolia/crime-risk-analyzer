@@ -139,7 +139,7 @@ _POI: Poi = {
     "lon": 12.472,
     "osm_tags": "amenity=bank",
     "ontology_class": "Bank",
-    "citta": "Roma",
+    "city": "Roma",
 }
 
 _GEO: GeoResult = {
@@ -155,11 +155,11 @@ _BANK_PROFILE = PoiRiskProfile(
 )
 
 
-async def _fake_geo_source(citta: str, zona: str) -> GeoResult:
+async def _fake_geo_source(city: str, zone: str) -> GeoResult:
     return _GEO
 
 
-async def _fake_poi_source(bbox: Bbox, citta: str) -> list[Poi]:
+async def _fake_poi_source(bbox: Bbox, city: str) -> list[Poi]:
     return [_POI]
 
 

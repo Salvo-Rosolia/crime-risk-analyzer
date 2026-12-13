@@ -6,7 +6,7 @@
     "lon": 14.2688291,
     "osm_tags": "amenity=bank",
     "ontology_class": "Bank",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "3062007796",
@@ -15,7 +15,7 @@
     "lon": 14.2709043,
     "osm_tags": "amenity=bank",
     "ontology_class": "Bank",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "4779252524",
@@ -24,7 +24,7 @@
     "lon": 14.2711457,
     "osm_tags": "amenity=bank",
     "ontology_class": "Bank",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "8849783825",
@@ -33,7 +33,7 @@
     "lon": 14.2727307,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "10769049781",
@@ -42,7 +42,7 @@
     "lon": 14.2722786,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "11795114958",
@@ -51,7 +51,7 @@
     "lon": 14.2722915,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "6982408055",
@@ -60,7 +60,7 @@
     "lon": 14.2725569,
     "osm_tags": "amenity=bureau_de_change",
     "ontology_class": "Bank",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "11473300113",
@@ -69,7 +69,7 @@
     "lon": 14.271969,
     "osm_tags": "amenity=bureau_de_change",
     "ontology_class": "Bank",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "1527315922",
@@ -78,7 +78,7 @@
     "lon": 14.265417,
     "osm_tags": "amenity=hospital",
     "ontology_class": "Hospital",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "3062007807",
@@ -87,7 +87,7 @@
     "lon": 14.2704305,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "6982408067",
@@ -96,7 +96,7 @@
     "lon": 14.2726068,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "7158648844",
@@ -105,7 +105,7 @@
     "lon": 14.2676031,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "3484514024",
@@ -114,7 +114,7 @@
     "lon": 14.2700537,
     "osm_tags": "amenity=police",
     "ontology_class": "National_police",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "6883204087",
@@ -123,7 +123,7 @@
     "lon": 14.2724756,
     "osm_tags": "amenity=police",
     "ontology_class": "National_police",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "13823793272",
@@ -132,7 +132,7 @@
     "lon": 14.2717924,
     "osm_tags": "amenity=police",
     "ontology_class": "National_police",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "13810507283",
@@ -141,7 +141,7 @@
     "lon": 14.2694344,
     "osm_tags": "amenity=townhall",
     "ontology_class": "Town_hall",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "11260208400",
@@ -150,7 +150,7 @@
     "lon": 14.2676538,
     "osm_tags": "amenity=school",
     "ontology_class": "School",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "260320958",
@@ -159,7 +159,7 @@
     "lon": 14.2686842,
     "osm_tags": "amenity=school",
     "ontology_class": "School",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "262949451",
@@ -168,7 +168,7 @@
     "lon": 14.2665999,
     "osm_tags": "amenity=school",
     "ontology_class": "School",
-    "citta": "Napoli"
+    "city": "Napoli"
   },
   {
     "id": "321903743",
@@ -177,6 +177,6 @@
     "lon": 14.2725786,
     "osm_tags": "amenity=kindergarten",
     "ontology_class": "Kindergarten",
-    "citta": "Napoli"
+    "city": "Napoli"
   }
 ]

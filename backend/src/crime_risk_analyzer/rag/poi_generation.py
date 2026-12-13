@@ -303,5 +303,5 @@ async def generate_poi_narrative(
         raw_narrative=response.text,
         istat_enabled=istat_enabled,
         istat_data_version=istat_data_version() if istat_enabled else None,
-        istat_discarded_sentences=check.frasi_scartate if check else 0,
+        istat_discarded_sentences=check.discarded_sentences if check else 0,
     )

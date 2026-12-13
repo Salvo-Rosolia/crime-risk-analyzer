@@ -54,10 +54,10 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class CaptureCase:
-    """A case (citta, zona), succeeded or failed, for the summary of _capture."""
+    """A case (city, zone), succeeded or failed, for the summary of _capture."""
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
     error_type: str | None = None
     error: str | None = None
 
@@ -122,12 +122,12 @@ def _without_cut(source: PoiSource) -> PoiSourceWithCut:
     :func:`capturing_source` (#251).
 
     Needed ONLY for the ``_capture`` test doubles (``poi_source`` parameter,
-    #252): those stay plain ``(bbox, citta) -> list[Poi]`` without having to
+    #252): those stay plain ``(bbox, city) -> list[Poi]`` without having to
     fabricate a cut they do not know, and ``None`` declares it honestly.
     """
 
-    async def _wrapped(bbox: Bbox, citta: str) -> tuple[list[Poi], OsmCut | None]:
-        return await source(bbox, citta), None
+    async def _wrapped(bbox: Bbox, city: str) -> tuple[list[Poi], OsmCut | None]:
+        return await source(bbox, city), None
 
     return _wrapped
 
@@ -152,9 +152,9 @@ async def _capture(
     succeeded: list[CaptureCase] = []
     failed: list[CaptureCase] = []
     for case in config.cases:
-        # Capture keyed by (citta, zona) (#110): the comparative arms
+        # Capture keyed by (city, zone) (#110): the comparative arms
         # reuse the same fixture, without diverging Overpass queries per arm.
-        key = make_snapshot_key(case.citta, case.zona)
+        key = make_snapshot_key(case.city, case.zone)
         path = snapshot_path(results_dir, key)
         # Needed BEFORE the try to know, in case of failure, whether the snapshot
         # on disk was written by THIS attempt (to be cleaned up, #252) or
@@ -174,50 +174,50 @@ async def _capture(
         # the whole capture instead of isolating only this case.
         try:
             # Idempotence (skip-if-exists, #110 M2): do not re-capture the same
-            # (citta, zona) for a second arm -- it would reintroduce the
+            # (city, zone) for a second arm -- it would reintroduce the
             # confound. Skip ONLY if the snapshot is intact (#148): a
             # truncated/corrupt one must be re-captured, not silently replayed.
             # --force forces the re-capture.
             if not force and _snapshot_reusable(path):
                 logger.info(
                     "snapshot (%s, %s) già presente, riuso: %s",
-                    case.citta,
-                    case.zona,
+                    case.city,
+                    case.zone,
                     path,
                 )
                 # #267: reuse is the point where a changed selection policy
                 # (e.g. the caps of #254) can stay invisible longest
                 # -- an old file is never touched again until
-                # someone launches ``eval run`` on the same (citta, zona) and
+                # someone launches ``eval run`` on the same (city, zone) and
                 # reads the logs. Warning here, not only at run time, anticipates the
                 # signal to the moment when the capture itself already knows.
                 mismatch = describe_config_mismatch(snapshot_provenance(path))
                 if mismatch is not None:
                     logger.warning(
                         "riuso snapshot (%s, %s) con %s (#267)",
-                        case.citta,
-                        case.zona,
+                        case.city,
+                        case.zone,
                         mismatch,
                     )
-                succeeded.append(CaptureCase(case.citta, case.zona))
+                succeeded.append(CaptureCase(case.city, case.zone))
                 continue
             if not force and existed_before:
                 logger.warning(
                     "snapshot (%s, %s) presente ma vuoto/corrotto, ri-cattura: %s",
-                    case.citta,
-                    case.zona,
+                    case.city,
+                    case.zone,
                     path,
                 )
-            source = capturing_source(path, inner=inner, zona=case.zona)
+            source = capturing_source(path, inner=inner, zone=case.zone)
             # Path WITHOUT LLM whatever the config ``mode`` (#233): the
             # capture is input acquisition, not an experiment. The snapshot
             # is written by ``capturing_source`` when the Overpass fetch returns, and
-            # the key is (citta, zona) (#110): the narrative that
+            # the key is (city, zone) (#110): the narrative that
             # ``run_analysis`` would generate here is discarded output at the cost of
             # real tokens -- on 26/07 a third of the daily Groq quota, with
             # the K=3 run blocked for an hour.
             await run_baseline(
-                case.citta, case.zona, executor=executor, poi_source=source
+                case.city, case.zone, executor=executor, poi_source=source
             )
         except Exception as exc:
             # ``capturing_source`` writes the snapshot BEFORE an error
@@ -229,23 +229,23 @@ async def _capture(
             if not existed_before and path.exists():
                 path.unlink()
             logger.exception(
-                "cattura fallita per (%s, %s): %s", case.citta, case.zona, exc
+                "cattura fallita per (%s, %s): %s", case.city, case.zone, exc
             )
             failed.append(
                 CaptureCase(
-                    case.citta,
-                    case.zona,
+                    case.city,
+                    case.zone,
                     error_type=type(exc).__name__,
                     error=str(exc) or None,
                 )
             )
             continue
-        succeeded.append(CaptureCase(case.citta, case.zona))
+        succeeded.append(CaptureCase(case.city, case.zone))
 
     report_line = (
         f"riepilogo cattura: {len(succeeded)}/{len(config.cases)} catturati "
-        f"({', '.join(f'{c.citta}/{c.zona}' for c in succeeded) or 'nessuno'}); "
-        f"falliti: {', '.join(f'{c.citta}/{c.zona}' for c in failed) or 'nessuno'}"
+        f"({', '.join(f'{c.city}/{c.zone}' for c in succeeded) or 'nessuno'}); "
+        f"falliti: {', '.join(f'{c.city}/{c.zone}' for c in failed) or 'nessuno'}"
     )
     logger.info(report_line)
     # Besides the log: without an explicit ``logging`` configuration, the root
@@ -342,7 +342,7 @@ def main() -> int:
             # mixed configurations goes unnoticed (same reason as the
             # summary of ``_capture``, which does not rely on the log).
             summary = json.loads(records_path.read_text(encoding="utf-8"))["summary"]
-            for warning in summary["avvisi"]:
+            for warning in summary["warnings"]:
                 print(f"AVVISO: {warning}", file=sys.stderr)
     elif ns.command == "gold-sample":
         records = load_runs(results_dir, experiment=ns.experiment)

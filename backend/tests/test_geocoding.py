@@ -853,15 +853,15 @@ def test_negative_entry_expires_exactly_at_deadline(
     """Boundary: an instant before it is valid, at ``now == expires_at`` it is
     expired."""
     now = _fake_clock(monkeypatch, start=1000.0 - 0.5)
-    _negative_store()["luogo"] = 1000.0
+    _negative_store()["place"] = 1000.0
     hit = _geo_mod._negative_cache_hit  # pyright: ignore[reportPrivateUsage]
 
-    assert hit("luogo") is True
-    assert "luogo" in _negative_store()
+    assert hit("place") is True
+    assert "place" in _negative_store()
 
     now[0] = 1000.0
-    assert hit("luogo") is False
-    assert "luogo" not in _negative_store()
+    assert hit("place") is False
+    assert "place" not in _negative_store()
 
 
 def test_geocode_freeform_positive_cache_wins_over_negative(

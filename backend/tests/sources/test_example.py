@@ -97,16 +97,16 @@ def test_warnings_report_missing_labels() -> None:
     assert "missing_label" in codes
 
 
-def test_data_matches_delitti_json() -> None:
+def test_data_matches_offences_json() -> None:
     real = istat_data_or_none()
     assert real is not None
     example = example_set().istat.dati
     assert example is not None
     compared = 0
-    for place, per_item in example.delitti.valori.items():
+    for place, per_item in example.offences.values.items():
         for item, per_year in per_item.items():
             for year, value in per_year.items():
-                assert value == real.delitti.valori[place][item][year], (
+                assert value == real.offences.values[place][item][year], (
                     place,
                     item,
                     year,
@@ -122,21 +122,21 @@ def test_data_matches_delitti_json() -> None:
         ("058091", "CARTHEF", 2014),
     ]
     for place, item, year in sample:
-        assert example.delitti.valore(place, item, year) == real.delitti.valore(
+        assert example.offences.value(place, item, year) == real.offences.value(
             place, item, year
         )
-        assert example.delitti.valore(place, item, year) is not None
+        assert example.offences.value(place, item, year) is not None
 
 
 def test_example_places_are_three_municipalities_with_our_boundaries() -> None:
     data = example_set().istat.dati
     assert data is not None
-    assert {lg.nome_breve for lg in data.luoghi} == {"Roma", "Milano", "Napoli"}
+    assert {lg.short_name for lg in data.places} == {"Roma", "Milano", "Napoli"}
 
 
 def test_non_comparable_series_declared_in_the_table() -> None:
-    assert example_set().istat.voci_rottura == {"DAMAGE", "TOT"}
-    assert example_set().istat.mappatura["Burglary"].voce_istat is None
+    assert example_set().istat.break_items == {"DAMAGE", "TOT"}
+    assert example_set().istat.hazard_mapping["Burglary"].istat_item is None
 
 
 async def test_baseline_with_fake_pois_cites_the_example_ontology() -> None:
@@ -152,7 +152,7 @@ async def test_baseline_with_fake_pois_cites_the_example_ontology() -> None:
                 "lon": 12.49,
                 "osm_tags": "amenity=bank",
                 "ontology_class": "Bank",
-                "citta": city,
+                "city": city,
             }
         ]
 

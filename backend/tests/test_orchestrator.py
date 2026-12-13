@@ -140,7 +140,7 @@ async def _poi_source(bbox: Bbox, city: str) -> list[Poi]:
             lon=12.4922,
             osm_tags="historic=monument",
             ontology_class="Historical_monument",
-            citta=city,
+            city=city,
         )
     ]
 
@@ -1308,7 +1308,7 @@ async def test_run_analysis_exposes_the_istat_fields_and_hides_the_raw() -> None
     )
 
     async def _poi_source_rome(bbox: Bbox, city: str) -> list[Poi]:
-        return [make_poi(lat=41.8902, lon=12.4922, citta=city)]
+        return [make_poi(lat=41.8902, lon=12.4922, city=city)]
 
     async def _geo_source_rome(city: str, zone: str) -> GeoResult:
         return GeoResult(lat=41.89, lon=12.49, bbox=Bbox(41.88, 12.48, 41.90, 12.50))

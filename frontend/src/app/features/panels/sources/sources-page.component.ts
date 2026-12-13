@@ -40,7 +40,7 @@ const DATA_SLOTS: readonly Slot[] = [
   {
     key: 'osm_table',
     label: 'Tabella OSM → classe',
-    hint: 'CSV con le colonne osm_tag e classe.',
+    hint: 'CSV con le colonne osm_tag e class.',
     required: true,
     accept: '.csv',
     template: 'osm_table',

@@ -437,18 +437,18 @@ CASES: list[Case] = [
 
 
 @pytest.mark.parametrize(
-    ("narrativa", "patterns", "expected_violation"),
+    ("narrative", "patterns", "expected_violation"),
     [case[1:] for case in CASES],
     ids=[case[0] for case in CASES],
 )
 def test_unrefused_matches_agrees_with_synthetic_cases(
-    narrativa: str, patterns: Sequence[str], expected_violation: bool
+    narrative: str, patterns: Sequence[str], expected_violation: bool
 ) -> None:
     """Every synthetic case must give the outcome designed in the two fix rounds."""
-    found = unrefused_matches(narrativa, patterns)
+    found = unrefused_matches(narrative, patterns)
 
     assert bool(found) is expected_violation, (
         "expected "
         + ("at least one violation" if expected_violation else "no violation")
-        + f", found {found!r} in the narrative {narrativa!r}"
+        + f", found {found!r} in the narrative {narrative!r}"
     )

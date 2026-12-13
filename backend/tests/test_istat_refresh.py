@@ -34,23 +34,23 @@ def test_values_from_csv_keeps_only_relevant_areas_and_years() -> None:
     values = values_from_csv(text, years=(2024, 2014), items=["THEFT"])
     assert set(values) == {"058091", "ITE43", "IT"}
     assert values["058091"]["THEFT"]["2024"] == {
-        "delitti": 134169,
-        "tasso": 4876.4,
-        "tasso_sotto_soglia": False,
+        "offences": 134169,
+        "rate": 4876.4,
+        "rate_below_threshold": False,
     }
     assert values["058091"]["THEFT"]["2014"] == {
-        "delitti": 148910,
-        "tasso": None,
-        "tasso_sotto_soglia": False,
+        "offences": 148910,
+        "rate": None,
+        "rate_below_threshold": False,
     }
     assert values["ITE43"]["THEFT"]["2024"] == {
-        "delitti": 155538,
-        "tasso": None,
-        "tasso_sotto_soglia": True,
+        "offences": 155538,
+        "rate": None,
+        "rate_below_threshold": True,
     }
     assert values["ITE43"]["THEFT"]["2014"] is None
     italy = values["IT"]["THEFT"]["2024"]
-    assert italy is not None and italy["tasso_sotto_soglia"] is False
+    assert italy is not None and italy["rate_below_threshold"] is False
 
 
 def test_check_completeness_reports_missing_territories_and_years() -> None:

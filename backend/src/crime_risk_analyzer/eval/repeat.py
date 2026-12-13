@@ -35,8 +35,8 @@ from crime_risk_analyzer.eval.schema import (
 class ZoneVariance(BaseModel):
     """Standard deviation (population) of the K repetitions of a zone."""
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
     std: MetricValues
     n_reps: int  # valid repetitions (OK) used for mean/std
     n_dropped: int  # excluded repetitions (everything that is not OK)
@@ -63,7 +63,7 @@ def _group_by_zone(
 ) -> dict[tuple[str, str], list[RunRecord]]:
     groups: dict[tuple[str, str], list[RunRecord]] = defaultdict(list)
     for rec in records:
-        groups[(rec.citta, rec.zona)].append(rec)
+        groups[(rec.city, rec.zone)].append(rec)
     return groups
 
 
@@ -115,11 +115,11 @@ def _representative_narrative(group: list[RunRecord]) -> str:
     if none spoke. It is not a statistical sample: it serves to answer
     "did this zone produce a narrative?", not to represent its content.
     """
-    return next((rec.narrativa for rec in group if rec.narrativa.strip()), "")
+    return next((rec.narrative for rec in group if rec.narrative.strip()), "")
 
 
 def _consistent_poi_in_prompt(
-    citta: str, zona: str, valid: list[RunRecord]
+    city: str, zone: str, valid: list[RunRecord]
 ) -> list[str] | None:
     """The POIs in the prompt common to the valid repetitions of a zone (#349).
 
@@ -134,19 +134,19 @@ def _consistent_poi_in_prompt(
     ``None``,
     and the comparison will say that parity is not verifiable.
     """
-    values = [r.poi_nel_prompt for r in valid]
+    values = [r.pois_in_prompt for r in valid]
     if all(v is None for v in values):
         return None
     present = [v for v in values if v is not None]
     if len(present) < len(values):
         raise ValueError(
-            f"fold_arm: ripetizioni di {citta}/{zona} con e senza poi_nel_prompt "
+            f"fold_arm: ripetizioni di {city}/{zone} con e senza pois_in_prompt "
             "(record precedenti a #349 mescolati a record nuovi): non si mediano "
             "prompt con insiemi di POI diversi; rigirare tutte le ripetizioni"
         )
     if len({frozenset(v) for v in present}) > 1:
         raise ValueError(
-            f"fold_arm: ripetizioni di {citta}/{zona} con poi_nel_prompt diversi: "
+            f"fold_arm: ripetizioni di {city}/{zone} con pois_in_prompt diversi: "
             "non si mediano prompt con insiemi di POI diversi; rigirare tutte le "
             "ripetizioni con lo stesso codice"
         )
@@ -157,46 +157,46 @@ def _mean_record(
     source: RunRecord,
     metrics: Metrics,
     status: RunStatus,
-    narrativa: str = "",
+    narrative: str = "",
     istat_metrics: IstatMetrics | None = None,
-    poi_nel_prompt: list[str] | None = None,
+    pois_in_prompt: list[str] | None = None,
 ) -> RunRecord:
     """Mean-record of a zone; reuses the provenance (snapshot_id) of ``source``.
 
-    ``narrativa`` is representative, not averaged: see
+    ``narrative`` is representative, not averaged: see
     :func:`_representative_narrative`. ``istat_metrics`` (#345) is instead the
     SUM of the K repetitions (``istat_metrics.sum_istat_metrics``): counts,
     not an average, so summing it across repetitions stays correct.
 
     Of the record's ISTAT fields ONLY ``istat_metrics`` is folded:
-    ``istat_frasi_scartate``, ``narrativa_grezza``, ``frasi_escluse_m1`` and
-    ``frasi_escluse_senza_voce`` stay at the defaults (0 and ``None``) on the
+    ``istat_discarded_sentences``, ``raw_narrative``, ``m1_excluded_sentences`` and
+    ``m1_excluded_without_item`` stay at the defaults (0 and ``None``) on the
     mean-record. The removed sentences and those excluded from M1 (#369, #378) are
     already
-    counted in the sum (``IstatMetrics.frasi_scartabili``,
-    ``IstatMetrics.frasi_escluse_m1``,
-    ``IstatMetrics.frasi_escluse_senza_voce``), and the raw text, like the
+    counted in the sum (``IstatMetrics.discardable_sentences``,
+    ``IstatMetrics.m1_excluded_sentences``,
+    ``IstatMetrics.m1_excluded_without_item``), and the raw text, like the
     narrative, is not averaged; whoever wants them per repetition reads them on the
     repetition records.
     A zone whose repetitions have ISTAT metrics of different versions is not
     folded: the sum rejects it.
 
-    ``poi_nel_prompt`` (#349) is the single one of the valid repetitions
+    ``pois_in_prompt`` (#349) is the single one of the valid repetitions
     (:func:`_consistent_poi_in_prompt`): it serves ``compare_records`` to
     verify POI parity between the arms also on the K path.
     """
     return RunRecord(
-        run_id=f"{source.experiment}__{source.citta}__{source.zona}__mean".lower(),
+        run_id=f"{source.experiment}__{source.city}__{source.zone}__mean".lower(),
         experiment=source.experiment,
-        citta=source.citta,
-        zona=source.zona,
+        city=source.city,
+        zone=source.zone,
         mode=source.mode,
         model_id=source.model_id,
         status=status,
         metrics=metrics,
-        narrativa=narrativa,
+        narrative=narrative,
         n_poi=source.n_poi,
-        poi_nel_prompt=poi_nel_prompt,
+        pois_in_prompt=pois_in_prompt,
         istat_metrics=istat_metrics,
         provenance=source.provenance,
     )
@@ -206,7 +206,7 @@ def fold_arm(records: list[RunRecord]) -> FoldedArm:
     """Fold the K repetitions per zone into mean-record + variance.
 
     Raises :class:`ValueError` if ``records`` is empty, or if the valid repetitions
-    of a zone have different or mixed present/absent ``poi_nel_prompt``
+    of a zone have different or mixed present/absent ``pois_in_prompt``
     (#349, :func:`_consistent_poi_in_prompt`).
     """
     if not records:
@@ -214,8 +214,8 @@ def fold_arm(records: list[RunRecord]) -> FoldedArm:
     groups = _group_by_zone(records)
     mean_records: list[RunRecord] = []
     variances: list[ZoneVariance] = []
-    for citta, zona in sorted(groups):
-        group = groups[(citta, zona)]
+    for city, zone in sorted(groups):
+        group = groups[(city, zone)]
         # Only OK enters mean/std, expressed positively and not as a list of
         # statuses to exclude: a new value of the enum (``HARNESS_ERROR``)
         # is born with zeroed metrics, and a forgotten exclusion list would
@@ -228,8 +228,8 @@ def fold_arm(records: list[RunRecord]) -> FoldedArm:
             mean_records.append(_mean_record(group[0], _ZERO_METRICS, RunStatus.ERROR))
             variances.append(
                 ZoneVariance(
-                    citta=citta,
-                    zona=zona,
+                    city=city,
+                    zone=zone,
                     std=_ZERO_STD,
                     n_reps=0,
                     n_dropped=n_dropped,
@@ -248,13 +248,13 @@ def fold_arm(records: list[RunRecord]) -> FoldedArm:
                 RunStatus.OK,
                 _representative_narrative(valid),
                 sum_istat_metrics(r.istat_metrics for r in valid),
-                _consistent_poi_in_prompt(citta, zona, valid),
+                _consistent_poi_in_prompt(city, zone, valid),
             )
         )
         variances.append(
             ZoneVariance(
-                citta=citta,
-                zona=zona,
+                city=city,
+                zone=zone,
                 std=_std_metrics(valid),
                 n_reps=len(valid),
                 n_dropped=n_dropped,

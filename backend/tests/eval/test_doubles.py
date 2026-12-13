@@ -14,7 +14,7 @@ def test_make_poi_defaults() -> None:
         "lon": 12.49,
         "osm_tags": "amenity=bank",
         "ontology_class": "Bank",
-        "citta": "Roma",
+        "city": "Roma",
     }
 
 
@@ -24,14 +24,14 @@ def test_make_poi_overrides_only_the_given_fields() -> None:
         lon=12.5,
         osm_tags="amenity=school",
         ontology_class="School",
-        citta="Milano",
+        city="Milano",
     )
 
     assert poi["id"] == "node/2"
     assert poi["lon"] == 12.5
     assert poi["osm_tags"] == "amenity=school"
     assert poi["ontology_class"] == "School"
-    assert poi["citta"] == "Milano"
+    assert poi["city"] == "Milano"
     assert poi["name"] == "Banca A"
     assert poi["lat"] == 41.89
 

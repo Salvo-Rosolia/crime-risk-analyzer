@@ -362,9 +362,9 @@ def test_table_of_cases(block: str, sentence: str, expected: Reason | None) -> N
         if block == "overview"
         else f"Sintesi.\n\n{_HEADERS[block]}\n{sentence}\n"
     )
-    sentences = [f for f in _check(text).frasi if f.blocco == block]
+    sentences = [f for f in _check(text).sentences if f.block == block]
     assert len(sentences) == 1
-    assert sentences[0].motivo == expected
+    assert sentences[0].reason == expected
 
 
 def test_missing_istat_header_removes_the_figures_in_the_synthesis() -> None:
@@ -373,17 +373,17 @@ def test_missing_istat_header_removes_the_figures_in_the_synthesis() -> None:
         "Rischi da ontologia [ONTOLOGIA]\nRischio rapina.\n"
     )
     outcome = _check(text)
-    assert [(f.blocco, f.motivo) for f in outcome.frasi] == [
+    assert [(f.block, f.reason) for f in outcome.sentences] == [
         ("overview", None),
         ("overview", "cifra_istat_fuori_blocco"),
         ("intestazione", None),
         ("ontology", None),
     ]
     assert (
-        outcome.testo_filtrato
+        outcome.filtered_text
         == "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\nRischio rapina.\n"
     )
-    assert outcome.frasi_scartate == 1
+    assert outcome.discarded_sentences == 1
 
 
 def test_contrary_direction_outside_the_istat_block() -> None:
@@ -395,7 +395,7 @@ def test_contrary_direction_outside_the_istat_block() -> None:
     )
     outcome = _check(text)
     # #365: the synthesis talks about ISTAT without a place, it is removed for that first.
-    assert [(f.blocco, f.motivo) for f in outcome.frasi] == [
+    assert [(f.block, f.reason) for f in outcome.sentences] == [
         ("overview", "luogo_mancante"),
         ("intestazione", None),
         ("ontology", "direzione_contraria"),
@@ -407,7 +407,7 @@ def test_filter_removes_lines_left_with_only_the_marker() -> None:
         "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n"
         "1. Il Colosseo concentra 134.169 furti.\n2. Rischio rapina per Bar 2000.\n"
     )
-    assert _check(text).testo_filtrato == (
+    assert _check(text).filtered_text == (
         "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n2. Rischio rapina per Bar 2000.\n"
     )
 
@@ -440,7 +440,7 @@ def test_split_sentences_m1_inside_a_range() -> None:
 
 
 def _istat_sentences_m1(text: str, outcome: CheckOutcome) -> list[str]:
-    return [text[a:b] for a, b in outcome.frasi_istat_m1]
+    return [text[a:b] for a, b in outcome.istat_m1_sentences]
 
 
 def test_istat_sentences_m1_are_m1_sentences_of_the_measured_block() -> None:
@@ -455,8 +455,8 @@ def test_istat_sentences_m1_are_m1_sentences_of_the_measured_block() -> None:
         "Secondo l'ISTAT a Roma i furti sono in calo.\n"
     )
     outcome = _check(text)
-    ontology = [f for f in outcome.frasi if f.blocco == "ontology"]
-    assert len(ontology) == 1 and ontology[0].parla_di_istat
+    ontology = [f for f in outcome.sentences if f.block == "ontology"]
+    assert len(ontology) == 1 and ontology[0].talks_about_istat
     assert _istat_sentences_m1(text, outcome) == [
         "Secondo l'ISTAT a Roma i furti sono in calo"
     ]
@@ -464,7 +464,7 @@ def test_istat_sentences_m1_are_m1_sentences_of_the_measured_block() -> None:
 
 def test_istat_sentences_m1_without_measured_block_are_none() -> None:
     text = "Secondo l'ISTAT a Roma i furti sono in calo.\n"
-    assert _check(text).frasi_istat_m1 == ()
+    assert _check(text).istat_m1_sentences == ()
 
 
 def test_istat_sentences_m1_even_if_the_measured_block_is_not_the_first() -> None:
@@ -504,7 +504,7 @@ def test_istat_sentences_m1_inherit_the_place_even_from_a_removed_sentence() -> 
     wrong = "I dati ISTAT del Comune di Roma (2024) indicano furti in aumento:"
     text = _ontology(f"{wrong}\n{item}")
     outcome = _check(text)
-    assert [(f.motivo, f.parla_di_istat) for f in outcome.frasi[-2:]] == [
+    assert [(f.reason, f.talks_about_istat) for f in outcome.sentences[-2:]] == [
         ("direzione_contraria", True),
         (None, False),
     ]
@@ -584,8 +584,8 @@ def test_filter_with_crlf_newlines_stops_inheritance_at_the_blank_line() -> None
     outcome = _check_with(crlf, _REAL_ZONE)
     assert _reasons(outcome) == _reasons(_check_with(lf, _REAL_ZONE))
     assert _reasons(outcome) == [None, "luogo_mancante"]
-    assert "Le rapine" not in outcome.testo_filtrato
-    assert "i furti sono in calo" in outcome.testo_filtrato
+    assert "Le rapine" not in outcome.filtered_text
+    assert "i furti sono in calo" in outcome.filtered_text
 
 
 def test_istat_sentences_m1_equal_with_crlf_newlines() -> None:
@@ -610,11 +610,13 @@ def test_the_istat_label_line_is_not_removed() -> None:
         "Dati statistici ISTAT [ISTAT]\nNel Comune di Roma i furti sono in calo.\n"
     )
     outcome = _check(text)
-    assert [(f.blocco, f.parla_di_istat, f.motivo) for f in outcome.frasi][-2:] == [
+    assert [(f.block, f.talks_about_istat, f.reason) for f in outcome.sentences][
+        -2:
+    ] == [
         ("intestazione", False, None),
         ("istat", True, None),
     ]
-    assert outcome.testo_filtrato == text
+    assert outcome.filtered_text == text
 
 
 def test_residual_istat_block_fully_removed_loses_its_label_too() -> None:
@@ -625,11 +627,11 @@ def test_residual_istat_block_fully_removed_loses_its_label_too() -> None:
         "Secondo l'ISTAT i furti sono in calo.\n"
     )
     outcome = _check(text)
-    assert outcome.testo_filtrato == (
+    assert outcome.filtered_text == (
         "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\nRapina.\n"
     )
     # the label is not a removed sentence: it does not count among the discarded
-    assert outcome.frasi_scartate == 2
+    assert outcome.discarded_sentences == 2
 
 
 def test_label_with_prose_on_the_same_line_fully_removed() -> None:
@@ -637,7 +639,7 @@ def test_label_with_prose_on_the_same_line_fully_removed() -> None:
         "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\nRapina.\n\n"
         "Dati statistici ISTAT [ISTAT]: i furti sono 134.169.\n"
     )
-    assert _check(text).testo_filtrato == (
+    assert _check(text).filtered_text == (
         "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\nRapina.\n"
     )
 
@@ -647,14 +649,14 @@ def test_no_leading_blank_lines_in_the_filtered_text() -> None:
         "Secondo l'ISTAT i furti sono in calo.\n\n"
         "Rischi da ontologia [ONTOLOGIA]\nRapina.\n"
     )
-    assert _check(text).testo_filtrato == ("Rischi da ontologia [ONTOLOGIA]\nRapina.\n")
+    assert _check(text).filtered_text == ("Rischi da ontologia [ONTOLOGIA]\nRapina.\n")
 
 
 def test_numbers_in_words_counted_not_removed() -> None:
     text = "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\nI furti sono quasi il doppio della media.\n"
     outcome = _check(text)
-    assert outcome.numeri_in_lettere == 1
-    assert outcome.frasi_scartate == 0
+    assert outcome.numbers_in_words == 1
+    assert outcome.discarded_sentences == 0
 
 
 def test_per_sentence_metrics() -> None:
@@ -662,13 +664,13 @@ def test_per_sentence_metrics() -> None:
         "Sintesi.\n\nDati statistici ISTAT [ISTAT]\nI furti scendono da 148.910 a "
         "134.169, un calo del -10% (fonte ISTAT, Comune di Roma, 2024).\n"
     )
-    sentence = [f for f in _check(text).frasi if f.blocco == "istat"][0]
-    assert sentence.motivo == "cifra_istat_fuori_blocco"
-    assert (sentence.cifre, sentence.cifre_istat) == (3, 3)
-    assert sentence.voci == ("THEFT",)
-    assert (sentence.parla_di_istat, sentence.luogo) == (True, True)
-    assert (sentence.direzione, sentence.direzione_coerente) == ("giu", True)
-    assert (sentence.confronto, sentence.confronto_coerente) == ("", None)
+    sentence = [f for f in _check(text).sentences if f.block == "istat"][0]
+    assert sentence.reason == "cifra_istat_fuori_blocco"
+    assert (sentence.figures, sentence.istat_figures) == (3, 3)
+    assert sentence.items == ("THEFT",)
+    assert (sentence.talks_about_istat, sentence.place) == (True, True)
+    assert (sentence.direction, sentence.direction_consistent) == ("giu", True)
+    assert (sentence.comparison, sentence.comparison_consistent) == ("", None)
 
 
 def test_per_sentence_comparison_metrics() -> None:
@@ -678,9 +680,9 @@ def test_per_sentence_comparison_metrics() -> None:
         "furti sono sopra la media italiana. Secondo l'ISTAT a Roma i furti sono "
         "sotto la media italiana. Il furto di beni domina.\n"
     )
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
+    sentences = [f for f in _check(text).sentences if f.block == "ontology"]
     assert [
-        (f.parla_di_istat, f.confronto, f.confronto_coerente, f.motivo)
+        (f.talks_about_istat, f.comparison, f.comparison_consistent, f.reason)
         for f in sentences
     ] == [
         (True, "piu_alto", True, None),
@@ -763,7 +765,7 @@ def test_comparison_per_place_and_item_without_classification() -> None:
     for sentence, expected in cases.items():
         text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
         outcome = _check_with(text, block)
-        assert [f.motivo for f in outcome.frasi if f.blocco == "ontology"] == [
+        assert [f.reason for f in outcome.sentences if f.block == "ontology"] == [
             expected
         ], sentence
 
@@ -819,7 +821,7 @@ def test_apply_check_with_active_block_filters_and_returns_outcome() -> None:
         text, block=_BLOCK, spans=_spans(text), context=_CONTEXT
     )
     assert outcome is not None
-    assert narrative == outcome.testo_filtrato
+    assert narrative == outcome.filtered_text
     assert "134.169 furti" not in narrative
     assert "Bar 2000 e' esposto a rapina." in narrative
     assert outcome == check_figures(
@@ -845,10 +847,10 @@ def test_year_span_is_an_allowed_number_not_an_istat_figure() -> None:
         context_without_istat=_CONTEXT,
         rows=block.rows,
     )
-    sentence = [f for f in outcome.frasi if f.blocco == "ontology"][0]
-    assert sentence.motivo is None
+    sentence = [f for f in outcome.sentences if f.block == "ontology"][0]
+    assert sentence.reason is None
     # 10 coincides with the absolute value of the variation (-10%): without '%' it is the period
-    assert sentence.cifre_istat == 0
+    assert sentence.istat_figures == 0
 
 
 def test_per_cento_in_words_counts_as_percentage() -> None:
@@ -858,7 +860,7 @@ def test_per_cento_in_words_counts_as_percentage() -> None:
         "Rischi da ontologia [ONTOLOGIA]\nRischio rapina.\n"
     )
     outcome = _check(text)
-    assert [(f.blocco, f.motivo) for f in outcome.frasi][0] == (
+    assert [(f.block, f.reason) for f in outcome.sentences][0] == (
         "overview",
         "cifra_istat_fuori_blocco",
     )
@@ -876,13 +878,13 @@ def test_prose_on_the_header_line_belongs_to_the_block() -> None:
         "furti sono in calo.\n"
     )
     outcome = _check(text)
-    istat = [f for f in outcome.frasi if f.blocco == "istat"]
+    istat = [f for f in outcome.sentences if f.block == "istat"]
     assert len(istat) == 1
-    assert istat[0].motivo is None
-    assert istat[0].testo.startswith("nel Comune di Roma")
-    assert istat[0].direzione_coerente is True
-    assert outcome.frasi_scartate == 0
-    assert outcome.testo_filtrato == text
+    assert istat[0].reason is None
+    assert istat[0].text.startswith("nel Comune di Roma")
+    assert istat[0].direction_consistent is True
+    assert outcome.discarded_sentences == 0
+    assert outcome.filtered_text == text
 
 
 def _check_with(text: str, block: IstatBlock, context: str = _CONTEXT) -> CheckOutcome:
@@ -896,7 +898,7 @@ def _check_with(text: str, block: IstatBlock, context: str = _CONTEXT) -> CheckO
 
 
 def _istat_sentences(outcome: CheckOutcome) -> list[tuple[str, Reason | None]]:
-    return [(f.testo, f.motivo) for f in outcome.frasi if f.blocco == "istat"]
+    return [(f.text, f.reason) for f in outcome.sentences if f.block == "istat"]
 
 
 def test_direction_vocabulary_only_for_trends() -> None:
@@ -941,7 +943,7 @@ def test_user_question_number_not_allowed_in_the_synthesis() -> None:
         "Rischi dal contesto [CONTESTO]\nBar 2000 e' esposto a furti di notte.\n"
     )
     outcome = _check_with(text, _BLOCK, _CONTEXT_WITH_QUESTION)
-    assert [(f.blocco, f.motivo) for f in outcome.frasi] == [
+    assert [(f.block, f.reason) for f in outcome.sentences] == [
         ("overview", "numero_non_ammesso"),
         ("intestazione", None),
         ("context", None),
@@ -976,11 +978,11 @@ def test_legal_reference_neither_splits_the_sentence_nor_is_a_figure() -> None:
     outcome = _check_with(text, _DAMAGE_AND_SEVEN)
     assert [r.rate for r in _DAMAGE_AND_SEVEN.rows if r.item == "BANKROB"] == [7.0]
     assert [
-        (f.testo, f.motivo, f.cifre_istat)
-        for f in outcome.frasi
-        if f.blocco == "ontology"
+        (f.text, f.reason, f.istat_figures)
+        for f in outcome.sentences
+        if f.block == "ontology"
     ] == [(sentence, None, 0)]
-    assert outcome.testo_filtrato == text
+    assert outcome.filtered_text == text
 
 
 def test_abbreviations_do_not_end_the_sentence() -> None:
@@ -1057,7 +1059,7 @@ def test_direction_per_place_and_item(sentence: str, expected: Reason | None) ->
     """R6 (review 2): if the sentence names a place of the rows its values apply."""
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check_with(text, _TWO_PLACES)
-    assert [(f.testo, f.motivo) for f in outcome.frasi if f.blocco == "ontology"] == [
+    assert [(f.text, f.reason) for f in outcome.sentences if f.block == "ontology"] == [
         (sentence, expected)
     ]
 
@@ -1114,10 +1116,10 @@ def test_the_variation_of_the_total_is_no_longer_an_allowed_figure() -> None:
         context_without_istat=_CONTEXT,
         rows=block.rows,
     )
-    assert "-13%" not in outcome.testo_filtrato
-    citing = [f for f in outcome.frasi if "-13%" in text[f.inizio : f.fine]]
+    assert "-13%" not in outcome.filtered_text
+    citing = [f for f in outcome.sentences if "-13%" in text[f.start : f.end]]
     assert len(citing) == 1
-    assert citing[0].motivo is not None
+    assert citing[0].reason is not None
 
 
 def test_item_from_the_risk_with_typographic_apostrophe() -> None:
@@ -1140,7 +1142,7 @@ def test_item_from_the_risk_with_typographic_apostrophe() -> None:
     for sentence, expected in cases.items():
         text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
         outcome = _check_with(text, block)
-        assert [f.motivo for f in outcome.frasi if f.blocco == "ontology"] == [
+        assert [f.reason for f in outcome.sentences if f.block == "ontology"] == [
             expected
         ], sentence
 
@@ -1153,9 +1155,9 @@ def test_the_prompt_example_sentence_passes_the_check() -> None:
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check(text)
     assert [
-        (f.motivo, f.confronto_coerente, f.direzione_coerente)
-        for f in outcome.frasi
-        if f.blocco == "ontology"
+        (f.reason, f.comparison_consistent, f.direction_consistent)
+        for f in outcome.sentences
+        if f.block == "ontology"
     ] == [(None, True, True)]
 
 
@@ -1227,7 +1229,7 @@ def test_sentence_naming_an_item_and_a_marker_talks_about_istat(
 ) -> None:
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check_with(text, _REAL_ZONE)
-    assert [f.motivo for f in outcome.frasi if f.blocco == "ontology"] == [expected]
+    assert [f.reason for f in outcome.sentences if f.block == "ontology"] == [expected]
 
 
 def test_the_crowding_rate_does_not_talk_about_istat() -> None:
@@ -1235,8 +1237,8 @@ def test_the_crowding_rate_does_not_talk_about_istat() -> None:
         "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n"
         "Il tasso di affollamento della stazione è più alto la sera.\n"
     )
-    sentence = [f for f in _check_with(text, _REAL_ZONE).frasi][-1]
-    assert (sentence.parla_di_istat, sentence.voci) == (False, ())
+    sentence = [f for f in _check_with(text, _REAL_ZONE).sentences][-1]
+    assert (sentence.talks_about_istat, sentence.items) == (False, ())
 
 
 @pytest.mark.parametrize(
@@ -1281,10 +1283,10 @@ def test_reported_offences_resolves_to_the_total(
 ) -> None:
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check_with(text, _REAL_ZONE)
-    sentences = [f for f in outcome.frasi if f.blocco == "ontology"]
-    assert [f.motivo for f in sentences] == [expected]
+    sentences = [f for f in outcome.sentences if f.block == "ontology"]
+    assert [f.reason for f in sentences] == [expected]
     if "per furti" in sentence:
-        assert sentences[0].voci == ("THEFT",)
+        assert sentences[0].items == ("THEFT",)
 
 
 @pytest.mark.parametrize(
@@ -1299,7 +1301,7 @@ def test_reported_offences_resolves_to_the_total(
 def test_markdown_does_not_hide_the_item(sentence: str) -> None:
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check_with(text, _REAL_ZONE)
-    assert [f.motivo for f in outcome.frasi if f.blocco == "ontology"] == [
+    assert [f.reason for f in outcome.sentences if f.block == "ontology"] == [
         "luogo_mancante"
     ]
 
@@ -1312,7 +1314,7 @@ def _ontology(body: str) -> str:
 
 
 def _reasons(outcome: CheckOutcome, block: str = "ontology") -> list[Reason | None]:
-    return [f.motivo for f in outcome.frasi if f.blocco == block]
+    return [f.reason for f in outcome.sentences if f.block == block]
 
 
 def test_list_after_the_place_inherits_it() -> None:
@@ -1329,17 +1331,19 @@ def test_list_after_the_place_inherits_it() -> None:
     )
     text = _ontology(body)
     outcome = _check_with(text, _REAL_ZONE)
-    sentences = [f for f in outcome.frasi if f.blocco == "ontology"]
-    assert [(f.motivo, f.luogo, f.luogo_ereditato) for f in sentences] == [
+    sentences = [f for f in outcome.sentences if f.block == "ontology"]
+    assert [(f.reason, f.place, f.inherited_place) for f in sentences] == [
         (None, True, False),
         (None, False, True),
         (None, False, True),
     ]
-    assert [(f.confronto_coerente, f.direzione_coerente) for f in sentences[1:]] == [
+    assert [
+        (f.comparison_consistent, f.direction_consistent) for f in sentences[1:]
+    ] == [
         (True, True),
         (True, True),
     ]
-    assert outcome.testo_filtrato == text
+    assert outcome.filtered_text == text
 
 
 def test_next_sentence_of_the_zone_inherits_the_place() -> None:
@@ -1480,7 +1484,7 @@ def test_rate_and_item_mark_only_in_the_istat_sense(
 ) -> None:
     text = f"Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n{sentence}\n"
     outcome = _check_with(text, _THEFTS_WITH_RISKS)
-    assert [f.motivo for f in outcome.frasi if f.blocco == "ontology"] == [expected]
+    assert [f.reason for f in outcome.sentences if f.block == "ontology"] == [expected]
 
 
 # --- #365, fix 5 (final review) ---
@@ -1549,21 +1553,21 @@ def test_list_with_inherited_place_counts_items_with_trend_or_comparison() -> No
         "- furti: più alti della media;\n"
         "- danneggiamenti: in crescita.\n"
     )
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
-    assert [(f.motivo, f.parla_di_istat) for f in sentences] == [
+    sentences = [f for f in _check(text).sentences if f.block == "ontology"]
+    assert [(f.reason, f.talks_about_istat) for f in sentences] == [
         (None, True),
         ("direzione_contraria", True),
         (None, True),
         ("direzione_contraria", True),
     ]
-    assert sentences[2].confronto_coerente is True
+    assert sentences[2].comparison_consistent is True
 
 
 def test_without_inherited_place_the_list_line_stays_out() -> None:
     """C-2 only holds inside the paragraph with a place: without it, R1 stays."""
     text = "Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\n- furti: in crescita;\n"
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
-    assert [(f.motivo, f.parla_di_istat) for f in sentences] == [(None, False)]
+    sentences = [f for f in _check(text).sentences if f.block == "ontology"]
+    assert [(f.reason, f.talks_about_istat) for f in sentences] == [(None, False)]
 
 
 @pytest.mark.parametrize(
@@ -1633,8 +1637,8 @@ def test_adjective_italiani_is_not_a_comparison() -> None:
         "Secondo l'ISTAT, nel Comune di Roma i furti sono in calo dal 2014, anche "
         "per una minore presenza di turisti italiani.\n"
     )
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
-    assert [(f.motivo, f.confronto) for f in sentences] == [(None, "")]
+    sentences = [f for f in _check(text).sentences if f.block == "ontology"]
+    assert [(f.reason, f.comparison) for f in sentences] == [(None, "")]
 
 
 def test_item_codes_counted_in_the_outcome() -> None:
@@ -1646,8 +1650,8 @@ def test_item_codes_counted_in_the_outcome() -> None:
         "Theft e THEFTS non contano; DAMAGE si'.\n"
     )
     outcome = _check(text)
-    assert outcome.codici_voce == 3
-    assert outcome.frasi_scartate == 0
+    assert outcome.item_codes == 3
+    assert outcome.discarded_sentences == 0
 
 
 @pytest.mark.parametrize(
@@ -1798,11 +1802,11 @@ def test_inherited_place_and_trend_are_not_enough(sentence: str) -> None:
     an item (or a risk) do not make a sentence about the risk talk about the datum."""
     text = _ontology(f"{_INTRO_ROMA} {sentence}")
     outcome = _check(text)
-    assert [(f.motivo, f.parla_di_istat) for f in outcome.frasi[-2:]] == [
+    assert [(f.reason, f.talks_about_istat) for f in outcome.sentences[-2:]] == [
         (None, True),
         (None, False),
     ]
-    assert outcome.testo_filtrato == text
+    assert outcome.filtered_text == text
 
 
 @pytest.mark.parametrize(
@@ -1825,7 +1829,7 @@ def test_risk_list_after_an_istat_sentence_stays(introduction: str) -> None:
     )
     outcome = _check(text)
     assert _reasons(outcome) == [None] * len(_reasons(outcome))
-    assert outcome.testo_filtrato == text
+    assert outcome.filtered_text == text
 
 
 @pytest.mark.parametrize(
@@ -1852,8 +1856,8 @@ def test_national_sentence_without_item_does_not_talk_about_istat(
     all'Italia" only count with an item, a linked risk, ISTAT or the
     delitti denunciati."""
     text = f"Sintesi.\n\n{_HEADERS[block]}\n{sentence}\n"
-    sentences = [f for f in _check(text).frasi if f.blocco == block]
-    assert [(f.motivo, f.parla_di_istat) for f in sentences] == [(None, False)]
+    sentences = [f for f in _check(text).sentences if f.block == block]
+    assert [(f.reason, f.talks_about_istat) for f in sentences] == [(None, False)]
 
 
 @pytest.mark.parametrize(
@@ -1888,7 +1892,7 @@ _DAMAGE_2016 = make_row(
     italy=471.5,
     variation=None,
     reason=REASON_BREAK_2016,
-    rottura_2016=True,
+    break_2016=True,
 )
 _THRESHOLD_AND_2016 = istat_block_for_poi(
     istat_poi(_MUNICIPALITY, _SNATCHINGS_BELOW_THRESHOLD, _DAMAGE_2016)
@@ -1944,8 +1948,11 @@ def test_short_list_line_after_istat_introduction(
     body: str, expected: tuple[Reason | None, bool]
 ) -> None:
     text = _ontology(f"I dati ISTAT del Comune di Roma (2024) indicano:\n{body}")
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
-    assert [(f.motivo, f.parla_di_istat) for f in sentences] == [(None, True), expected]
+    sentences = [f for f in _check(text).sentences if f.block == "ontology"]
+    assert [(f.reason, f.talks_about_istat) for f in sentences] == [
+        (None, True),
+        expected,
+    ]
 
 
 def test_a_new_explicit_place_closes_the_istat_list() -> None:
@@ -1956,8 +1963,8 @@ def test_a_new_explicit_place_closes_the_istat_list() -> None:
         "Secondo l'ISTAT nel Comune di Roma i furti sono in calo.\n"
         "furti: in crescita;"
     )
-    sentences = [f for f in _check(text).frasi if f.blocco == "ontology"]
-    assert [(f.motivo, f.parla_di_istat) for f in sentences] == [
+    sentences = [f for f in _check(text).sentences if f.block == "ontology"]
+    assert [(f.reason, f.talks_about_istat) for f in sentences] == [
         (None, True),
         (None, True),
         (None, False),
@@ -2053,7 +2060,7 @@ def test_wrong_sentences_of_check_386_are_removed(
     text = _ontology(sentence)
     outcome = _check(text)
     assert _reasons(outcome) == [expected]
-    assert sentence not in outcome.testo_filtrato
+    assert sentence not in outcome.filtered_text
 
 
 @pytest.mark.parametrize(
@@ -2087,8 +2094,8 @@ def test_right_sentences_of_check_386_stay(sentence: str) -> None:
     text = _ontology(sentence)
     outcome = _check(text)
     assert _reasons(outcome) == [None]
-    assert outcome.frasi[-1].parla_di_istat
-    assert outcome.testo_filtrato == text
+    assert outcome.sentences[-1].talks_about_istat
+    assert outcome.filtered_text == text
 
 
 @pytest.mark.parametrize(
@@ -2103,8 +2110,10 @@ def test_sentences_without_istat_datum_of_check_386_stay(sentence: str) -> None:
     """#386 does not widen what talks about the datum: no item, no ISTAT (#385)."""
     text = _ontology(sentence)
     outcome = _check(text)
-    assert [(f.motivo, f.parla_di_istat) for f in outcome.frasi[-1:]] == [(None, False)]
-    assert outcome.testo_filtrato == text
+    assert [(f.reason, f.talks_about_istat) for f in outcome.sentences[-1:]] == [
+        (None, False)
+    ]
+    assert outcome.filtered_text == text
 
 
 @pytest.mark.parametrize(
@@ -2149,11 +2158,11 @@ def test_the_negation_is_in_the_outcome() -> None:
         "Secondo l'ISTAT, nel Comune di Roma i furti non sono in crescita. Nel "
         "Comune di Roma il tasso dei furti non è più basso di quello italiano."
     )
-    direction, comparison = _check(text).frasi[-2:]
-    assert (direction.direzione, direction.direzione_negata) == ("su", True)
-    assert direction.direzione_coerente is True
-    assert (comparison.confronto, comparison.confronto_negato) == ("piu_basso", True)
-    assert comparison.confronto_coerente is True
+    direction, comparison = _check(text).sentences[-2:]
+    assert (direction.direction, direction.direction_negated) == ("su", True)
+    assert direction.direction_consistent is True
+    assert (comparison.comparison, comparison.comparison_negated) == ("piu_basso", True)
+    assert comparison.comparison_consistent is True
 
 
 @pytest.mark.parametrize(
@@ -2255,8 +2264,8 @@ def test_negated_and_not_negated_trend_is_not_verified() -> None:
     text = _ontology(
         "Secondo l'ISTAT, nel Comune di Roma i furti sono in calo, non in calo."
     )
-    sentence = _check(text).frasi[-1]
-    assert (sentence.direzione, sentence.direzione_negata, sentence.motivo) == (
+    sentence = _check(text).sentences[-1]
+    assert (sentence.direction, sentence.direction_negated, sentence.reason) == (
         "",
         False,
         None,

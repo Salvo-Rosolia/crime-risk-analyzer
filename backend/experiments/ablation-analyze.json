@@ -3,9 +3,9 @@
   "mode": "analyze",
   "model": "claude",
   "cases": [
-    { "citta": "Roma", "zona": "Colosseo" },
-    { "citta": "Milano", "zona": "Duomo" },
-    { "citta": "Napoli", "zona": "Piazza Garibaldi" },
-    { "citta": "Torino", "zona": "Porta Nuova" }
+    { "city": "Roma", "zone": "Colosseo" },
+    { "city": "Milano", "zone": "Duomo" },
+    { "city": "Napoli", "zone": "Piazza Garibaldi" },
+    { "city": "Torino", "zone": "Porta Nuova" }
   ]
 }

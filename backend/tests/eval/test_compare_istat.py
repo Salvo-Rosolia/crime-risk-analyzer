@@ -31,33 +31,33 @@ from crime_risk_analyzer.eval.schema import (
 
 
 def _istat_metrics(
-    versione: int = 2,
-    frasi_escluse_m1: int = 0,
-    frasi_escluse_senza_voce: int | None = None,
+    version: int = 2,
+    m1_excluded_sentences: int = 0,
+    m1_excluded_without_item: int | None = None,
 ) -> IstatMetrics:
     return IstatMetrics(
-        versione=versione,
-        frasi_escluse_m1=frasi_escluse_m1,
-        frasi_escluse_senza_voce=frasi_escluse_senza_voce,
-        cifre_totali=4,
-        cifre_istat=1,
-        confronti_totali=2,
-        confronti_coerenti=1,
-        frasi_scartabili=1,
-        voci_fornite=3,
-        voci_citate=2,
-        frasi_istat=2,
-        frasi_istat_con_luogo=2,
-        direzioni_totali=1,
-        direzioni_coerenti=1,
-        corrispondenze_non_dichiarate=0,
-        numeri_in_lettere=0,
+        version=version,
+        m1_excluded_sentences=m1_excluded_sentences,
+        m1_excluded_without_item=m1_excluded_without_item,
+        figures_total=4,
+        istat_figures=1,
+        comparisons_total=2,
+        comparisons_consistent=1,
+        discardable_sentences=1,
+        items_provided=3,
+        items_cited=2,
+        istat_sentences=2,
+        istat_sentences_with_place=2,
+        directions_total=1,
+        directions_consistent=1,
+        undeclared_matches=0,
+        numbers_in_words=0,
     )
 
 
 def _rec(
     experiment: str,
-    zona: str,
+    zone: str,
     *,
     istat: bool,
     mode: Mode = "analyze",
@@ -65,10 +65,10 @@ def _rec(
     hallucination: float = 0.2,
 ) -> RunRecord:
     return RunRecord(
-        run_id=f"{experiment}__roma__{zona}".lower(),
+        run_id=f"{experiment}__roma__{zone}".lower(),
         experiment=experiment,
-        citta="Roma",
-        zona=zona,
+        city="Roma",
+        zone=zone,
         mode=mode,
         model_id=model,
         status=RunStatus.OK,
@@ -79,15 +79,15 @@ def _rec(
             latency_ms=100,
             cost_usd=0.001,
         ),
-        narrativa="testo",
+        narrative="testo",
         n_poi=1,
         # #349: record with the POIs in the prompt, like those the harness writes today.
-        poi_nel_prompt=["1"],
+        pois_in_prompt=["1"],
         istat_metrics=_istat_metrics() if istat else None,
         provenance=Provenance(
             code_commit="c",
             ontology_hash="o",
-            snapshot_id=f"roma__{zona}".lower(),
+            snapshot_id=f"roma__{zone}".lower(),
             model_id=model,
             prompt_hash="p",
             temperature=0.0,
@@ -152,7 +152,7 @@ def test_istat_metrics_side_by_side_in_the_report() -> None:
     a, b = _arms()
     comparison = compare_records(a, b, label_a="istat", label_b="base")
     assert [
-        (z.zona, z.a is not None, z.b is None) for z in comparison.istat_metrics
+        (z.zone, z.a is not None, z.b is None) for z in comparison.istat_metrics
     ] == [
         ("Colosseo", True, True),
         ("Termini", True, True),
@@ -208,7 +208,7 @@ def test_report_counts_apart_the_excluded_without_item_of_the_prompt() -> None:
         < section.index("Nota metodologica")
     )
     zone = json.loads(to_json(comparison))["istat_metrics"]
-    assert [z["a"]["frasi_escluse_senza_voce"] for z in zone] == [1, 0]
+    assert [z["a"]["m1_excluded_without_item"] for z in zone] == [1, 0]
 
 
 def test_excluded_without_item_do_not_touch_m1_nor_the_verdict() -> None:
@@ -250,31 +250,31 @@ def test_arms_with_istat_of_different_versions_have_a_warning() -> None:
         for z in ("Colosseo", "Termini")
     ]
     comparison = compare_records(old_records, new_records, label_a="v3", label_b="v4")
-    warning = comparison.avviso_versioni_istat
+    warning = comparison.istat_versions_warning
     assert warning.startswith(ISTAT_VERSIONS_DIFFER_HEAD)
     assert "`v3`: versione 3; `v4`: versione 4" in warning
     md = to_markdown(comparison)
-    assert md.index(ISTAT_VERSIONS_DIFFER_HEAD) < md.index("| citta |")
+    assert md.index(ISTAT_VERSIONS_DIFFER_HEAD) < md.index("| city |")
     # Field of the model (point 4 of the review): the JSON carries the same warning.
-    assert json.loads(to_json(comparison))["avviso_versioni_istat"] == warning
+    assert json.loads(to_json(comparison))["istat_versions_warning"] == warning
     same_pair = compare_records(new_records, new_records, label_a="x", label_b="y")
-    assert same_pair.avviso_versioni_istat == ""
+    assert same_pair.istat_versions_warning == ""
     assert ISTAT_VERSIONS_DIFFER_HEAD not in to_markdown(same_pair)
-    assert json.loads(to_json(same_pair))["avviso_versioni_istat"] == ""
+    assert json.loads(to_json(same_pair))["istat_versions_warning"] == ""
 
 
 def test_only_one_arm_with_istat_no_version_warning() -> None:
     a, b = _arms()
     comparison = compare_records(a, b, label_a="istat", label_b="base")
-    assert comparison.avviso_versioni_istat == ""
+    assert comparison.istat_versions_warning == ""
 
 
 def test_old_json_without_warning_is_readable() -> None:
     """The new field has a default: a comparison JSON written before is readable."""
     a, b = _arms()
     data = json.loads(to_json(compare_records(a, b, label_a="istat", label_b="base")))
-    del data["avviso_versioni_istat"]
-    assert Comparison.model_validate(data).avviso_versioni_istat == ""
+    del data["istat_versions_warning"]
+    assert Comparison.model_validate(data).istat_versions_warning == ""
 
 
 def test_without_istat_no_note_on_the_reduced_text() -> None:
@@ -410,10 +410,10 @@ def test_version_1_record_without_the_new_fields() -> None:
                         for k, v in _istat_metrics().model_dump().items()
                         if k
                         not in {
-                            "versione",
-                            "cifre_istat",
-                            "confronti_totali",
-                            "confronti_coerenti",
+                            "version",
+                            "istat_figures",
+                            "comparisons_total",
+                            "comparisons_consistent",
                         }
                     }
                 )

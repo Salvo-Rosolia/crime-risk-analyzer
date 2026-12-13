@@ -6,7 +6,7 @@ from crime_risk_analyzer.orchestrator import AnalyzeResponse, GeoZone, PoiOut
 from crime_risk_analyzer.rag.generation import Repro, RiskItem, RiskModel
 
 
-def _response(narrativa: str) -> AnalyzeResponse:
+def _response(narrative: str) -> AnalyzeResponse:
     return AnalyzeResponse(
         city="Roma",
         normalized_zone="Centro",
@@ -37,7 +37,7 @@ def _response(narrativa: str) -> AnalyzeResponse:
                 ],
             )
         ],
-        narrative=narrativa,
+        narrative=narrative,
         confidence_summary=ConfidenceSummary(verificato=1),
         llm_used="claude-x",
         latency_ms=10,

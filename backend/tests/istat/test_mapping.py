@@ -29,13 +29,13 @@ def test_pinned_count_forces_a_review() -> None:
     """Counts of the D3 table: a change of item or match moves them.
     The hazards per item also catch a move between items with the same
     match, which would leave the totals unchanged."""
-    mapped_items = [m for m in HAZARD_MAPPING.values() if m.voce_istat]
+    mapped_items = [m for m in HAZARD_MAPPING.values() if m.istat_item]
     assert len(mapped_items) == 100
-    assert Counter(m.corrispondenza for m in mapped_items) == Counter(
+    assert Counter(m.match_kind for m in mapped_items) == Counter(
         {"broader": 89, "exact": 8, "narrower": 3}
     )
-    assert len({m.voce_istat for m in mapped_items}) == 18
-    assert Counter(m.voce_istat for m in mapped_items) == Counter(
+    assert len({m.istat_item for m in mapped_items}) == 18
+    assert Counter(m.istat_item for m in mapped_items) == Counter(
         {
             "ARSON": 1,
             "ARTTHEF": 2,
@@ -60,22 +60,22 @@ def test_pinned_count_forces_a_review() -> None:
 
 
 def test_every_item_exists_in_the_dataset_and_is_not_the_total() -> None:
-    items = {m.voce_istat for m in HAZARD_MAPPING.values() if m.voce_istat}
+    items = {m.istat_item for m in HAZARD_MAPPING.values() if m.istat_item}
     assert items <= set(CATALOG)  # the 56 items are pinned in test_catalog
     assert "TOT" not in items  # D10: the total is only a frame
 
 
 def test_item_and_match_go_together() -> None:
     for hazard, m in HAZARD_MAPPING.items():
-        assert (m.voce_istat is None) == (m.corrispondenza is None), hazard
+        assert (m.istat_item is None) == (m.match_kind is None), hazard
 
 
 def test_review_fixes_are_in_the_table() -> None:
-    assert HAZARD_MAPPING["Vehicle_Theft"].voce_istat == "CARTHEF"
-    assert HAZARD_MAPPING["Vehicle_Theft"].corrispondenza == "narrower"
+    assert HAZARD_MAPPING["Vehicle_Theft"].istat_item == "CARTHEF"
+    assert HAZARD_MAPPING["Vehicle_Theft"].match_kind == "narrower"
     for hazard in ("Vandalism", "Property_damage"):
-        assert HAZARD_MAPPING[hazard].voce_istat == "DAMAGE"
-        assert HAZARD_MAPPING[hazard].corrispondenza == "narrower"
+        assert HAZARD_MAPPING[hazard].istat_item == "DAMAGE"
+        assert HAZARD_MAPPING[hazard].match_kind == "narrower"
     for hazard in (
         "Crime_explosion",
         "Counterfeiting_of_foodstuffs",
@@ -83,15 +83,15 @@ def test_review_fixes_are_in_the_table() -> None:
         "Traveller_with_counterfeit_ticket",
         "Drone_strike",
     ):
-        assert HAZARD_MAPPING[hazard].voce_istat is None, hazard
-    assert HAZARD_MAPPING["Traveler_robbery"].voce_istat == "STREETROB"
+        assert HAZARD_MAPPING[hazard].istat_item is None, hazard
+    assert HAZARD_MAPPING["Traveler_robbery"].istat_item == "STREETROB"
 
 
 def test_break_2016_consistent_per_item() -> None:
     by_item: dict[str, set[bool]] = {}
     for m in HAZARD_MAPPING.values():
-        if m.voce_istat:
-            by_item.setdefault(m.voce_istat, set()).add(m.rottura_2016)
+        if m.istat_item:
+            by_item.setdefault(m.istat_item, set()).add(m.break_2016)
     assert all(len(flag) == 1 for flag in by_item.values())
     used_in_break = {v for v in by_item if v in BREAK_ITEMS_2016}
     assert used_in_break == {"DAMAGE"}
@@ -108,16 +108,16 @@ def test_robberies_in_places_separate_from_shops() -> None:
         "Robbery_in_the_cinema",
         "Tobacconist's_shop_robbery",
     ):
-        assert HAZARD_MAPPING[hazard].voce_istat == "ROBBER", hazard
-        assert HAZARD_MAPPING[hazard].corrispondenza == "broader", hazard
-        assert "SDI" in HAZARD_MAPPING[hazard].nota, hazard
+        assert HAZARD_MAPPING[hazard].istat_item == "ROBBER", hazard
+        assert HAZARD_MAPPING[hazard].match_kind == "broader", hazard
+        assert "SDI" in HAZARD_MAPPING[hazard].note, hazard
     for hazard in (
         "Store_robbery",
         "Robbery_at_the_jewelry_store",
         "Robbery_at_the_mall",
     ):
-        assert HAZARD_MAPPING[hazard].voce_istat == "SHOPROB", hazard
-    by_item = Counter(m.voce_istat for m in HAZARD_MAPPING.values() if m.voce_istat)
+        assert HAZARD_MAPPING[hazard].istat_item == "SHOPROB", hazard
+    by_item = Counter(m.istat_item for m in HAZARD_MAPPING.values() if m.istat_item)
     assert by_item["SHOPROB"] == 3
     assert by_item["ROBBER"] == 4
     assert by_item["SHOPTHEF"] == 1  # Jewelry_theft: jeweller's = shop

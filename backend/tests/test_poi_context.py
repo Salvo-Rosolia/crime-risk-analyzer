@@ -31,7 +31,7 @@ def _poi(poi_id: str, name: str, ontology_class: str, lat: float, lon: float) ->
         lon=lon,
         osm_tags="",
         ontology_class=ontology_class,
-        citta="Roma",
+        city="Roma",
     )
 
 

@@ -91,9 +91,9 @@ def build_source_set(
         ),
         istat=IstatSource(
             dati=parsed.istat,
-            mappatura=parsed.mappatura,
-            voci_rottura=parsed.voci_rottura,
-            versione=parsed.versione,
+            hazard_mapping=parsed.hazard_mapping,
+            break_items=parsed.break_items,
+            version=parsed.version,
         ),
         labels=parsed.labels,
     )
@@ -138,4 +138,4 @@ def _check_poi_type_aliases(source_set: SourceSet) -> None:
 def fallback_places() -> tuple[Place, ...]:
     """Our own boundaries, for the places the boundaries file does not cover."""
     dati = istat_data_or_none()
-    return dati.luoghi if dati is not None else ()
+    return dati.places if dati is not None else ()

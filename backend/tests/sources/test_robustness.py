@@ -230,7 +230,7 @@ def test_unicode_separators_do_not_split_the_header() -> None:
 
 
 def test_semicolon_inside_a_quoted_field_is_not_the_separator() -> None:
-    content = b'"osm_tag;x",classe\namenity=bank,Banca\n'
+    content = b'"osm_tag;x",class\namenity=bank,Banca\n'
     report = _report(with_fields(osm_table=content))
     assert _codes(report) == ["missing_column"]
 
@@ -238,10 +238,10 @@ def test_semicolon_inside_a_quoted_field_is_not_the_separator() -> None:
 @pytest.mark.parametrize("data_rows", [3, 9_000])
 def test_separator_verdict_does_not_depend_on_the_file_size(data_rows: int) -> None:
     # An unterminated quote after a ';' in the header must not swallow the rows.
-    content = ('osm_tag,classe,x;"y\n' + "amenity=a,Banca,1\n" * data_rows).encode()
+    content = ('osm_tag,class,x;"y\n' + "amenity=a,Banca,1\n" * data_rows).encode()
     report = ValidationReport()
     table = read_csv_table(
-        content, "osm_table", required=("osm_tag", "classe"), report=report
+        content, "osm_table", required=("osm_tag", "class"), report=report
     )
     assert report.errors == []
     assert table is not None
@@ -253,27 +253,27 @@ def test_separator_verdict_does_not_depend_on_the_file_size(data_rows: int) -> N
 def test_semicolon_pass_overrunning_the_field_limit_falls_back_to_comma() -> None:
     # Each comma cell is small, but the ';' tokenisation has a cell over the csv limit.
     extras = ",".join(f"{n:04d}" + "y" * 4000 for n in range(40))
-    content = f"osm_tag;classe;{extras}\namenity=bank;Banca\n".encode()
+    content = f"osm_tag;class;{extras}\namenity=bank;Banca\n".encode()
     report = ValidationReport()
     table = read_csv_table(
-        content, "osm_table", required=("osm_tag", "classe"), report=report
+        content, "osm_table", required=("osm_tag", "class"), report=report
     )
     assert table is None
     assert [p.code for p in report.errors] == ["missing_column"] * 2
 
 
 def test_data_cell_over_the_field_limit_is_reported_not_raised() -> None:
-    content = ("osm_tag,classe\namenity=bank," + "x" * 200_000 + "\n").encode()
+    content = ("osm_tag,class\namenity=bank," + "x" * 200_000 + "\n").encode()
     report = ValidationReport()
     assert (
-        read_csv(content, "osm_table", required=("osm_tag", "classe"), report=report)
+        read_csv(content, "osm_table", required=("osm_tag", "class"), report=report)
         is None
     )
     assert [p.code for p in report.errors] == ["unreadable_csv"]
 
 
 def test_wide_comma_header_with_a_semicolon_skips_the_semicolon_pass() -> None:
-    content = b"osm_tag,classe;x" + b",c" * 2_500_000 + b"\n"
+    content = b"osm_tag,class;x" + b",c" * 2_500_000 + b"\n"
     start = time.monotonic()
     report = _report(with_fields(osm_table=content))
     assert time.monotonic() - start < 2
@@ -353,7 +353,7 @@ def test_many_valid_rows_with_semantic_error_stay_fast() -> None:
 
 
 def test_header_with_millions_of_columns_rejected_immediately() -> None:
-    content = b"osm_tag,classe" + b",c" * 2_500_000 + b"\n"
+    content = b"osm_tag,class" + b",c" * 2_500_000 + b"\n"
     start = time.monotonic()
     report = _report(with_fields(osm_table=content))
     assert time.monotonic() - start < 2
@@ -362,7 +362,7 @@ def test_header_with_millions_of_columns_rejected_immediately() -> None:
 
 def test_header_with_51_columns_rejected_and_with_50_accepted() -> None:
     extra_50 = ",".join(f"x{n}" for n in range(48))
-    ok = f"osm_tag,classe,{extra_50}\namenity=bank,Banca" + "," * 48 + "\n"
+    ok = f"osm_tag,class,{extra_50}\namenity=bank,Banca" + "," * 48 + "\n"
     _, report = check_sources(
         with_fields(
             osm_table=(ok + "amenity=hospital,Ospedale" + "," * 48 + "\n").encode()
@@ -370,12 +370,12 @@ def test_header_with_51_columns_rejected_and_with_50_accepted() -> None:
         VOCABULARY,
     )
     assert "too_many_columns" not in [p.code for p in report.errors]
-    report = _report(with_fields(osm_table=f"osm_tag,classe,{extra_50},y,z\n".encode()))
+    report = _report(with_fields(osm_table=f"osm_tag,class,{extra_50},y,z\n".encode()))
     assert _codes(report) == ["too_many_columns"]
 
 
 def test_duplicate_and_extra_columns_still_reported() -> None:
-    osm = "osm_tag,classe,classe,zeta,alfa\namenity=bank,Banca,Banca,1,2\n"
+    osm = "osm_tag,class,class,zeta,alfa\namenity=bank,Banca,Banca,1,2\n"
     parsed, report = check_sources(with_fields(osm_table=osm.encode()), VOCABULARY)
     assert parsed is None
     assert _codes(report) == ["duplicate_column"]
@@ -408,14 +408,14 @@ def test_valid_numeric_coordinates_pass() -> None:
 
 
 def test_row_cap_boundary_n_and_n_plus_one() -> None:
-    content = b"osm_tag,classe\n" + b"amenity=a,Banca\n" * 5
+    content = b"osm_tag,class\n" + b"amenity=a,Banca\n" * 5
     ok = ValidationReport()
     assert (
         len(
             read_csv(
                 content,
                 "osm_table",
-                required=("osm_tag", "classe"),
+                required=("osm_tag", "class"),
                 report=ok,
                 max_rows=5,
             )
@@ -428,7 +428,7 @@ def test_row_cap_boundary_n_and_n_plus_one() -> None:
         read_csv(
             content,
             "osm_table",
-            required=("osm_tag", "classe"),
+            required=("osm_tag", "class"),
             report=ko,
             max_rows=4,
         )
@@ -439,7 +439,7 @@ def test_row_cap_boundary_n_and_n_plus_one() -> None:
 
 def test_file_with_200001_rows_rejected_immediately() -> None:
     assert MAX_ROWS == 200_000
-    osm = "osm_tag,classe\n" + "".join(
+    osm = "osm_tag,class\n" + "".join(
         f"amenity=a{n},Banca\n" for n in range(MAX_ROWS + 1)
     )
     start = time.monotonic()
@@ -451,9 +451,9 @@ def test_file_with_200001_rows_rejected_immediately() -> None:
 def test_csv_with_200000_valid_rows_accepted_by_the_reader() -> None:
     """The generic row cap; the OSM table has its own, tighter one (#498)."""
     rows_csv = "".join(f"a{n},Banca\n" for n in range(MAX_ROWS))
-    content = ("osm_tag,classe\n" + rows_csv).encode()
+    content = ("osm_tag,class\n" + rows_csv).encode()
     report = ValidationReport()
-    rows = read_csv(content, "osm_table", required=("osm_tag", "classe"), report=report)
+    rows = read_csv(content, "osm_table", required=("osm_tag", "class"), report=report)
     assert report.ok
     assert rows is not None
     assert len(rows) == MAX_ROWS

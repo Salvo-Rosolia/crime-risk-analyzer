@@ -59,14 +59,14 @@ async def test_the_measure_is_the_request_that_generate_analysis_sends() -> None
             request = prepare_zone_request(
                 ctx, istat=istat, request_token_budget=_tight_budget()
             )
-            assert spy.calls == [(request.system_prompt, request.contesto.testo)]
+            assert spy.calls == [(request.system_prompt, request.context.text)]
             m = measure("z", ctx, istat=istat, budget=_tight_budget())
             assert m.estimated_total == (
                 _estimate_tokens(request.system_prompt)
-                + _estimate_tokens(request.contesto.testo)
+                + _estimate_tokens(request.context.text)
                 + DEFAULT_MAX_TOKENS
             )
-            assert m.pois_included == request.contesto.included_poi_count
+            assert m.pois_included == request.context.included_poi_count
 
 
 def test_suggested_budget_also_searches_above_the_default() -> None:

@@ -10,8 +10,8 @@ from crime_risk_analyzer.eval.schema import RunRecord
 
 _COLUMNS = [
     "run_id",
-    "citta",
-    "zona",
+    "city",
+    "zone",
     "mode",
     "model_id",
     "status",
@@ -51,8 +51,8 @@ def load_runs(results_dir: Path, experiment: str | None = None) -> list[RunRecor
 def _row(rec: RunRecord) -> list[str]:
     return [
         rec.run_id,
-        rec.citta,
-        rec.zona,
+        rec.city,
+        rec.zone,
         rec.mode,
         rec.model_id,
         rec.status.value,

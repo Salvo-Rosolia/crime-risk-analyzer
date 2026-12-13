@@ -87,7 +87,7 @@ def _pois(city: str) -> list[Poi]:
             name="Sportello Centrale",
             lon=12.4920,
             ontology_class=_CLASS,
-            citta=city,
+            city=city,
         ),
         make_poi(
             id="node/2",
@@ -96,7 +96,7 @@ def _pois(city: str) -> list[Poi]:
             lon=12.4925,
             osm_tags="amenity=school",
             ontology_class=_NEIGHBOUR_CLASS,
-            citta=city,
+            city=city,
         ),
     ]
 
@@ -110,14 +110,14 @@ def _istat_with_bank_robberies_above_threshold() -> IstatData:
     real = istat_data()
     values = {
         k: {v: dict(a) for v, a in items.items()}
-        for k, items in real.delitti.valori.items()
+        for k, items in real.offences.values.items()
     }
-    year = str(real.delitti.anno)
+    year = str(real.offences.year)
     base = values["058091"]["BANKROB"][year]
     assert base is not None
-    values["058091"]["BANKROB"][year] = base.model_copy(update={"delitti": 30})
-    crimes = real.delitti.model_copy(update={"valori": values})
-    return IstatData(delitti=crimes, luoghi=real.luoghi)
+    values["058091"]["BANKROB"][year] = base.model_copy(update={"offences": 30})
+    crimes = real.offences.model_copy(update={"values": values})
+    return IstatData(offences=crimes, places=real.places)
 
 
 def _custom_set() -> SourceSet:
@@ -134,9 +134,9 @@ def _custom_set() -> SourceSet:
         },
         istat=IstatSource(
             dati=_istat_with_bank_robberies_above_threshold(),
-            mappatura=active.istat.mappatura,
-            voci_rottura=active.istat.voci_rottura,
-            versione="v-custom",
+            hazard_mapping=active.istat.hazard_mapping,
+            break_items=active.istat.break_items,
+            version="v-custom",
         ),
     )
 

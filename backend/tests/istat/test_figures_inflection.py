@@ -80,12 +80,12 @@ def _sentence(sentence: str, *rows: IstatRow) -> CheckedSentence:
         context_without_istat="ZONA: Trastevere",
         rows=block.rows,
     )
-    (checked,) = [f for f in outcome.frasi if f.blocco == "ontology"]
+    (checked,) = [f for f in outcome.sentences if f.block == "ontology"]
     return checked
 
 
 _TRASTEVERE = (
-    "Sempre per il Comune di Roma (2024), {voce} hanno un tasso più alto rispetto "
+    "Sempre per il Comune di Roma (2024), {item} hanno un tasso più alto rispetto "
     "alla media nazionale e mostrano una crescita dal 2014."
 )
 
@@ -100,11 +100,11 @@ _TRASTEVERE = (
     ],
 )
 def test_trastevere_the_right_sentence_in_the_plural_stays(item: str) -> None:
-    sentence = _sentence(_TRASTEVERE.format(voce=item), _DAMAGE, _DAMARS)
-    assert sentence.voci == ("DAMARS",)
-    assert sentence.direzione_coerente is True
-    assert sentence.confronto_coerente is True
-    assert sentence.motivo is None
+    sentence = _sentence(_TRASTEVERE.format(item=item), _DAMAGE, _DAMARS)
+    assert sentence.items == ("DAMARS",)
+    assert sentence.direction_consistent is True
+    assert sentence.comparison_consistent is True
+    assert sentence.reason is None
 
 
 @pytest.mark.parametrize(
@@ -119,8 +119,8 @@ def test_trastevere_the_right_sentence_in_the_plural_stays(item: str) -> None:
 )
 def test_the_wrong_trend_in_the_plural_is_removed(sentence: str) -> None:
     checked = _sentence(sentence, _DAMAGE, _DAMARS)
-    assert checked.voci == ("DAMARS",)
-    assert checked.motivo == "direzione_contraria"
+    assert checked.items == ("DAMARS",)
+    assert checked.reason == "direzione_contraria"
 
 
 def test_the_two_items_named_separately_both_stay() -> None:
@@ -137,8 +137,8 @@ def test_the_two_items_named_separately_both_stay() -> None:
         _DAMAGE,
         _DAMARS,
     )
-    assert checked.voci == ("DAMAGE", "DAMARS")
-    assert checked.motivo == "direzione_contraria"
+    assert checked.items == ("DAMAGE", "DAMARS")
+    assert checked.reason == "direzione_contraria"
 
 
 @pytest.mark.parametrize(
@@ -196,7 +196,7 @@ def test_on_equal_length_the_item_wins_over_the_risk() -> None:
     checked = _sentence(
         "Nel Comune di Roma la rapina in banca resta un rischio.", BANK_ROBBERIES
     )
-    assert checked.voci == ("BANKROB",)
+    assert checked.items == ("BANKROB",)
 
 
 def test_labels_with_the_same_stems_apply_to_all_their_items() -> None:
@@ -211,8 +211,8 @@ def test_the_item_rate_in_the_singular_is_a_marker() -> None:
     checked = _sentence(
         "Nel Comune di Roma il tasso del furto con strappo e' in calo.", _SNATCHING
     )
-    assert checked.parla_di_istat is True
-    assert checked.motivo == "direzione_contraria"
+    assert checked.talks_about_istat is True
+    assert checked.reason == "direzione_contraria"
 
 
 def test_the_longer_linked_risk_wins_over_the_generic_item() -> None:
@@ -223,8 +223,8 @@ def test_the_longer_linked_risk_wins_over_the_generic_item() -> None:
         _THEFTS,
         _JEWELLER,
     )
-    assert checked.voci == ("SHOPTHEF",)
-    assert checked.motivo is None
+    assert checked.items == ("SHOPTHEF",)
+    assert checked.reason is None
 
 
 # --- Systematic search on the real catalog (#392 point 3) ---
@@ -232,8 +232,8 @@ def test_the_longer_linked_risk_wins_over_the_generic_item() -> None:
 
 def _real_labels() -> list[str]:
     """Labels of the 56 catalog items and of the linked risks, in lowercase."""
-    items = {v.etichetta.lower() for v in CATALOG.values()}
-    risks = {label_it(h).lower() for h, m in HAZARD_MAPPING.items() if m.voce_istat}
+    items = {v.label.lower() for v in CATALOG.values()}
+    risks = {label_it(h).lower() for h, m in HAZARD_MAPPING.items() if m.istat_item}
     return sorted(items | risks)
 
 
@@ -327,6 +327,6 @@ def test_the_catalog_collisions_are_only_the_known_ones() -> None:
 
 
 def test_the_known_collisions_lead_to_the_same_item() -> None:
-    assert HAZARD_MAPPING["Bank_robbery"].voce_istat == "BANKROB"
+    assert HAZARD_MAPPING["Bank_robbery"].istat_item == "BANKROB"
     assert label_it("Bank_robbery").lower() == "rapina in banca"
-    assert CATALOG["BANKROB"].etichetta == "rapine in banca"
+    assert CATALOG["BANKROB"].label == "rapine in banca"

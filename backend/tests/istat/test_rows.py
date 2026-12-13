@@ -146,7 +146,7 @@ def test_real_row_thefts_comune_di_roma() -> None:
 def test_real_row_rate_below_threshold_and_break() -> None:
     data = istat_data()
     rho = place_of(45.5306, 9.0402, data=data)  # Rho, Provincia di Milano
-    assert rho is not None and rho.codice == "ITC45"
+    assert rho is not None and rho.code == "ITC45"
     fires = istat_row(data, rho, "FOREARS")
     assert fires.rate is None and fires.rate_below_threshold
     assert fires.no_change_reason == REASON_BELOW_THRESHOLD

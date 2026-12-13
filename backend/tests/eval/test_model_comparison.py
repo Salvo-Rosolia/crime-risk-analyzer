@@ -58,7 +58,7 @@ GROQ_ARM = "ablation-analyze-groq"
 
 def _zones(name: str) -> list[tuple[str, str]]:
     cfg = load_config(EXPERIMENTS_DIR / f"{name}.json")
-    return [(c.citta, c.zona) for c in cfg.cases]
+    return [(c.city, c.zone) for c in cfg.cases]
 
 
 # --- config contract: the two arms analyze/claude and analyze/groq -----------
@@ -89,7 +89,7 @@ def test_both_model_arms_share_the_same_four_zones() -> None:
 
 def test_model_arms_zones_anchored_to_c1_roster() -> None:
     """The 4 zones are the first 4 of the C1 validation roster (#31)."""
-    roster_pairs = [(city.citta, city.zona) for city in ROSTER]
+    roster_pairs = [(city.city, city.zone) for city in ROSTER]
     assert _zones(GROQ_ARM) == roster_pairs[:4]
 
 
@@ -116,8 +116,8 @@ _GROQ_METRICS: tuple[tuple[float, float, int, float], ...] = (
 
 def _rec(
     experiment: str,
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     *,
     model_id: str,
     grounding: float,
@@ -132,10 +132,10 @@ def _rec(
     zone cite the same snapshot, so the comparison is iso-input.
     """
     return RunRecord(
-        run_id=f"{experiment}__{citta}__{zona}".lower(),
+        run_id=f"{experiment}__{city}__{zone}".lower(),
         experiment=experiment,
-        citta=citta,
-        zona=zona,
+        city=city,
+        zone=zone,
         mode="analyze",
         model_id=model_id,
         status=RunStatus.OK,
@@ -145,12 +145,12 @@ def _rec(
             latency_ms=latency_ms,
             cost_usd=cost_usd,
         ),
-        narrativa="x",
+        narrative="x",
         n_poi=1,
         provenance=Provenance(
             code_commit="c",
             ontology_hash="o",
-            snapshot_id=make_snapshot_key(citta, zona),
+            snapshot_id=make_snapshot_key(city, zone),
             model_id=model_id,
             prompt_hash="p",
             temperature=0.0,
@@ -168,8 +168,8 @@ def _arm(
     return [
         _rec(
             experiment,
-            city.citta,
-            city.zona,
+            city.city,
+            city.zone,
             model_id=model_id,
             grounding=g,
             hallucination=h,
@@ -191,7 +191,7 @@ def _groq_arm() -> list[RunRecord]:
 def test_two_model_comparison_computes_per_zone_delta() -> None:
     """Reuse of compare_records on claude vs groq: delta = claude - groq."""
     cmp = compare_records(_claude_arm(), _groq_arm(), label_a="claude", label_b="groq")
-    by_zone = {(z.citta, z.zona): z for z in cmp.zones}
+    by_zone = {(z.city, z.zone): z for z in cmp.zones}
     roma = by_zone[("Roma", "Colosseo")]
     assert roma.a.grounding == pytest.approx(0.90)
     assert roma.b.grounding == pytest.approx(0.70)
@@ -213,7 +213,7 @@ def test_to_json_report_has_both_models_delta_and_aggregate() -> None:
     data = json.loads(to_json(cmp))
     assert data["label_a"] == "claude"
     assert data["label_b"] == "groq"
-    zones = {(z["citta"], z["zona"]): z for z in data["zones"]}
+    zones = {(z["city"], z["zone"]): z for z in data["zones"]}
     assert len(zones) == 4
     roma = zones[("Roma", "Colosseo")]
     for metric in ("grounding", "hallucination", "latency_ms", "cost_usd"):
@@ -293,7 +293,7 @@ def test_write_comparison_also_writes_json_sibling(tmp_path: Path) -> None:
 # --- regression finding A (#163): metric -> verdict -----------------------
 
 
-def _resp163(narrativa: str) -> AnalyzeResponse:
+def _resp163(narrative: str) -> AnalyzeResponse:
     """AnalyzeResponse with anchors {"banca a", "bank_robbery"}; given narrative."""
     return AnalyzeResponse(
         city="Roma",
@@ -322,7 +322,7 @@ def _resp163(narrativa: str) -> AnalyzeResponse:
                 ],
             )
         ],
-        narrative=narrativa,
+        narrative=narrative,
         confidence_summary=ConfidenceSummary(verificato=1),
         llm_used="claude-sonnet-4-6",
         latency_ms=100,

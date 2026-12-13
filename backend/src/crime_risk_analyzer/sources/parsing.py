@@ -11,17 +11,17 @@ not know the active set, the sessions or the request context: it is pure.
 The five files:
 
 * **ontology** (Turtle or OWL/RDF-XML): :mod:`.ontology_reader`;
-* **OSM -> class table** (``osm_table``): ``osm_tag,classe``;
-* **statistical data** (``data``): ``luogo,voce,voce_etichetta,anno,delitti,tasso``
-  and, optional, ``tasso_sotto_soglia`` (``si``/``no``). The most recent year of the
-  file is the current year, the comparison one is ``anno - 10``; ``IT`` is the
-  national row and ``TOT`` the total item (like ``delitti.json``); version =
+* **OSM -> class table** (``osm_table``): ``osm_tag,class``;
+* **statistical data** (``data``): ``place,item,item_label,year,offences,rate``
+  and, optional, ``rate_below_threshold`` (``yes``/``no``). The most recent year of the
+  file is the current year, the comparison one is ``year - 10``; ``IT`` is the
+  national row and ``TOT`` the total item (like ``offences.json``); version =
   first 12 characters of the file's SHA-256;
-* **hazard -> item table** (``hazard_table``): ``hazard,voce,corrispondenza``
-  and, optional, ``serie_non_confrontabile`` (``si``/``no``) and ``nota``;
+* **hazard -> item table** (``hazard_table``): ``hazard,item,match_kind``
+  and, optional, ``non_comparable_series`` (``yes``/``no``) and ``note``;
 * **boundaries** (``boundaries``, optional): GeoJSON ``FeatureCollection`` with in
-  ``properties`` ``codice``, ``tipo`` (``comune``/``provincia``), ``nome``,
-  ``nome_breve`` and, optional, ``provincia``. Without the file only the
+  ``properties`` ``code``, ``type`` (``municipality``/``province``), ``name``,
+  ``short_name`` and, optional, ``province``. Without the file only the
   boundaries passed in ``fallback_places`` (our own) apply.
 
 The check runs before activating anything and collects ALL the problems.
@@ -37,18 +37,17 @@ import math
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import cast
+from typing import cast, get_args
 
 from rdflib import Graph
 
 from crime_risk_analyzer.istat.data import (
     ITALY_CODE,
-    PLACE_TYPE_FROM_FILE,
     TOTAL_ITEM,
-    FilePlaceType,
     IstatData,
     OffencesFile,
     Place,
+    PlaceType,
     YearValue,
 )
 from crime_risk_analyzer.istat.mapping import HazardMapping, MatchKind
@@ -95,29 +94,23 @@ __all__ = [
 ]
 
 #: The only column with decimals; in a ``;`` file it can use the decimal comma.
-RATE_COLUMN = "tasso"
-OSM_COLUMNS = ("osm_tag", "classe")
+RATE_COLUMN = "rate"
+OSM_COLUMNS = ("osm_tag", "class")
 DATA_COLUMNS = (
-    "luogo",
-    "voce",
-    "voce_etichetta",
-    "anno",
-    "delitti",
+    "place",
+    "item",
+    "item_label",
+    "year",
+    "offences",
     RATE_COLUMN,
 )
-DATA_OPTIONAL_COLUMNS = ("tasso_sotto_soglia",)
-HAZARD_COLUMNS = ("hazard", "voce", "corrispondenza")
-HAZARD_OPTIONAL_COLUMNS = ("serie_non_confrontabile", "nota")
+DATA_OPTIONAL_COLUMNS = ("rate_below_threshold",)
+HAZARD_COLUMNS = ("hazard", "item", "match_kind")
+HAZARD_OPTIONAL_COLUMNS = ("non_comparable_series", "note")
 
-#: Values of the ``corrispondenza`` column of the uploaded CSV (Italian: the on-disk
-#: formats are renamed by #569) and their API counterpart.
-_MATCH_FROM_FILE: dict[str, MatchKind] = {
-    "esatta": "exact",
-    "piu_larga": "broader",
-    "piu_stretta": "narrower",
-}
-_MATCHES: tuple[str, ...] = tuple(_MATCH_FROM_FILE)
-_PLACE_TYPES: tuple[str, ...] = tuple(PLACE_TYPE_FROM_FILE)
+#: Values of the ``match_kind`` column of the uploaded CSV (same as the API ones).
+_MATCHES: tuple[MatchKind, ...] = get_args(MatchKind)
+_PLACE_TYPES: tuple[PlaceType, ...] = get_args(PlaceType)
 _OSM_TAG = re.compile(r"[A-Za-z0-9_:\-]+=[A-Za-z0-9_:.\-]+")
 _PLACE_CODE = re.compile(r"[A-Za-z0-9_\-]{1,20}")
 _ITEM_CODE = re.compile(r"[A-Za-z0-9_]{1,40}")
@@ -160,11 +153,11 @@ class ParsedSources:
     #: Data and places with boundaries (only places that have data), like ``load_data``.
     istat: IstatData
     #: Hazard -> item (same shape as ``istat.mapping.HAZARD_MAPPING``).
-    mappatura: dict[str, HazardMapping]
+    hazard_mapping: dict[str, HazardMapping]
     #: Items with a non-comparable series (equivalent of ``BREAK_ITEMS_2016``).
-    voci_rottura: frozenset[str]
+    break_items: frozenset[str]
     #: First 12 characters of the SHA-256 of the data file.
-    versione: str
+    version: str
 
 
 def read_sources(
@@ -210,7 +203,7 @@ def check_sources(
         else None
     )
     parsed_data = _read_data(files.data, report) if "data" in allowed else None
-    mappatura = (
+    hazard_mapping = (
         _read_hazard(files.hazard_table, ontology_reading, parsed_data, report)
         if "hazard_table" in allowed
         else None
@@ -220,7 +213,7 @@ def check_sources(
         if files.boundaries is not None and "boundaries" in allowed
         else {}
     )
-    luoghi = (
+    places = (
         _choose_places(parsed_data, boundary_places, fallback_places, report)
         if parsed_data is not None
         and (files.boundaries is None or "boundaries" in allowed)
@@ -232,14 +225,14 @@ def check_sources(
         or ontology_reading is None
         or osm is None
         or parsed_data is None
-        or mappatura is None
-        or luoghi is None
+        or hazard_mapping is None
+        or places is None
     ):
         return None, report
 
-    delitti = _offences_file(parsed_data, files.data)
-    versione = delitti.estratto_il
-    voci_rottura, per_hazard = mappatura
+    offences = _offences_file(parsed_data, files.data)
+    version = offences.extracted_on
+    break_items, per_hazard = hazard_mapping
     return (
         ParsedSources(
             graph=ontology_reading.graph,
@@ -248,10 +241,10 @@ def check_sources(
             labels=ontology_reading.labels,
             osm_to_class=dict(osm.tag_to_class),
             family_order=osm.families,
-            istat=IstatData(delitti=delitti, luoghi=luoghi),
-            mappatura=per_hazard,
-            voci_rottura=voci_rottura,
-            versione=versione,
+            istat=IstatData(offences=offences, places=places),
+            hazard_mapping=per_hazard,
+            break_items=break_items,
+            version=version,
         ),
         report,
     )
@@ -270,16 +263,16 @@ def _check_sizes(files: UploadedFiles, report: ValidationReport) -> set[FileName
         ("boundaries", files.boundaries, MAX_BYTES_GEOJSON),
     ]
     allowed: set[FileName] = set()
-    for nome, content, limit in limits:
+    for name, content, limit in limits:
         if content is not None and len(content) > limit:
             report.error(
                 "file_too_large",
-                nome,
+                name,
                 f"il file pesa {len(content) / (1024 * 1024):.1f} MB, "
                 f"il massimo e' {limit // (1024 * 1024)} MB",
             )
         else:
-            allowed.add(nome)
+            allowed.add(name)
     return allowed
 
 
@@ -307,7 +300,7 @@ def _read_osm(
     tag_to_class: dict[str, str] = {}
     seen: set[str] = set()
     for row in rows:
-        tag, class_name = row.cells["osm_tag"], row.cells["classe"]
+        tag, class_name = row.cells["osm_tag"], row.cells["class"]
         if _OSM_TAG.fullmatch(tag) is None:
             report.error(
                 "invalid_osm_tag",
@@ -344,17 +337,17 @@ def _read_osm(
 
 @dataclass(frozen=True)
 class _Data:
-    anno: int
-    voci: dict[str, str]
-    valori: dict[str, dict[str, dict[str, YearValue | None]]]
+    year: int
+    items: dict[str, str]
+    values: dict[str, dict[str, dict[str, YearValue | None]]]
 
 
 def _yes_no(value: str) -> bool | None:
-    """``True``/``False`` for ``si``/``no`` (empty = ``no``); ``None`` if not valid."""
+    """``True``/``False`` for ``yes``/``no`` (empty = ``no``); ``None`` if not valid."""
     cleaned = value.strip().lower()
     if cleaned in ("", "no"):
         return False
-    if cleaned in ("si", "sì"):
+    if cleaned == "yes":
         return True
     return None
 
@@ -370,36 +363,36 @@ def _read_data(content: bytes, report: ValidationReport) -> _Data | None:
     if table is None:
         return None
     decimal_comma = table.delimiter == ";"
-    voci: dict[str, str] = {}
-    valori: dict[str, dict[str, dict[str, YearValue | None]]] = {}
+    items: dict[str, str] = {}
+    values: dict[str, dict[str, dict[str, YearValue | None]]] = {}
     for row in table.rows:
-        _data_row(row, voci, valori, report, decimal_comma=decimal_comma)
-    if not valori:
+        _data_row(row, items, values, report, decimal_comma=decimal_comma)
+    if not values:
         return None
-    if ITALY_CODE not in valori:
+    if ITALY_CODE not in values:
         report.error(
             "national_row_missing",
             "data",
-            f"manca la riga nazionale (luogo={ITALY_CODE}), serve per il "
+            f"manca la riga nazionale (place={ITALY_CODE}), serve per il "
             "confronto con il tasso nazionale",
         )
     years = [
-        int(a) for per_item in valori.values() for v in per_item.values() for a in v
+        int(a) for per_item in values.values() for v in per_item.values() for a in v
     ]
-    anno = max(years)
+    year = max(years)
     if not any(
-        str(anno - _COMPARISON_YEARS) in per_year
-        for per_item in valori.values()
+        str(year - _COMPARISON_YEARS) in per_year
+        for per_item in values.values()
         for per_year in per_item.values()
     ):
         report.warning(
             "comparison_year_missing",
             "data",
-            f"nessun dato per l'anno di confronto {anno - _COMPARISON_YEARS}: "
+            f"nessun dato per l'anno di confronto {year - _COMPARISON_YEARS}: "
             "la tendenza non si calcola",
         )
     without_total = sorted(
-        place for place, per_item in valori.items() if TOTAL_ITEM not in per_item
+        place for place, per_item in values.items() if TOTAL_ITEM not in per_item
     )
     if without_total:
         report.warning(
@@ -408,13 +401,13 @@ def _read_data(content: bytes, report: ValidationReport) -> _Data | None:
             f"nessuna riga della voce {TOTAL_ITEM} (totale) per: "
             f"{', '.join(without_total)}",
         )
-    return _Data(anno=anno, voci=voci, valori=valori)
+    return _Data(year=year, items=items, values=values)
 
 
 def _data_row(
     row: CsvRow,
-    voci: dict[str, str],
-    valori: dict[str, dict[str, dict[str, YearValue | None]]],
+    items: dict[str, str],
+    values: dict[str, dict[str, dict[str, YearValue | None]]],
     report: ValidationReport,
     *,
     decimal_comma: bool,
@@ -422,50 +415,50 @@ def _data_row(
     c = row.cells
     ok = True
 
-    def add_error(codice: str, message: str) -> None:
+    def add_error(code: str, message: str) -> None:
         nonlocal ok
         ok = False
-        report.error(codice, "data", message, line=row.line)
+        report.error(code, "data", message, line=row.line)
 
-    place, voce, label = c["luogo"], c["voce"], c["voce_etichetta"]
+    place, item, label = c["place"], c["item"], c["item_label"]
     if _PLACE_CODE.fullmatch(place) is None:
         add_error(
             "invalid_code",
             f"codice luogo {place[:40]!r} non valido: massimo 20 tra lettere, "
             "cifre, _ e -",
         )
-    if _ITEM_CODE.fullmatch(voce) is None:
+    if _ITEM_CODE.fullmatch(item) is None:
         add_error(
             "invalid_code",
-            f"codice voce {voce[:40]!r} non valido: massimo 40 tra lettere, cifre e _",
+            f"codice voce {item[:40]!r} non valido: massimo 40 tra lettere, cifre e _",
         )
     reason = check_text(label)
     if reason is not None:
-        add_error("text_not_allowed", f"etichetta della voce {voce[:40]!r}: {reason}")
-    elif voce in voci and voci[voce] != label:
+        add_error("text_not_allowed", f"etichetta della voce {item[:40]!r}: {reason}")
+    elif item in items and items[item] != label:
         add_error(
             "inconsistent_item_label",
-            f"la voce {voce!r} ha gia' l'etichetta {voci[voce]!r}, qui {label!r}",
+            f"la voce {item!r} ha gia' l'etichetta {items[item]!r}, qui {label!r}",
         )
 
-    anno = c["anno"]
-    if _YEAR.fullmatch(anno) is None or not 1900 <= int(anno) <= 2100:
+    year = c["year"]
+    if _YEAR.fullmatch(year) is None or not 1900 <= int(year) <= 2100:
         add_error(
             "invalid_value",
-            f"anno {anno[:20]!r} non valido: serve un anno a 4 cifre",
+            f"year {year[:20]!r} non valido: serve un anno a 4 cifre",
         )
 
-    delitti = c["delitti"]
-    if delitti and _INTEGER.fullmatch(delitti) is None:
+    offences = c["offences"]
+    if offences and _INTEGER.fullmatch(offences) is None:
         add_error(
             "invalid_value",
-            f"delitti {delitti[:20]!r} non valido: serve un intero non negativo "
+            f"offences {offences[:20]!r} non valido: serve un intero non negativo "
             "o vuoto",
         )
-    tasso: float | None = None
+    rate: float | None = None
     raw_rate = c[RATE_COLUMN]
     try:
-        tasso = _number(raw_rate, decimal_comma=decimal_comma)
+        rate = _number(raw_rate, decimal_comma=decimal_comma)
     except _ThousandsSeparatorError:
         add_error(
             "invalid_value",
@@ -484,44 +477,44 @@ def _data_row(
             f"{RATE_COLUMN} {raw_rate[:20]!r} non valido: serve un numero non "
             f"negativo {decimal_hint}, o vuoto",
         )
-    below_threshold = _yes_no(c.get("tasso_sotto_soglia", ""))
+    below_threshold = _yes_no(c.get("rate_below_threshold", ""))
     if below_threshold is None:
         add_error(
             "invalid_value",
-            f"tasso_sotto_soglia {c['tasso_sotto_soglia'][:20]!r} non valido: "
-            "si oppure no",
+            f"rate_below_threshold {c['rate_below_threshold'][:20]!r} non valido: "
+            "yes oppure no",
         )
     if ok:
-        if not delitti and (tasso is not None or below_threshold):
+        if not offences and (rate is not None or below_threshold):
             add_error(
                 "invalid_value",
-                "senza il numero di delitti (dato mancante) tasso e "
-                "tasso_sotto_soglia devono essere vuoti",
+                "senza il numero di delitti (dato mancante) rate e "
+                "rate_below_threshold devono essere vuoti",
             )
-        elif below_threshold and tasso is not None:
+        elif below_threshold and rate is not None:
             add_error(
                 "invalid_value",
-                "con tasso_sotto_soglia=si il tasso deve essere vuoto",
+                "con rate_below_threshold=yes il rate deve essere vuoto",
             )
     if not ok:
         return
-    per_year = valori.setdefault(place, {}).setdefault(voce, {})
-    if anno in per_year:
+    per_year = values.setdefault(place, {}).setdefault(item, {})
+    if year in per_year:
         report.error(
             "duplicate_key",
             "data",
-            f"luogo {place!r}, voce {voce!r}, anno {anno} compaiono piu' volte",
+            f"place {place!r}, item {item!r}, year {year} compaiono piu' volte",
             line=row.line,
         )
         return
-    voci.setdefault(voce, label)
-    per_year[anno] = (
+    items.setdefault(item, label)
+    per_year[year] = (
         YearValue(
-            delitti=int(delitti),
-            tasso=tasso,
-            tasso_sotto_soglia=bool(below_threshold),
+            offences=int(offences),
+            rate=rate,
+            rate_below_threshold=bool(below_threshold),
         )
-        if delitti
+        if offences
         else None
     )
 
@@ -530,7 +523,7 @@ class _ThousandsSeparatorError(ValueError):
     """A dot that, in a ``;`` file, could be an Italian thousands separator."""
 
 
-def _number(testo: str, *, decimal_comma: bool = False) -> float | None:
+def _number(text: str, *, decimal_comma: bool = False) -> float | None:
     """Non-negative decimal with the dot (``12`` or ``12.5``); ``None`` if empty.
 
     With ``decimal_comma`` (``;`` files) the comma is a decimal separator too
@@ -540,31 +533,31 @@ def _number(testo: str, *, decimal_comma: bool = False) -> float | None:
     as written. No ``_`` separators, exponents, ``nan``/``inf`` or non-ASCII
     digits: ``ValueError`` for everything else.
     """
-    if not testo:
+    if not text:
         return None
     if not decimal_comma:
-        if _DECIMAL.fullmatch(testo) is None:
-            raise ValueError(testo)
-        return float(testo)
-    if _THOUSANDS_DOT.fullmatch(testo) is not None:
-        raise _ThousandsSeparatorError(testo)
-    if _DECIMAL_COMMA.fullmatch(testo) is None:
-        raise ValueError(testo)
-    return float(testo.replace(",", "."))
+        if _DECIMAL.fullmatch(text) is None:
+            raise ValueError(text)
+        return float(text)
+    if _THOUSANDS_DOT.fullmatch(text) is not None:
+        raise _ThousandsSeparatorError(text)
+    if _DECIMAL_COMMA.fullmatch(text) is None:
+        raise ValueError(text)
+    return float(text.replace(",", "."))
 
 
 def _offences_file(parsed_data: _Data, content: bytes) -> OffencesFile:
-    versione = hashlib.sha256(content).hexdigest()[:12]
+    version = hashlib.sha256(content).hexdigest()[:12]
     return OffencesFile(
         dataset="caricato",
-        titolo="Dati statistici caricati dall'utente",
+        title="Dati statistici caricati dall'utente",
         url="",
-        estratto_il=versione,
-        licenza="",
-        anno=parsed_data.anno,
-        anno_confronto=parsed_data.anno - _COMPARISON_YEARS,
-        voci=dict(parsed_data.voci),
-        valori=parsed_data.valori,
+        extracted_on=version,
+        license="",
+        year=parsed_data.year,
+        comparison_year=parsed_data.year - _COMPARISON_YEARS,
+        items=dict(parsed_data.items),
+        values=parsed_data.values,
     )
 
 
@@ -593,27 +586,27 @@ def _read_hazard(
         if outcome is not None:
             valid.append(outcome)
     flags_per_item: dict[str, set[bool]] = {}
-    for _, voce, _, break_flag, _ in valid:
-        if voce is not None:
-            flags_per_item.setdefault(voce, set()).add(break_flag)
-    voci_rottura = frozenset(v for v, flag in flags_per_item.items() if True in flag)
-    for voce in sorted(v for v, flag in flags_per_item.items() if len(flag) == 2):
+    for _, item, _, break_flag, _ in valid:
+        if item is not None:
+            flags_per_item.setdefault(item, set()).add(break_flag)
+    break_items = frozenset(v for v, flag in flags_per_item.items() if True in flag)
+    for item in sorted(v for v, flag in flags_per_item.items() if len(flag) == 2):
         report.warning(
             "inconsistent_non_comparable_series",
             "hazard_table",
-            f"la voce {voce!r} e' segnata serie_non_confrontabile=si in alcune "
-            "righe e no in altre: vale si per tutta la voce",
+            f"la voce {item!r} e' segnata non_comparable_series=yes in alcune "
+            "righe e no in altre: vale yes per tutta la voce",
         )
-    mappatura = {
+    hazard_mapping = {
         hazard: HazardMapping(
-            voce_istat=voce,
-            corrispondenza=corrispondenza,
-            rottura_2016=voce in voci_rottura if voce is not None else False,
-            nota=nota,
+            istat_item=item,
+            match_kind=match_kind,
+            break_2016=item in break_items if item is not None else False,
+            note=note,
         )
-        for hazard, voce, corrispondenza, _, nota in valid
+        for hazard, item, match_kind, _, note in valid
     }
-    return voci_rottura, mappatura
+    return break_items, hazard_mapping
 
 
 def _hazard_row(
@@ -624,13 +617,13 @@ def _hazard_row(
     report: ValidationReport,
 ) -> tuple[str, str | None, MatchKind | None, bool, str] | None:
     c = row.cells
-    hazard, voce, match_kind = c["hazard"], c["voce"], c["corrispondenza"]
+    hazard, item, match_kind = c["hazard"], c["item"], c["match_kind"]
     ok = True
 
-    def add_error(codice: str, message: str) -> None:
+    def add_error(code: str, message: str) -> None:
         nonlocal ok
         ok = False
-        report.error(codice, "hazard_table", message, line=row.line)
+        report.error(code, "hazard_table", message, line=row.line)
 
     if hazard in seen:
         add_error("duplicate_key", f"l'hazard {hazard[:40]!r} compare piu' volte")
@@ -639,32 +632,32 @@ def _hazard_row(
             "hazard_missing_from_ontology",
             f"l'hazard {hazard[:40]!r} non esiste nell'ontologia caricata",
         )
-    if bool(voce) != bool(match_kind):
+    if bool(item) != bool(match_kind):
         add_error(
             "inconsistent_item_match",
-            "voce e corrispondenza vanno compilate insieme o lasciate "
+            "item e match_kind vanno compilate insieme o lasciate "
             "entrambe vuote (nessuna voce adeguata)",
         )
-    elif voce:
+    elif item:
         if match_kind not in _MATCHES:
             add_error(
                 "invalid_match_kind",
-                f"corrispondenza {match_kind[:20]!r} non valida: {', '.join(_MATCHES)}",
+                f"match_kind {match_kind[:20]!r} non valida: {', '.join(_MATCHES)}",
             )
-        if parsed_data is not None and voce not in parsed_data.voci:
+        if parsed_data is not None and item not in parsed_data.items:
             add_error(
                 "item_missing_from_data",
-                f"la voce {voce[:40]!r} non compare nel file dei dati",
+                f"la voce {item[:40]!r} non compare nel file dei dati",
             )
-    break_flag = _yes_no(c.get("serie_non_confrontabile", ""))
+    break_flag = _yes_no(c.get("non_comparable_series", ""))
     if break_flag is None:
         add_error(
             "invalid_value",
-            f"serie_non_confrontabile {c['serie_non_confrontabile'][:20]!r} "
-            "non valido: si oppure no",
+            f"non_comparable_series {c['non_comparable_series'][:20]!r} "
+            "non valido: yes oppure no",
         )
-    nota = c.get("nota", "")
-    reason = check_note(nota)
+    note = c.get("note", "")
+    reason = check_note(note)
     if reason is not None:
         add_error("text_not_allowed", reason)
     seen.add(hazard)
@@ -672,10 +665,10 @@ def _hazard_row(
         return None
     return (
         hazard,
-        voce or None,
-        _MATCH_FROM_FILE[match_kind] if match_kind else None,
+        item or None,
+        cast("MatchKind", match_kind) if match_kind else None,
         break_flag,
-        nota,
+        note,
     )
 
 
@@ -704,25 +697,25 @@ def _read_boundaries(content: bytes, report: ValidationReport) -> dict[str, Plac
         )
         return {}
     features = cast("list[object]", cast("dict[str, object]", root)["features"])
-    luoghi: dict[str, Place] = {}
+    places: dict[str, Place] = {}
     for index, feature in enumerate(features, start=1):
         place = _feature(index, feature, report)
         if place is None:
             continue
-        if place.codice in luoghi:
+        if place.code in places:
             report.error(
                 "duplicate_key",
                 "boundaries",
-                f"feature {index}: il codice {place.codice!r} compare piu' volte",
+                f"feature {index}: il codice {place.code!r} compare piu' volte",
             )
             continue
-        luoghi[place.codice] = place
-    return luoghi
+        places[place.code] = place
+    return places
 
 
 def _feature(index: int, feature: object, report: ValidationReport) -> Place | None:
-    def add_error(codice: str, message: str) -> None:
-        report.error(codice, "boundaries", f"feature {index}: {message}")
+    def add_error(code: str, message: str) -> None:
+        report.error(code, "boundaries", f"feature {index}: {message}")
 
     if not isinstance(feature, dict):
         add_error("invalid_boundaries", "non e' un oggetto GeoJSON")
@@ -736,39 +729,39 @@ def _feature(index: int, feature: object, report: ValidationReport) -> Place | N
     )
     ok = True
     texts: dict[str, str] = {}
-    for nome in ("codice", "tipo", "nome", "nome_breve"):
-        value = properties.get(nome)
+    for name in ("code", "type", "name", "short_name"):
+        value = properties.get(name)
         if not isinstance(value, str) or not value.strip():
-            add_error("invalid_boundaries", f"manca la proprieta' {nome!r}")
+            add_error("invalid_boundaries", f"manca la proprieta' {name!r}")
             ok = False
         else:
-            texts[nome] = value.strip()
-    provincia_raw = properties.get("provincia")
-    provincia = provincia_raw.strip() if isinstance(provincia_raw, str) else None
-    if "codice" in texts and _PLACE_CODE.fullmatch(texts["codice"]) is None:
-        add_error("invalid_code", f"codice {texts['codice'][:40]!r} non valido")
+            texts[name] = value.strip()
+    province_raw = properties.get("province")
+    province = province_raw.strip() if isinstance(province_raw, str) else None
+    if "code" in texts and _PLACE_CODE.fullmatch(texts["code"]) is None:
+        add_error("invalid_code", f"codice {texts['code'][:40]!r} non valido")
         ok = False
-    if "tipo" in texts and texts["tipo"] not in _PLACE_TYPES:
+    if "type" in texts and texts["type"] not in _PLACE_TYPES:
         add_error(
             "invalid_boundaries",
-            f"tipo {texts['tipo'][:20]!r} non valido: comune o provincia",
+            f"type {texts['type'][:20]!r} non valido: municipality o province",
         )
         ok = False
-    for nome in ("nome", "nome_breve"):
-        if nome in texts:
-            reason = check_text(texts[nome])
+    for name in ("name", "short_name"):
+        if name in texts:
+            reason = check_text(texts[name])
             if reason is not None:
-                add_error("text_not_allowed", f"proprieta' {nome!r}: {reason}")
+                add_error("text_not_allowed", f"proprieta' {name!r}: {reason}")
                 ok = False
-    if provincia is not None and _PLACE_CODE.fullmatch(provincia) is None:
-        add_error("invalid_code", f"provincia {provincia[:40]!r} non valida")
+    if province is not None and _PLACE_CODE.fullmatch(province) is None:
+        add_error("invalid_code", f"provincia {province[:40]!r} non valida")
         ok = False
     geometry = fields.get("geometry")
-    confine = _boundary(geometry, add_error)
-    if not ok or confine is None:
+    boundary = _boundary(geometry, add_error)
+    if not ok or boundary is None:
         return None
     try:
-        punto_interno = _interior_point(confine)
+        interior_point = _interior_point(boundary)
     except ValueError:
         add_error(
             "invalid_boundaries",
@@ -776,14 +769,14 @@ def _feature(index: int, feature: object, report: ValidationReport) -> Place | N
         )
         return None
     return Place(
-        codice=texts["codice"],
-        tipo=PLACE_TYPE_FROM_FILE[cast("FilePlaceType", texts["tipo"])],
-        nome=texts["nome"],
-        nome_breve=texts["nome_breve"],
-        provincia=provincia,
-        bbox=_bbox(confine),
-        punto_interno=punto_interno,
-        confine=confine,
+        code=texts["code"],
+        type=cast("PlaceType", texts["type"]),
+        name=texts["name"],
+        short_name=texts["short_name"],
+        province=province,
+        bbox=_bbox(boundary),
+        interior_point=interior_point,
+        boundary=boundary,
     )
 
 
@@ -794,11 +787,12 @@ def _boundary(
         add_error("invalid_boundaries", "manca la geometria")
         return None
     geo = cast("dict[str, object]", geometry)
-    tipo = geo.get("type")
-    if tipo not in ("Polygon", "MultiPolygon"):
+    geometry_type = geo.get("type")
+    if geometry_type not in ("Polygon", "MultiPolygon"):
         add_error(
             "invalid_boundaries",
-            f"geometria {str(tipo)[:20]!r} non supportata: Polygon o MultiPolygon",
+            f"geometria {str(geometry_type)[:20]!r} non supportata: "
+            "Polygon o MultiPolygon",
         )
         return None
     if not _numeric_coordinates(geo.get("coordinates")):
@@ -808,7 +802,7 @@ def _boundary(
         )
         return None
     try:
-        confine = boundary_from_geojson(geo)
+        boundary = boundary_from_geojson(geo)
     except (
         ValueError,
         TypeError,
@@ -819,10 +813,10 @@ def _boundary(
     ):
         add_error("invalid_boundaries", "coordinate della geometria malformate")
         return None
-    if not confine.polygons:
+    if not boundary.polygons:
         add_error("invalid_boundaries", "la geometria non ha poligoni")
         return None
-    for polygon in confine.polygons:
+    for polygon in boundary.polygons:
         if not polygon:
             add_error("invalid_boundaries", "poligono senza anelli")
             return None
@@ -855,7 +849,7 @@ def _boundary(
                         "latitudine -90..90",
                     )
                     return None
-    return confine
+    return boundary
 
 
 def _numeric_coordinates(coordinates: object) -> bool:
@@ -877,17 +871,17 @@ def _double_area(ring: Ring) -> float:
     )
 
 
-def _bbox(confine: CityBoundary) -> tuple[float, float, float, float]:
-    points = [p for poly in confine.polygons for p in poly[0]]
+def _bbox(boundary: CityBoundary) -> tuple[float, float, float, float]:
+    points = [p for poly in boundary.polygons for p in poly[0]]
     lons = [p[0] for p in points]
     lats = [p[1] for p in points]
     return (min(lons), min(lats), max(lons), max(lats))
 
 
-def _interior_point(confine: CityBoundary) -> tuple[float, float]:
+def _interior_point(boundary: CityBoundary) -> tuple[float, float]:
     """A point inside the largest polygon (the shape can be concave)."""
     main_polygon: Polygon = max(
-        confine.polygons,
+        boundary.polygons,
         key=lambda poly: (
             (max(p[0] for p in poly[0]) - min(p[0] for p in poly[0]))
             * (max(p[1] for p in poly[0]) - min(p[1] for p in poly[0]))
@@ -905,9 +899,9 @@ def _interior_point(confine: CityBoundary) -> tuple[float, float]:
         candidate = ((x0 + x1) / 2, y)
         if point_in_polygon(candidate, main_polygon):
             return candidate
-    lon_min, lat_min, lon_max, lat_max = _bbox(confine)
+    lon_min, lat_min, lon_max, lat_max = _bbox(boundary)
     center = ((lon_min + lon_max) / 2, (lat_min + lat_max) / 2)
-    if not any(point_in_polygon(center, poly) for poly in confine.polygons):
+    if not any(point_in_polygon(center, poly) for poly in boundary.polygons):
         raise ValueError("nessun punto interno trovato")
     return center
 
@@ -928,14 +922,14 @@ def _choose_places(
     report: ValidationReport,
 ) -> tuple[Place, ...] | None:
     """Places of the data with boundaries (uploaded, then own); warns about others."""
-    own_places = {place.codice: place for place in fallback}
-    codes = sorted(set(parsed_data.valori) - {ITALY_CODE})
+    own_places = {place.code: place for place in fallback}
+    codes = sorted(set(parsed_data.values) - {ITALY_CODE})
     chosen: list[Place] = []
     missing_boundaries: list[str] = []
-    for codice in codes:
-        place = loaded.get(codice) or own_places.get(codice)
+    for code in codes:
+        place = loaded.get(code) or own_places.get(code)
         if place is None:
-            missing_boundaries.append(codice)
+            missing_boundaries.append(code)
         else:
             chosen.append(place)
     if not chosen:
@@ -962,7 +956,7 @@ def _choose_places(
             "confini di luoghi che non hanno dati, ignorati: "
             f"{', '.join(without_data)}",
         )
-    return tuple(sorted(chosen, key=lambda lg: (lg.tipo, lg.codice)))
+    return tuple(sorted(chosen, key=lambda lg: (lg.type, lg.code)))
 
 
 def _unreadable_boundaries(report: ValidationReport) -> bool:

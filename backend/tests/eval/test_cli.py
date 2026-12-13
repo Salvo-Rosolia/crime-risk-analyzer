@@ -58,14 +58,14 @@ def test_load_config(tmp_path: Path) -> None:
                 "name": "ablation",
                 "mode": "baseline",
                 "model": "claude",
-                "cases": [{"citta": "Roma", "zona": "Centro"}],
+                "cases": [{"city": "Roma", "zone": "Centro"}],
             }
         ),
         encoding="utf-8",
     )
     cfg = load_config(p)
     assert cfg.name == "ablation"
-    assert cfg.cases[0].citta == "Roma"
+    assert cfg.cases[0].city == "Roma"
 
 
 # --- (C) build_llm_eval_client honours config.model ---
@@ -85,7 +85,7 @@ def test_build_llm_eval_client_uses_config_model_groq(
         name="test",
         mode="analyze",
         model="groq",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     client = build_llm_eval_client(cfg)
     assert isinstance(client, LLMClient)
@@ -104,7 +104,7 @@ def test_build_llm_eval_client_uses_config_model_claude(
         name="test",
         mode="analyze",
         model="claude",
-        cases=[RunCase(citta="Roma", zona="Centro")],
+        cases=[RunCase(city="Roma", zone="Centro")],
     )
     client = build_llm_eval_client(cfg)
     assert isinstance(client, LLMClient)

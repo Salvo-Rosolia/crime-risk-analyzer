@@ -34,7 +34,7 @@ _SET_CLASS_IT = "Istituto di credito"
 _SET_HAZARD_IT = "Assalto allo sportello"
 _SET_VULN_IT = "Zona poco sorvegliata"
 
-_FORMATS: tuple[ContextFormat, ...] = ("per_poi", "per_classe")
+_FORMATS: tuple[ContextFormat, ...] = ("per_poi", "per_class")
 
 
 def _custom_set(labels: dict[str, tuple[str, str]] | None) -> SourceSet:
@@ -179,7 +179,7 @@ def test_zone_class_with_empty_it_label_falls_back_to_en() -> None:
         _VULN: (_SET_VULN_IT, "Poorly monitored area"),
     }
     with bind(_custom_set(labels)):
-        prompt = _zone_prompt("per_classe")
+        prompt = _zone_prompt("per_class")
     assert f"  Classe: {_CLASS} / Credit institution" in prompt
     assert f"{_CLASS} / {_TERMINUS_CLASS_IT}" not in prompt
 
@@ -197,7 +197,7 @@ def test_zone_class_with_only_en_label_shows_fallback_name_not_en() -> None:
         _VULN: (_SET_VULN_IT, "Poorly monitored area"),
     }
     with bind(_custom_set(labels)):
-        prompt = _zone_prompt("per_classe")
+        prompt = _zone_prompt("per_class")
     assert f"  Classe: {_CLASS} / {fallback_label(_CLASS)}" in prompt
     assert "Credit institution" not in prompt
 
@@ -211,7 +211,7 @@ def test_zone_class_missing_from_set_falls_back_to_spaced_name() -> None:
         _VULN: (_SET_VULN_IT, "Poorly monitored area"),
     }
     with bind(_custom_set(labels)):
-        prompt = _zone_prompt("per_classe", class_name=class_name)
+        prompt = _zone_prompt("per_class", class_name=class_name)
     assert f"  Classe: {class_name} / Cash point unit" in prompt
 
 
@@ -219,7 +219,7 @@ def test_zone_hazard_missing_from_set_falls_back_to_spaced_name() -> None:
     hazard = "bank-robbery__attempt"
     vuln = "Area-away__from_town"
     with bind(_custom_set({_CLASS: (_SET_CLASS_IT, "Credit institution")})):
-        prompt = _zone_prompt("per_classe", hazard=hazard, vuln=vuln)
+        prompt = _zone_prompt("per_class", hazard=hazard, vuln=vuln)
     assert f"{hazard} / bank robbery attempt" in prompt
     assert _vocab_line(prompt).strip().split("; ") == [
         "bank robbery attempt",
@@ -296,5 +296,5 @@ def test_current_state_per_class_header_says_terminus_even_with_custom_set() -> 
     updated on purpose.
     """
     with bind(_set_with_labels()):
-        prompt = _zone_prompt("per_classe")
+        prompt = _zone_prompt("per_class")
     assert "POI RILEVANTI (raggruppati per classe TERMINUS:" in prompt

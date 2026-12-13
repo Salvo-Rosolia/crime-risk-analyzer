@@ -79,16 +79,16 @@ class Provenance(BaseModel):
         default=DEFAULT_CONTEXT_FORMAT,
         description="Formato del blocco POI dello user_content (#273).",
     )
-    # #267: ``snapshot_id`` is only the KEY (citta, zona) of the snapshot, not
+    # #267: ``snapshot_id`` is only the KEY (city, zone) of the snapshot, not
     # its provenance -- it is not enough to tell apart two captures of the same
     # zone with different selection policies. Both ``None`` for pre-#241 snapshots
     # (bare lists, no provenance to report): a false default would be
     # fabricated data, worse than the silence they were before.
-    snapshot_catturato_il: str | None = Field(
+    snapshot_captured_at: str | None = Field(
         default=None,
         description="Istante di cattura dello snapshot POI consumato (#267).",
     )
-    snapshot_configurazione_canonica: dict[str, object] | None = Field(
+    snapshot_canonical_config: dict[str, object] | None = Field(
         default=None,
         description=(
             "Configurazione canonica dichiarata dallo snapshot POI consumato "
@@ -103,11 +103,11 @@ class Provenance(BaseModel):
         default=False,
         description=(
             "ISTAT richiesto dalla configurazione (#345). Se i dati sono "
-            "arrivati davvero nel prompt lo dice istat_versione_dati (None = "
+            "arrivati davvero nel prompt lo dice istat_data_version (None = "
             "nessuna riga ISTAT nel prompt)."
         ),
     )
-    istat_versione_dati: str | None = Field(
+    istat_data_version: str | None = Field(
         default=None,
         description=(
             "Data di estrazione dei dati ISTAT finiti nel prompt (#345); None se "
@@ -156,7 +156,7 @@ class Metrics(BaseModel):
     # carry it and it cannot be derived: it was 1, 2 or 3 depending on that day's
     # code. A numeric default would assert something false, hence ``None``; the
     # comparison shows it as ``n/d`` and warns if it differs from the other arm.
-    versione: int | None = Field(
+    version: int | None = Field(
         default=None,
         ge=1,
         description=(
@@ -177,13 +177,13 @@ class IstatMetrics(BaseModel):
     summing them across repetitions stays correct.
 
     Version 2 (#365): the model uses the ISTAT data in words in the
-    [ONTOLOGIA] block, without figures. ``frasi_istat`` (sentences of
+    [ONTOLOGIA] block, without figures. ``istat_sentences`` (sentences of
     ANY block that speak of the datum, no longer the [ISTAT] sentences with figures)
-    changes meaning, as do ``frasi_istat_con_luogo``, ``voci_citate`` and
-    ``corrispondenze_non_dichiarate``;
+    changes meaning, as do ``istat_sentences_with_place``, ``items_cited`` and
+    ``undeclared_matches``;
     ``cifre_istat_corrette`` and ``precisione_cifre`` disappear (every ISTAT figure
-    is removed: ``cifre_istat`` counts them, expected 0); the comparisons with the
-    Italian datum arrive. Records written before have no ``versione`` and count as
+    is removed: ``istat_figures`` counts them, expected 0); the comparisons with the
+    Italian datum arrive. Records written before have no ``version`` and count as
     1: their new fields stay at 0 and are not to be read.
 
     Version 3 (#368): the counts are the same, but M1 of the records with ISTAT
@@ -193,71 +193,73 @@ class IstatMetrics(BaseModel):
 
     Version 4 (#369): M1 excludes only the sentences that speak of the datum without
     naming a POI or a risk, split as M1 splits them and with the place
-    inherited also from the sentences removed by the filter; ``frasi_escluse_m1``
+    inherited also from the sentences removed by the filter; ``m1_excluded_sentences``
     counts them (0 and not to be read in earlier versions). The graded
     text changes again: version 3 records are not compared with
     these, and the comparisons reject an arm that mixes versions.
     """
 
-    versione: int = Field(
+    version: int = Field(
         default=1,
         ge=1,
         description=(
             "Versione delle metriche ISTAT (1 = #345, 2 = #365, 3 = #368, 4 = #369)."
         ),
     )
-    cifre_totali: int = Field(
+    figures_total: int = Field(
         ge=0, description="Numeri nella narrativa fuori dalla lista fissa."
     )
-    cifre_istat: int = Field(
+    istat_figures: int = Field(
         default=0,
         ge=0,
         description="Cifre ISTAT scritte dal modello, in qualunque blocco (attese 0).",
     )
-    frasi_scartabili: int = Field(ge=0, description="Frasi che il filtro toglie.")
-    voci_fornite: int = Field(
+    discardable_sentences: int = Field(ge=0, description="Frasi che il filtro toglie.")
+    items_provided: int = Field(
         ge=0, description="Voci ISTAT nel prompt (cornice esclusa)."
     )
-    voci_citate: int = Field(
+    items_cited: int = Field(
         ge=0, description="Voci nominate in frasi ISTAT che il filtro tiene."
     )
-    frasi_istat: int = Field(
+    istat_sentences: int = Field(
         ge=0, description="Frasi di qualunque blocco che parlano del dato ISTAT."
     )
-    frasi_istat_con_luogo: int = Field(
+    istat_sentences_with_place: int = Field(
         ge=0, description="Di queste, quante nominano il luogo del dato."
     )
-    frasi_istat_con_luogo_ereditato: int = Field(
+    istat_sentences_with_inherited_place: int = Field(
         default=0,
         ge=0,
         description=(
             "Frasi ISTAT senza luogo che usano quello detto prima nello stesso "
-            "paragrafo (non contate in frasi_istat_con_luogo)."
+            "paragrafo (non contate in istat_sentences_with_place)."
         ),
     )
-    direzioni_totali: int = Field(
+    directions_total: int = Field(
         ge=0, description="Frasi ISTAT con parole di tendenza su una voce."
     )
-    direzioni_coerenti: int = Field(ge=0, description="Di queste, coerenti col segno.")
-    confronti_totali: int = Field(
+    directions_consistent: int = Field(
+        ge=0, description="Di queste, coerenti col segno."
+    )
+    comparisons_total: int = Field(
         default=0,
         ge=0,
         description="Frasi ISTAT che confrontano col dato italiano una voce classificata.",  # noqa: E501
     )
-    confronti_coerenti: int = Field(
+    comparisons_consistent: int = Field(
         default=0, ge=0, description="Di queste, coerenti col confronto della riga."
     )
-    corrispondenze_non_dichiarate: int = Field(
+    undeclared_matches: int = Field(
         ge=0,
         description=(
             "Frasi ISTAT su voci piu' ampie/strette del rischio senza dirlo "
             "(euristica sul testo)."
         ),
     )
-    numeri_in_lettere: int = Field(
+    numbers_in_words: int = Field(
         ge=0, description="Numeri scritti in lettere (non tolti)."
     )
-    codici_voce: int = Field(
+    item_codes: int = Field(
         default=0,
         ge=0,
         description=(
@@ -265,7 +267,7 @@ class IstatMetrics(BaseModel):
             "intera e in maiuscolo (attesi 0; non tolgono la frase)."
         ),
     )
-    frasi_escluse_m1: int = Field(
+    m1_excluded_sentences: int = Field(
         default=0,
         ge=0,
         description=(
@@ -273,11 +275,11 @@ class IstatMetrics(BaseModel):
             "escluse dal denominatore di M1 (#369; 0 prima della versione 4)."
         ),
     )
-    frasi_escluse_senza_voce: int | None = Field(
+    m1_excluded_without_item: int | None = Field(
         default=None,
         ge=0,
         description=(
-            "Di frasi_escluse_m1, quante non nominano nessuna voce delle righe "
+            "Di m1_excluded_sentences, quante non nominano nessuna voce delle righe "
             "ISTAT del prompt ne' un rischio collegato (#378): candidate da leggere "
             "a mano, non un conteggio di rischi inventati. None sui record "
             "precedenti a #378."
@@ -286,10 +288,10 @@ class IstatMetrics(BaseModel):
 
 
 class RunCase(BaseModel):
-    """A single case (citta, zona)."""
+    """A single case (city, zone)."""
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
 
 
 class ExperimentConfig(BaseModel):
@@ -320,15 +322,15 @@ class ExperimentConfig(BaseModel):
 
     @model_validator(mode="after")
     def _reject_grouping_without_ontology(self) -> ExperimentConfig:
-        """``per_classe`` does not exist in the ablated arm (#236).
+        """``per_class`` does not exist in the ablated arm (#236).
 
         The ablated prompt is always one row per point: it carries no hazard, so
         it has no set to group by class. The format is not however
         without effect (#349): the ablated arm passes it to the reconstructed
-        selection of the full arm's POIs, and with ``per_classe`` it would pick the
-        points of a ``per_classe`` full arm. The constraint stays because the
+        selection of the full arm's POIs, and with ``per_class`` it would pick the
+        points of a ``per_class`` full arm. The constraint stays because the
         thesis pair is ``per_poi`` against ``per_poi``: an ablated
-        ``per_classe`` would declare in the ``Provenance`` a POI block format
+        ``per_class`` would declare in the ``Provenance`` a POI block format
         that its prompt does not have, and POI parity would have to be sought against
         a full arm different from that of the comparison.
         """
@@ -358,18 +360,18 @@ class RunRecord(BaseModel):
 
     run_id: str
     experiment: str
-    citta: str
-    zona: str
+    city: str
+    zone: str
     mode: Mode
     model_id: str
     status: RunStatus
     metrics: Metrics
-    narrativa: str = Field(
+    narrative: str = Field(
         description=(
             "Narrativa mostrata all'operatore (filtrata dal controllo delle "
             "cifre con ISTAT, #345). eval/gold.py (collect_kept_risks) e "
             "eval/compare.py (has_narrative / vacuity) leggono QUESTO campo, "
-            "non narrativa_grezza: coincide con il grezzo nel braccio analyze a "
+            "non raw_narrative: coincide con il grezzo nel braccio analyze a "
             "ISTAT spento."
         )
     )
@@ -387,11 +389,11 @@ class RunRecord(BaseModel):
             "perche' il set grounded e' costruito prima della chiamata LLM."
         ),
     )
-    narrativa_grezza: str | None = Field(
+    raw_narrative: str | None = Field(
         default=None,
         description="Testo del modello prima del controllo delle cifre (#345); None sui record vecchi.",  # noqa: E501
     )
-    poi_nel_prompt: list[str] | None = Field(
+    pois_in_prompt: list[str] | None = Field(
         default=None,
         description=(
             "Id (``poi_id``) dei POI entrati nel prompt del braccio LLM, nell'ordine "
@@ -401,26 +403,27 @@ class RunRecord(BaseModel):
             "sui fallback e sui record precedenti a #349."
         ),
     )
-    istat_frasi_scartate: int = Field(
+    istat_discarded_sentences: int = Field(
         default=0, ge=0, description="Frasi tolte (#345)."
     )
     istat_metrics: IstatMetrics | None = Field(
         default=None,
         description="Metriche ISTAT (#345); None senza dati ISTAT nel prompt.",
     )
-    frasi_escluse_m1: list[str] | None = Field(
+    m1_excluded_sentences: list[str] | None = Field(
         default=None,
         description=(
             "Frasi del grezzo escluse dal denominatore di M1 perche' parlano del "
             "dato ISTAT senza nominare un POI ne' un rischio (#369): con "
-            "narrativa_grezza ricostruiscono il testo misurato. None senza dati "
+            "raw_narrative ricostruiscono il testo misurato. None senza dati "
             "ISTAT nel prompt, sui record precedenti a #369 e sui record-media."
         ),
     )
-    frasi_escluse_senza_voce: list[str] | None = Field(
+    m1_excluded_without_item: list[str] | None = Field(
         default=None,
         description=(
-            "Le frasi di frasi_escluse_m1 che non nominano nessuna voce delle righe "
+            "Le frasi di m1_excluded_sentences che non nominano nessuna voce delle "
+            "righe "
             "ISTAT del prompt ne' un rischio collegato (#378): candidate a un "
             "rischio fuori dalla base di conoscenza, da leggere a mano. None senza "
             "dati ISTAT nel prompt, sui record precedenti a #378 e sui record-media."

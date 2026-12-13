@@ -92,7 +92,7 @@ def _boundary_geolocator() -> Nominatim:
     return Nominatim(user_agent=_BOUNDARY_USER_AGENT)
 
 
-def _boundary_geocode_raw(citta: str) -> _BoundaryLocation | None:
+def _boundary_geocode_raw(city: str) -> _BoundaryLocation | None:
     """Actual call to geopy for the boundary, with timeout and country_codes (#170).
 
     Re-resolves ``_boundary_geolocator()`` on every call so that the test
@@ -102,7 +102,7 @@ def _boundary_geocode_raw(citta: str) -> _BoundaryLocation | None:
     settings = get_settings()
     geolocator = cast("_BoundaryGeocoder", _boundary_geolocator())
     return geolocator.geocode(
-        f"{citta}, Italia",
+        f"{city}, Italia",
         geometry="geojson",
         country_codes=settings.geocoding_country_codes,
         timeout=settings.geocoding_timeout_seconds,
@@ -138,29 +138,29 @@ def _boundary_rate_limiter() -> Callable[[str], _BoundaryLocation | None]:
     )
 
 
-def fetch_city_boundary(citta: str) -> CityBoundary:
+def fetch_city_boundary(city: str) -> CityBoundary:
     """Download the real administrative polygon of the city via Nominatim.
 
     Validation-only: uses a dedicated geolocator and a LOCAL rate-limiter (#170)
     so as not to modify the product nor interfere with the #115 limiter.
     """
     try:
-        location = _boundary_rate_limiter()(citta)
+        location = _boundary_rate_limiter()(city)
     except GeocoderServiceError as exc:
         raise GeocodingError(
-            f"Nominatim non raggiungibile per confine {citta!r}"
+            f"Nominatim non raggiungibile per confine {city!r}"
         ) from exc
     if location is None:
-        raise ZoneNotFoundError(f"Confine città non trovato: {citta!r}")
+        raise ZoneNotFoundError(f"Confine città non trovato: {city!r}")
     raw = location.raw
     geometry = raw.get("geojson")
     if not isinstance(geometry, Mapping):
-        raise ZoneNotFoundError(f"Confine città privo di geometria: {citta!r}")
+        raise ZoneNotFoundError(f"Confine città privo di geometria: {city!r}")
     try:
         return boundary_from_geojson(cast("Mapping[str, object]", geometry))
     except ValueError as exc:
         raise ZoneNotFoundError(
-            f"Confine città con geometria non poligonale: {citta!r}"
+            f"Confine città con geometria non poligonale: {city!r}"
         ) from exc
 
 
@@ -168,8 +168,8 @@ def fetch_city_boundary(citta: str) -> CityBoundary:
 class RosterCity:
     """City of the validation roster (data, not code)."""
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
 
 
 #: Roster of >=5 cities (evaluation-spec section 0). Rome/Milan/Naples guaranteed;
@@ -186,8 +186,8 @@ ROSTER: tuple[RosterCity, ...] = (
 class CityCapture(BaseModel):
     """Snapshot of a live capture for a city (versioned for replay)."""
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
     lat: float
     lon: float
     bbox: tuple[float, float, float, float]
@@ -199,8 +199,8 @@ class CityCapture(BaseModel):
 class CityAgnosticRecord(BaseModel):
     """Record computed for a city: metrics + threshold outcomes."""
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
     n_poi: int = Field(ge=0)
     coverage_verbatim: float
     coverage_derived: float
@@ -258,8 +258,8 @@ def build_record(
     verbatim, derived = compute_coverage(capture.pois, graph)
     boundary_cov = compute_boundary_coverage(capture.pois, capture.boundary)
     return CityAgnosticRecord(
-        citta=capture.citta,
-        zona=capture.zona,
+        city=capture.city,
+        zone=capture.zone,
         n_poi=len(capture.pois),
         coverage_verbatim=verbatim,
         coverage_derived=derived,
@@ -274,62 +274,62 @@ def build_record(
     )
 
 
-def city_slug(citta: str) -> str:
+def city_slug(city: str) -> str:
     """Slug for the snapshot file name."""
-    return citta.strip().lower().replace(" ", "-")
+    return city.strip().lower().replace(" ", "-")
 
 
-def capture_path(results_dir: Path, citta: str) -> Path:
+def capture_path(results_dir: Path, city: str) -> Path:
     """Path of the versioned snapshot for a city."""
-    return results_dir / "city_agnostic" / "snapshots" / f"{city_slug(citta)}.json"
+    return results_dir / "city_agnostic" / "snapshots" / f"{city_slug(city)}.json"
 
 
 class OutcomeProvenance(BaseModel):
     """With which CODE configuration a C1 outcome was written (#374).
 
-    It says two things: WHEN the process wrote the outcome (``catturato_il``,
+    It says two things: WHEN the process wrote the outcome (``captured_at``,
     ISO-8601 UTC, process clock: "when the process finished
     writing the outcome", AFTER the request to Overpass and not before, and not "which
     state of OSM I obtained") and the canonical constants of the code that wrote it
     (selectors, caps, element types: same source as the POI fixtures, #241).
 
     It does not say what was really queried: ``capture_city`` accepts an
-    arbitrary ``poi_source``. For the same reason it does NOT carry the ``taglio_osm``
+    arbitrary ``poi_source``. For the same reason it does NOT carry the ``osm_cut``
     (#251): ``PoiSource`` returns only the POIs, the cut is not available here and a
     field that claims more than is known is worse than one that stays silent. The aim is
     to make visible a partial re-capture that mixes outcomes produced with
     different configurations (e.g. with and without relations, #314).
 
-    ``configurazione_canonica`` is a generic dict (not the TypedDict of
+    ``canonical_config`` is a generic dict (not the TypedDict of
     ``snapshots``) because it is re-read from external JSON: the check against the
     current configuration is in ``describe_config_divergence``.
     """
 
-    catturato_il: str
-    configurazione_canonica: dict[str, object]
+    captured_at: str
+    canonical_config: dict[str, object]
 
 
 class CaptureOutcome(BaseModel):
     """Outcome of a per-city capture: success (with capture) or failure (error).
 
-    ``provenienza`` is present on ok and failed (even a failure says with which
+    ``provenance`` is present on ok and failed (even a failure says with which
     configuration it was attempted); ``None`` for outcomes written before #374,
     which stay readable.
     """
 
     status: Literal["ok", "failed"]
-    citta: str
-    zona: str
+    city: str
+    zone: str
     capture: CityCapture | None = None
     error_type: str | None = None
     error: str | None = None
-    provenienza: OutcomeProvenance | None = None
+    provenance: OutcomeProvenance | None = None
 
 
 def _current_provenance(clock: Callable[[], datetime]) -> OutcomeProvenance:
     return OutcomeProvenance(
-        catturato_il=clock().isoformat(),
-        configurazione_canonica=dict(current_canonical_config()),
+        captured_at=clock().isoformat(),
+        canonical_config=dict(current_canonical_config()),
     )
 
 
@@ -353,14 +353,14 @@ def load_outcome(path: Path) -> CaptureOutcome:
     return CaptureOutcome.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-async def _fetch_pois_fail_fast(bbox: Bbox, citta: str) -> list[Poi]:
+async def _fetch_pois_fail_fast(bbox: Bbox, city: str) -> list[Poi]:
     """Live POI source of :func:`capture_city`: pre-#232 policy, single endpoint."""
-    return await fetch_pois(bbox, citta, retry=FAIL_FAST_RETRY)
+    return await fetch_pois(bbox, city, retry=FAIL_FAST_RETRY)
 
 
 async def capture_city(
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     *,
     poi_source: PoiSource | None = None,
     boundary_source: BoundarySource = fetch_city_boundary,
@@ -374,14 +374,14 @@ async def capture_city(
     # there is nothing to preserve as in a run.
     source = poi_source or _fetch_pois_fail_fast
     start = time.perf_counter()
-    geo = geocode_zone(zona, citta)
-    pois = await source(geo["bbox"], citta)
+    geo = geocode_zone(zone, city)
+    pois = await source(geo["bbox"], city)
     switch_ms = int((time.perf_counter() - start) * 1000)
-    boundary = boundary_source(citta)
+    boundary = boundary_source(city)
     bbox = geo["bbox"]
     return CityCapture(
-        citta=citta,
-        zona=zona,
+        city=city,
+        zone=zone,
         lat=geo["lat"],
         lon=geo["lon"],
         bbox=(bbox.min_lat, bbox.min_lon, bbox.max_lat, bbox.max_lon),
@@ -408,25 +408,25 @@ async def capture_roster(
     for city in roster:
         try:
             capture = await capture_city(
-                city.citta,
-                city.zona,
+                city.city,
+                city.zone,
                 poi_source=poi_source,
                 boundary_source=boundary_source,
             )
             outcome = CaptureOutcome(
                 status="ok",
-                citta=city.citta,
-                zona=city.zona,
+                city=city.city,
+                zone=city.zone,
                 capture=capture,
-                provenienza=_current_provenance(clock),
+                provenance=_current_provenance(clock),
             )
         except (GeocodingError, OverpassError) as exc:
             outcome = CaptureOutcome(
                 status="failed",
-                citta=city.citta,
-                zona=city.zona,
+                city=city.city,
+                zone=city.zone,
                 error_type=type(exc).__name__,
                 error=str(exc),
-                provenienza=_current_provenance(clock),
+                provenance=_current_provenance(clock),
             )
-        save_outcome(capture_path(results_dir, city.citta), outcome)
+        save_outcome(capture_path(results_dir, city.city), outcome)

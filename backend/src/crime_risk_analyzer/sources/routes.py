@@ -335,8 +335,8 @@ def _summary(entry: SessionEntry) -> SetSummary:
         kind="example" if s.kind == "example" else "custom",
         classes=len(s.labels or {}),
         osm_selectors=len(s.osm.osm_to_class),
-        data_version=s.istat.versione,
-        places=[place.nome for place in data.luoghi] if data is not None else [],
+        data_version=s.istat.version,
+        places=[place.name for place in data.places] if data is not None else [],
         warnings=list(entry.warnings),
     )
 

@@ -19,7 +19,7 @@ from tests.istat._factories import BANK_ROBBERIES, istat_poi, make_row
 _BLOCK = istat_block_for_poi(istat_poi(make_row(), BANK_ROBBERIES))
 
 
-def _metrics(text: str, frasi_escluse_m1: int = 0) -> IstatMetrics:
+def _metrics(text: str, m1_excluded_sentences: int = 0) -> IstatMetrics:
     outcome = check_figures(
         text,
         blocks=source_block_spans(text),
@@ -27,7 +27,7 @@ def _metrics(text: str, frasi_escluse_m1: int = 0) -> IstatMetrics:
         context_without_istat="ZONA: Colosseo",
         rows=_BLOCK.rows,
     )
-    return compute_istat_metrics(outcome, frasi_escluse_m1=frasi_escluse_m1)
+    return compute_istat_metrics(outcome, m1_excluded_sentences=m1_excluded_sentences)
 
 
 def test_version_4_from_369() -> None:
@@ -35,34 +35,34 @@ def test_version_4_from_369() -> None:
     with #368 and then #369 M1 grades another text, so the version goes up again."""
     assert ISTAT_METRICS_VERSION == 4
     m = _metrics("Sintesi.\n\nRischi da ontologia [ONTOLOGIA]\nRapina.\n", 2)
-    assert (m.versione, m.frasi_escluse_m1) == (4, 2)
+    assert (m.version, m.m1_excluded_sentences) == (4, 2)
 
 
 def test_records_before_version_4_have_no_excluded_sentences() -> None:
     m = _metrics("Rischi da ontologia [ONTOLOGIA]\nRapina.\n")
     old = IstatMetrics.model_validate(
-        {k: v for k, v in m.model_dump().items() if k != "frasi_escluse_m1"}
+        {k: v for k, v in m.model_dump().items() if k != "m1_excluded_sentences"}
     )
-    assert old.frasi_escluse_m1 == 0
+    assert old.m1_excluded_sentences == 0
 
 
 def test_earlier_records_are_version_1() -> None:
     old = {
-        "cifre_totali": 4,
+        "figures_total": 4,
         "cifre_istat_corrette": 3,
         "precisione_cifre": 0.75,
-        "frasi_scartabili": 1,
-        "voci_fornite": 3,
-        "voci_citate": 2,
-        "frasi_istat": 2,
-        "frasi_istat_con_luogo": 2,
-        "direzioni_totali": 1,
-        "direzioni_coerenti": 1,
-        "corrispondenze_non_dichiarate": 0,
-        "numeri_in_lettere": 0,
+        "discardable_sentences": 1,
+        "items_provided": 3,
+        "items_cited": 2,
+        "istat_sentences": 2,
+        "istat_sentences_with_place": 2,
+        "directions_total": 1,
+        "directions_consistent": 1,
+        "undeclared_matches": 0,
+        "numbers_in_words": 0,
     }
     m = IstatMetrics.model_validate(old)
-    assert (m.versione, m.cifre_istat, m.confronti_totali) == (1, 0, 0)
+    assert (m.version, m.istat_figures, m.comparisons_total) == (1, 0, 0)
 
 
 def test_metrics_on_a_typical_narrative() -> None:
@@ -77,23 +77,23 @@ def test_metrics_on_a_typical_narrative() -> None:
         "Rapina in banca per la Banca A.\n"
     )
     m = _metrics(text)
-    assert m.cifre_totali == 1
-    assert m.cifre_istat == 1  # "134.169" in the synthesis: written, hence removed
+    assert m.figures_total == 1
+    assert m.istat_figures == 1  # "134.169" in the synthesis: written, hence removed
     # removed: the synthesis (figure) and the bank robberies (place missing)
-    assert m.frasi_scartabili == 2
+    assert m.discardable_sentences == 2
     # sentences that speak of the ISTAT datum, in any block
-    assert (m.frasi_istat, m.frasi_istat_con_luogo) == (4, 2)
+    assert (m.istat_sentences, m.istat_sentences_with_place) == (4, 2)
     # items named in ISTAT sentences KEPT by the filter: only thefts
-    assert (m.voci_fornite, m.voci_citate) == (2, 1)
-    assert (m.direzioni_totali, m.direzioni_coerenti) == (1, 1)
+    assert (m.items_provided, m.items_cited) == (2, 1)
+    assert (m.directions_total, m.directions_consistent) == (1, 1)
     # "piu' alto" on thefts (consistent), "sotto la media" on robberies (opposite:
     # 1.7 against 0.5 is higher)
-    assert (m.confronti_totali, m.confronti_coerenti) == (2, 1)
+    assert (m.comparisons_total, m.comparisons_consistent) == (2, 1)
     # thefts: item broader than the risk; declared only in [ONTOLOGIA] at the
     # first sentence, not in the synthesis nor in the "double" sentence (raw text:
     # the removed sentences count too)
-    assert m.corrispondenze_non_dichiarate == 2
-    assert m.numeri_in_lettere == 1
+    assert m.undeclared_matches == 2
+    assert m.numbers_in_words == 1
 
 
 def test_istat_sentences_also_in_a_leftover_istat_block() -> None:
@@ -101,7 +101,11 @@ def test_istat_sentences_also_in_a_leftover_istat_block() -> None:
         "Sintesi.\n\nDati statistici ISTAT [ISTAT]\n"
         "Nel Comune di Roma, secondo l'ISTAT, i furti sono in calo.\n"
     )
-    assert (m.frasi_istat, m.frasi_istat_con_luogo, m.frasi_scartabili) == (1, 1, 0)
+    assert (
+        m.istat_sentences,
+        m.istat_sentences_with_place,
+        m.discardable_sentences,
+    ) == (1, 1, 0)
 
 
 def test_sentence_place_matches_whole_word() -> None:
@@ -110,7 +114,7 @@ def test_sentence_place_matches_whole_word() -> None:
         "Rischi da ontologia [ONTOLOGIA]\nSecondo l'ISTAT nel territorio romano i "
         "furti sono in calo.\n"
     )
-    assert (m.frasi_istat, m.frasi_istat_con_luogo) == (1, 0)
+    assert (m.istat_sentences, m.istat_sentences_with_place) == (1, 0)
 
 
 def test_sum_across_repetitions() -> None:
@@ -118,20 +122,24 @@ def test_sum_across_repetitions() -> None:
     b = _metrics(
         "Rischi da ontologia [ONTOLOGIA]\nSecondo l'ISTAT a Roma i furti sono "
         "sopra la media italiana.\n",
-        frasi_escluse_m1=1,
+        m1_excluded_sentences=1,
     )
     s = sum_istat_metrics([a, None, b])
     assert s is not None
-    assert (s.versione, s.cifre_totali, s.cifre_istat) == (4, 1, 1)
-    assert (s.frasi_istat, s.confronti_totali, s.confronti_coerenti) == (2, 1, 1)
-    assert s.frasi_escluse_m1 == 1
+    assert (s.version, s.figures_total, s.istat_figures) == (4, 1, 1)
+    assert (s.istat_sentences, s.comparisons_total, s.comparisons_consistent) == (
+        2,
+        1,
+        1,
+    )
+    assert s.m1_excluded_sentences == 1
     assert sum_istat_metrics([None, None]) is None
 
 
 def test_sum_rejects_different_versions() -> None:
     a = _metrics("Rischi da ontologia [ONTOLOGIA]\nRapina.\n")
     with pytest.raises(ValueError, match="versioni"):
-        sum_istat_metrics([a, a.model_copy(update={"versione": 1})])
+        sum_istat_metrics([a, a.model_copy(update={"version": 1})])
 
 
 def test_explicit_and_inherited_place_counted_separately() -> None:
@@ -140,9 +148,9 @@ def test_explicit_and_inherited_place_counted_separately() -> None:
         "Rischi da ontologia [ONTOLOGIA]\nSecondo l'ISTAT nel Comune di Roma i "
         "furti sono in calo. I furti hanno un tasso piu' alto dal 2014.\n"
     )
-    assert (m.frasi_istat, m.frasi_istat_con_luogo) == (2, 1)
-    assert m.frasi_istat_con_luogo_ereditato == 1
-    assert m.frasi_scartabili == 0
+    assert (m.istat_sentences, m.istat_sentences_with_place) == (2, 1)
+    assert m.istat_sentences_with_inherited_place == 1
+    assert m.discardable_sentences == 0
 
 
 def test_item_codes_written_by_the_model() -> None:
@@ -151,12 +159,12 @@ def test_item_codes_written_by_the_model() -> None:
         "Rischi da ontologia [ONTOLOGIA]\nSecondo l'ISTAT nel Comune di Roma la "
         "voce THEFT e' in calo; BANKROB pure.\n"
     )
-    assert m.codici_voce == 2
-    assert _metrics("Rischi da ontologia [ONTOLOGIA]\nRapina.\n").codici_voce == 0
+    assert m.item_codes == 2
+    assert _metrics("Rischi da ontologia [ONTOLOGIA]\nRapina.\n").item_codes == 0
     old = IstatMetrics.model_validate(
-        {k: v for k, v in m.model_dump().items() if k != "codici_voce"}
+        {k: v for k, v in m.model_dump().items() if k != "item_codes"}
     )
-    assert old.codici_voce == 0
+    assert old.item_codes == 0
 
 
 _EXCLUDED = [
@@ -185,33 +193,33 @@ def test_excluded_sentences_without_item_of_prompt_rows() -> None:
 
 def test_metrics_count_excluded_without_item() -> None:
     m = compute_istat_metrics(
-        _outcome(), frasi_escluse_m1=3, frasi_escluse_senza_voce=2
+        _outcome(), m1_excluded_sentences=3, m1_excluded_without_item=2
     )
-    assert (m.versione, m.frasi_escluse_m1, m.frasi_escluse_senza_voce) == (4, 3, 2)
+    assert (m.version, m.m1_excluded_sentences, m.m1_excluded_without_item) == (4, 3, 2)
 
 
 def test_record_without_the_count_of_excluded_without_item() -> None:
     """Records written before #378 do not have the field: ``None``, not 0."""
     m = _metrics("Rischi da ontologia [ONTOLOGIA]\nRapina.\n")
-    assert m.frasi_escluse_senza_voce is None
+    assert m.m1_excluded_without_item is None
     old = IstatMetrics.model_validate(
-        {k: v for k, v in m.model_dump().items() if k != "frasi_escluse_senza_voce"}
+        {k: v for k, v in m.model_dump().items() if k != "m1_excluded_without_item"}
     )
-    assert old.frasi_escluse_senza_voce is None
+    assert old.m1_excluded_without_item is None
 
 
 def test_sum_of_excluded_without_item() -> None:
     a = compute_istat_metrics(
-        _outcome(), frasi_escluse_m1=2, frasi_escluse_senza_voce=1
+        _outcome(), m1_excluded_sentences=2, m1_excluded_without_item=1
     )
     b = compute_istat_metrics(
-        _outcome(), frasi_escluse_m1=1, frasi_escluse_senza_voce=0
+        _outcome(), m1_excluded_sentences=1, m1_excluded_without_item=0
     )
     s = sum_istat_metrics([a, None, b])
     assert s is not None
-    assert (s.frasi_escluse_m1, s.frasi_escluse_senza_voce) == (3, 1)
+    assert (s.m1_excluded_sentences, s.m1_excluded_without_item) == (3, 1)
     # One repetition without the count is enough: the sum does not invent it.
-    old_metrics = b.model_copy(update={"frasi_escluse_senza_voce": None})
+    old_metrics = b.model_copy(update={"m1_excluded_without_item": None})
     s = sum_istat_metrics([a, old_metrics])
     assert s is not None
-    assert (s.frasi_escluse_m1, s.frasi_escluse_senza_voce) == (3, None)
+    assert (s.m1_excluded_sentences, s.m1_excluded_without_item) == (3, None)

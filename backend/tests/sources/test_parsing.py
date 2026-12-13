@@ -79,34 +79,34 @@ def test_it_en_labels_from_rdfs_label() -> None:
 
 def test_data_same_istat_logic() -> None:
     parsed, _ = read_sources(valid_files(), VOCABULARY)
-    crimes = parsed.istat.delitti
-    assert crimes.anno == 2024
-    assert crimes.anno_confronto == 2014
-    assert crimes.voci == {"TOT": "totale", "ROB": "rapine", "THEFT": "furti"}
-    assert crimes.valore("001", "ROB", 2024) == YearValue(
-        delitti=100, tasso=80.0, tasso_sotto_soglia=False
+    crimes = parsed.istat.offences
+    assert crimes.year == 2024
+    assert crimes.comparison_year == 2014
+    assert crimes.items == {"TOT": "totale", "ROB": "rapine", "THEFT": "furti"}
+    assert crimes.value("001", "ROB", 2024) == YearValue(
+        offences=100, rate=80.0, rate_below_threshold=False
     )
-    assert crimes.valore(ITALY_CODE, "ROB", 2014) is not None
-    assert crimes.valore("001", "ROB", 1999) is None
+    assert crimes.value(ITALY_CODE, "ROB", 2014) is not None
+    assert crimes.value("001", "ROB", 1999) is None
 
 
 def test_version_is_the_hash_of_the_data_file() -> None:
     parsed, _ = read_sources(valid_files(), VOCABULARY)
-    assert len(parsed.versione) == 12
-    assert parsed.istat.versione == parsed.versione
+    assert len(parsed.version) == 12
+    assert parsed.istat.version == parsed.version
     other_files = with_fields(data=DATA_CSV.replace("5000", "5001").encode("utf-8"))
-    assert read_sources(other_files, VOCABULARY)[0].versione != parsed.versione
+    assert read_sources(other_files, VOCABULARY)[0].version != parsed.version
 
 
 def test_places_with_loaded_boundaries() -> None:
     parsed, _ = read_sources(valid_files(), VOCABULARY)
-    (place,) = parsed.istat.luoghi
-    assert (place.codice, place.tipo) == ("001", "municipality")
-    assert place.nome == "Comune di Esempio"
-    assert place.nome_breve == "Esempio"
-    assert place.provincia is None
+    (place,) = parsed.istat.places
+    assert (place.code, place.type) == ("001", "municipality")
+    assert place.name == "Comune di Esempio"
+    assert place.short_name == "Esempio"
+    assert place.province is None
     assert place.bbox == (12.0, 41.0, 13.0, 42.0)
-    lon, lat = place.punto_interno
+    lon, lat = place.interior_point
     assert 12.0 < lon < 13.0
     assert 41.0 < lat < 42.0
 
@@ -132,39 +132,39 @@ def test_interior_point_inside_a_c_shaped_polygon() -> None:
     assert report.ok
     from crime_risk_analyzer.models.geo import point_in_multipolygon
 
-    (place,) = parsed.istat.luoghi
-    assert point_in_multipolygon(place.punto_interno, place.confine)
+    (place,) = parsed.istat.places
+    assert point_in_multipolygon(place.interior_point, place.boundary)
 
 
 def test_hazard_item_mapping() -> None:
     parsed, _ = read_sources(valid_files(), VOCABULARY)
-    robbery = parsed.mappatura["Rapina"]
-    assert robbery.voce_istat == "ROB"
-    assert robbery.corrispondenza == "exact"
-    assert robbery.rottura_2016 is False
-    theft = parsed.mappatura["Furto"]
-    assert (theft.voce_istat, theft.corrispondenza) == ("THEFT", "broader")
-    assert theft.rottura_2016 is True
-    assert theft.nota == "Serie interrotta nel 2016"
-    assert parsed.voci_rottura == frozenset({"THEFT"})
+    robbery = parsed.hazard_mapping["Rapina"]
+    assert robbery.istat_item == "ROB"
+    assert robbery.match_kind == "exact"
+    assert robbery.break_2016 is False
+    theft = parsed.hazard_mapping["Furto"]
+    assert (theft.istat_item, theft.match_kind) == ("THEFT", "broader")
+    assert theft.break_2016 is True
+    assert theft.note == "Serie interrotta nel 2016"
+    assert parsed.break_items == frozenset({"THEFT"})
 
 
 def test_hazard_without_item() -> None:
-    hazard = "hazard,voce,corrispondenza\nRapina,,\nFurto,THEFT,esatta\n"
+    hazard = "hazard,item,match_kind\nRapina,,\nFurto,THEFT,exact\n"
     parsed, report = read_sources(with_fields(hazard_table=hazard.encode()), VOCABULARY)
     assert report.ok
-    assert parsed.mappatura["Rapina"].voce_istat is None
-    assert parsed.mappatura["Rapina"].corrispondenza is None
-    assert parsed.voci_rottura == frozenset()
+    assert parsed.hazard_mapping["Rapina"].istat_item is None
+    assert parsed.hazard_mapping["Rapina"].match_kind is None
+    assert parsed.break_items == frozenset()
 
 
 def test_missing_non_comparable_series_column_trend_is_computed() -> None:
-    hazard = "hazard,voce,corrispondenza\nRapina,ROB,esatta\n"
+    hazard = "hazard,item,match_kind\nRapina,ROB,exact\n"
     parsed, report = read_sources(with_fields(hazard_table=hazard.encode()), VOCABULARY)
     assert report.ok
-    assert parsed.voci_rottura == frozenset()
-    assert parsed.mappatura["Rapina"].rottura_2016 is False
-    assert parsed.mappatura["Rapina"].nota == ""
+    assert parsed.break_items == frozenset()
+    assert parsed.hazard_mapping["Rapina"].break_2016 is False
+    assert parsed.hazard_mapping["Rapina"].note == ""
 
 
 def test_bom_and_crlf_accepted() -> None:
@@ -209,29 +209,29 @@ def test_owl_and_rdfxml_formats() -> None:
 def test_our_boundaries_if_the_file_is_missing() -> None:
     base, _ = read_sources(valid_files(), VOCABULARY)
     parsed, report = read_sources(
-        with_fields(boundaries=None), VOCABULARY, fallback_places=base.istat.luoghi
+        with_fields(boundaries=None), VOCABULARY, fallback_places=base.istat.places
     )
     assert report.ok
-    assert parsed.istat.luoghi == base.istat.luoghi
+    assert parsed.istat.places == base.istat.places
 
 
 def test_our_places_without_data_do_not_enter_the_set() -> None:
     base, _ = read_sources(valid_files(), VOCABULARY)
-    (place,) = base.istat.luoghi
-    other = replace(place, codice="999")
+    (place,) = base.istat.places
+    other = replace(place, code="999")
     parsed, report = read_sources(
         with_fields(boundaries=None), VOCABULARY, fallback_places=(place, other)
     )
-    assert [x.codice for x in parsed.istat.luoghi] == ["001"]
+    assert [x.code for x in parsed.istat.places] == ["001"]
     assert report.warnings == []
 
 
 def test_loaded_boundaries_take_precedence_over_ours() -> None:
     base, _ = read_sources(valid_files(), VOCABULARY)
-    (place,) = base.istat.luoghi
-    ours = replace(place, nome="Nome nostro")
+    (place,) = base.istat.places
+    ours = replace(place, name="Nome nostro")
     parsed, _ = read_sources(valid_files(), VOCABULARY, fallback_places=(ours,))
-    assert parsed.istat.luoghi[0].nome == "Comune di Esempio"
+    assert parsed.istat.places[0].name == "Comune di Esempio"
 
 
 def test_read_sources_raises_with_the_report() -> None:
@@ -379,7 +379,7 @@ def test_osm_missing_column_names_the_column() -> None:
     report = _report(with_fields(osm_table=b"osm_tag\namenity=bank\n"))
     (p,) = report.errors
     assert p.code == "missing_column"
-    assert "classe" in p.message
+    assert "class" in p.message
 
 
 def test_invalid_osm_tag() -> None:
@@ -398,7 +398,7 @@ def test_osm_duplicate_key_reports_the_line() -> None:
 
 
 def test_osm_without_rows() -> None:
-    report = _report(with_fields(osm_table=b"osm_tag,classe\n"))
+    report = _report(with_fields(osm_table=b"osm_tag,class\n"))
     assert "file_without_rows" in _codes(report.errors)
 
 
@@ -447,17 +447,17 @@ def test_semicolon_files_give_the_same_result_as_comma_files() -> None:
     assert semicolon is not None
     assert report.errors == comma_report.errors == []
     assert semicolon.osm_to_class == comma.osm_to_class
-    assert semicolon.istat.delitti.valori == comma.istat.delitti.valori
-    assert semicolon.mappatura == comma.mappatura
+    assert semicolon.istat.offences.values == comma.istat.offences.values
+    assert semicolon.hazard_mapping == comma.hazard_mapping
 
 
 def _data_tasso(content: bytes) -> float | None:
     parsed, report = check_sources(with_fields(data=content), VOCABULARY)
     assert parsed is not None
     assert report.errors == []
-    value = parsed.istat.delitti.valori["001"]["ROB"]["2024"]
+    value = parsed.istat.offences.values["001"]["ROB"]["2024"]
     assert value is not None
-    return value.tasso
+    return value.rate
 
 
 @pytest.mark.parametrize(
@@ -520,7 +520,7 @@ def test_quoted_decimal_comma_rejected_in_comma_data() -> None:
 
 
 def test_ambiguous_header_separator_clear_error() -> None:
-    osm = b"osm_tag;classe,extra\namenity=bank;Banca,x\n"
+    osm = b"osm_tag;class,extra\namenity=bank;Banca,x\n"
     report = _report(with_fields(osm_table=osm))
     (p,) = report.errors
     assert p.code == "ambiguous_separator"
@@ -533,11 +533,11 @@ def test_ambiguous_header_separator_clear_error() -> None:
 @pytest.mark.parametrize(
     "content",
     [
-        b'osm_tag,classe,"note;interne"\namenity=bank,Banca,x\n',
-        b"osm_tag,classe,note;interne\namenity=bank,Banca,x\n",
-        b'osm_tag,"a;b",classe\namenity=bank,x,Banca\n',
-        b"osm_tag;classe;Note, varie\namenity=bank;Banca;x\n",
-        b"osm_tag;classe;Fonte (ISTAT, 2023)\namenity=bank;Banca;x\n",
+        b'osm_tag,class,"note;interne"\namenity=bank,Banca,x\n',
+        b"osm_tag,class,note;interne\namenity=bank,Banca,x\n",
+        b'osm_tag,"a;b",class\namenity=bank,x,Banca\n',
+        b"osm_tag;class;Note, varie\namenity=bank;Banca;x\n",
+        b"osm_tag;class;Fonte (ISTAT, 2023)\namenity=bank;Banca;x\n",
     ],
 )
 def test_separator_inside_an_ignored_extra_header_cell_is_accepted(
@@ -552,8 +552,8 @@ def test_separator_inside_an_ignored_extra_header_cell_is_accepted(
 @pytest.mark.parametrize(
     "content",
     [
-        b"osm_tag;classe;;\namenity=bank;Banca;;\n",
-        b"osm_tag,classe,,\namenity=bank,Banca,,\n",
+        b"osm_tag;class;;\namenity=bank;Banca;;\n",
+        b"osm_tag,class,,\namenity=bank,Banca,,\n",
     ],
 )
 def test_trailing_empty_header_cells_are_ignored(content: bytes) -> None:
@@ -567,11 +567,11 @@ def test_semicolon_header_missing_a_column_reports_the_column() -> None:
     report = _report(with_fields(osm_table=b"osm_tag;x\namenity=bank;1\n"))
     (p,) = report.errors
     assert p.code == "missing_column"
-    assert "'classe'" in p.message
+    assert "'class'" in p.message
 
 
 def test_data_row_with_other_separator_than_header_is_reported() -> None:
-    osm = b"osm_tag;classe\namenity=bank;Banca\namenity=hospital,Ospedale\n"
+    osm = b"osm_tag;class\namenity=bank;Banca\namenity=hospital,Ospedale\n"
     report = _report(with_fields(osm_table=osm))
     (p,) = report.errors
     assert p.code == "malformed_row"
@@ -581,7 +581,7 @@ def test_data_row_with_other_separator_than_header_is_reported() -> None:
 
 def test_semicolon_row_in_a_comma_file_with_decimal_comma_gets_the_hint() -> None:
     data = (
-        "luogo,voce,voce_etichetta,anno,delitti,tasso\n"
+        "place,item,item_label,year,offences,rate\n"
         "IT,TOT,totale,2024,2000000,3400.0\n"
         "IT;TOT;totale;2024;2000000;3400,5\n"
     )
@@ -593,7 +593,7 @@ def test_semicolon_row_in_a_comma_file_with_decimal_comma_gets_the_hint() -> Non
 
 def test_footer_with_a_comma_in_a_semicolon_file_gets_no_separator_hint() -> None:
     data = (
-        "luogo;voce;voce_etichetta;anno;delitti;tasso\n"
+        "place;item;item_label;year;offences;rate\n"
         "IT;TOT;totale;2024;2000000;3400\n"
         "Fonte: ISTAT, 2024\n"
     )
@@ -622,7 +622,7 @@ def test_tab_separated_header_containing_a_semicolon_is_still_a_tab_error() -> N
 
 def test_excel_sep_hint_line_gets_a_clear_error() -> None:
     report = _report(
-        with_fields(osm_table=b"sep=;\nosm_tag;classe\namenity=bank;Banca\n")
+        with_fields(osm_table=b"sep=;\nosm_tag;class\namenity=bank;Banca\n")
     )
     (p,) = report.errors
     assert p.code == "invalid_separator"
@@ -631,7 +631,7 @@ def test_excel_sep_hint_line_gets_a_clear_error() -> None:
 
 
 def test_non_utf8_csv() -> None:
-    content = "osm_tag,classe\nè=è,è\n".encode("latin-1")
+    content = "osm_tag,class\nè=è,è\n".encode("latin-1")
     report = _report(with_fields(osm_table=content))
     assert "invalid_encoding" in _codes(report.errors)
 
@@ -647,7 +647,7 @@ def test_row_with_too_many_or_too_few_cells() -> None:
 
 
 def test_hazard_missing_from_the_ontology() -> None:
-    hazard = HAZARD_CSV + "Scippo,ROB,esatta,no,\n"
+    hazard = HAZARD_CSV + "Scippo,ROB,exact,no,\n"
     report = _report(with_fields(hazard_table=hazard.encode()))
     (p,) = report.errors
     assert p.code == "hazard_missing_from_ontology"
@@ -665,7 +665,7 @@ def test_table_item_missing_from_the_data() -> None:
 
 
 def test_invalid_match() -> None:
-    hazard = "hazard,voce,corrispondenza\nRapina,ROB,quasi\nFurto,THEFT,esatta\n"
+    hazard = "hazard,item,match_kind\nRapina,ROB,quasi\nFurto,THEFT,exact\n"
     report = _report(with_fields(hazard_table=hazard.encode()))
     (p,) = report.errors
     assert p.code == "invalid_match_kind"
@@ -673,21 +673,19 @@ def test_invalid_match() -> None:
 
 
 def test_item_and_match_empty_together() -> None:
-    hazard = "hazard,voce,corrispondenza\nRapina,ROB,\nFurto,,esatta\n"
+    hazard = "hazard,item,match_kind\nRapina,ROB,\nFurto,,exact\n"
     report = _report(with_fields(hazard_table=hazard.encode()))
     assert _codes(report.errors) == ["inconsistent_item_match"] * 2
 
 
 def test_non_comparable_series_invalid_value() -> None:
-    hazard = (
-        "hazard,voce,corrispondenza,serie_non_confrontabile\nRapina,ROB,esatta,forse\n"
-    )
+    hazard = "hazard,item,match_kind,non_comparable_series\nRapina,ROB,exact,forse\n"
     report = _report(with_fields(hazard_table=hazard.encode()))
     assert _codes(report.errors) == ["invalid_value"]
 
 
 def test_duplicate_hazard() -> None:
-    hazard = HAZARD_CSV + "Furto,THEFT,esatta,no,\n"
+    hazard = HAZARD_CSV + "Furto,THEFT,exact,no,\n"
     report = _report(with_fields(hazard_table=hazard.encode()))
     (p,) = report.errors
     assert p.code == "duplicate_key"
@@ -734,17 +732,17 @@ def test_data_non_finite_rate() -> None:
 
 
 def test_data_below_threshold_without_rate() -> None:
-    data_csv = DATA_CSV + "001,ROB,rapine,2023,3,,si\n"
+    data_csv = DATA_CSV + "001,ROB,rapine,2023,3,,yes\n"
     parsed, report = check_sources(with_fields(data=data_csv.encode()), VOCABULARY)
     assert report.ok
     assert parsed is not None
-    assert parsed.istat.delitti.valore("001", "ROB", 2023) == YearValue(
-        delitti=3, tasso=None, tasso_sotto_soglia=True
+    assert parsed.istat.offences.value("001", "ROB", 2023) == YearValue(
+        offences=3, rate=None, rate_below_threshold=True
     )
 
 
 def test_data_below_threshold_with_inconsistent_rate() -> None:
-    data_csv = DATA_CSV + "001,ROB,rapine,2023,3,0.1,si\n"
+    data_csv = DATA_CSV + "001,ROB,rapine,2023,3,0.1,yes\n"
     report = _report(with_fields(data=data_csv.encode()))
     assert _codes(report.errors) == ["invalid_value"]
 
@@ -754,7 +752,7 @@ def test_data_missing_value_becomes_none() -> None:
     parsed, report = check_sources(with_fields(data=data_csv.encode()), VOCABULARY)
     assert report.ok
     assert parsed is not None
-    assert parsed.istat.delitti.valori["001"]["ROB"]["2023"] is None
+    assert parsed.istat.offences.values["001"]["ROB"]["2023"] is None
 
 
 def test_data_empty_crimes_with_inconsistent_rate() -> None:
@@ -770,12 +768,12 @@ def test_data_inconsistent_item_label() -> None:
 
 
 def test_data_missing_columns_one_per_column() -> None:
-    data_csv = "luogo,voce,anno,delitti\nIT,TOT,2024,1\n"
+    data_csv = "place,item,year,offences\nIT,TOT,2024,1\n"
     report = _report(with_fields(data=data_csv.encode()))
     assert _codes(report.errors) == ["missing_column"] * 2
     messages = " ".join(p.message for p in report.errors)
-    assert "voce_etichetta" in messages
-    assert "tasso" in messages
+    assert "item_label" in messages
+    assert "rate" in messages
 
 
 def test_data_below_threshold_rate_column_optional() -> None:
@@ -785,8 +783,8 @@ def test_data_below_threshold_rate_column_optional() -> None:
     parsed, report = check_sources(with_fields(data=data_csv), VOCABULARY)
     assert report.ok
     assert parsed is not None
-    assert parsed.istat.delitti.valore("001", "ROB", 2024) == YearValue(
-        delitti=100, tasso=80.0, tasso_sotto_soglia=False
+    assert parsed.istat.offences.value("001", "ROB", 2024) == YearValue(
+        offences=100, rate=80.0, rate_below_threshold=False
     )
 
 
@@ -800,7 +798,7 @@ def test_data_disallowed_codes() -> None:
 
 def test_report_with_all_the_problems_of_a_file() -> None:
     osm = (
-        "osm_tag,classe\n"
+        "osm_tag,class\n"
         "amenity=bank,Inesistente\n"
         "amenity=bank,Banca\n"
         "senza_uguale,Banca\n"
@@ -821,9 +819,9 @@ def test_report_with_problems_of_different_files_at_once() -> None:
     report = _report(
         with_fields(
             ontology=b"@@@",
-            osm_table=b"osm_tag;classe\n",
+            osm_table=b"osm_tag;class\n",
             hazard_table=b"",
-            data=b"luogo\n",
+            data=b"place\n",
         )
     )
     assert {p.file for p in report.errors} == {
@@ -855,12 +853,12 @@ def test_boundaries_not_a_feature_collection() -> None:
 
 def test_boundaries_missing_properties_and_wrong_type() -> None:
     bad = json.loads(json.dumps(BOUNDARIES))
-    bad["features"][0]["properties"] = {"codice": "001", "tipo": "regione"}
+    bad["features"][0]["properties"] = {"code": "001", "type": "regione"}
     report = _report(with_fields(boundaries=boundaries_json(bad)))
     assert "invalid_boundaries" in _codes(report.errors)
     messages = " ".join(p.message for p in report.errors)
-    assert "tipo" in messages
-    assert "nome" in messages
+    assert "type" in messages
+    assert "name" in messages
 
 
 def test_boundaries_unsupported_geometry() -> None:
@@ -911,14 +909,14 @@ def test_warning_place_without_boundaries_if_others_have_them() -> None:
     assert report.ok
     assert parsed is not None
     assert _codes(report.warnings) == ["place_without_boundaries"]
-    assert [x.codice for x in parsed.istat.luoghi] == ["001"]
+    assert [x.code for x in parsed.istat.places] == ["001"]
     assert "002" in report.warnings[0].message
 
 
 def test_warning_boundaries_of_place_without_data() -> None:
     extra = json.loads(json.dumps(BOUNDARIES))
     second = json.loads(json.dumps(BOUNDARIES["features"][0]))
-    second["properties"]["codice"] = "777"
+    second["properties"]["code"] = "777"
     extra["features"].append(second)
     parsed, report = check_sources(
         with_fields(boundaries=boundaries_json(extra)), VOCABULARY
@@ -926,14 +924,14 @@ def test_warning_boundaries_of_place_without_data() -> None:
     assert report.ok
     assert parsed is not None
     assert _codes(report.warnings) == ["place_without_data"]
-    assert [x.codice for x in parsed.istat.luoghi] == ["001"]
+    assert [x.code for x in parsed.istat.places] == ["001"]
 
 
 # --- warnings ---
 
 
 def test_warning_extra_column() -> None:
-    osm = "osm_tag,classe,commento\namenity=bank,Banca,ok\namenity=hospital,Ospedale,\n"
+    osm = "osm_tag,class,commento\namenity=bank,Banca,ok\namenity=hospital,Ospedale,\n"
     parsed, report = check_sources(with_fields(osm_table=osm.encode()), VOCABULARY)
     assert report.ok
     assert parsed is not None
@@ -993,8 +991,8 @@ def test_warning_missing_total_for_a_place() -> None:
 
 def test_warning_inconsistent_non_comparable_series_in_the_same_item() -> None:
     hazard = (
-        "hazard,voce,corrispondenza,serie_non_confrontabile\n"
-        "Rapina,ROB,esatta,si\nFurto,ROB,piu_larga,no\n"
+        "hazard,item,match_kind,non_comparable_series\n"
+        "Rapina,ROB,exact,yes\nFurto,ROB,broader,no\n"
     )
     parsed, report = check_sources(
         with_fields(hazard_table=hazard.encode()), VOCABULARY
@@ -1002,5 +1000,5 @@ def test_warning_inconsistent_non_comparable_series_in_the_same_item() -> None:
     assert report.ok
     assert parsed is not None
     assert "inconsistent_non_comparable_series" in _codes(report.warnings)
-    assert parsed.voci_rottura == frozenset({"ROB"})
-    assert parsed.mappatura["Furto"].rottura_2016 is True
+    assert parsed.break_items == frozenset({"ROB"})
+    assert parsed.hazard_mapping["Furto"].break_2016 is True

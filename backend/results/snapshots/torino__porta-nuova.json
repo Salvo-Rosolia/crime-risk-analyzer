@@ -6,7 +6,7 @@
     "lon": 7.6838002,
     "osm_tags": "amenity=bank",
     "ontology_class": "Bank",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "1467593778",
@@ -15,7 +15,7 @@
     "lon": 7.6809975,
     "osm_tags": "amenity=bank",
     "ontology_class": "Bank",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "1489359312",
@@ -24,7 +24,7 @@
     "lon": 7.6809185,
     "osm_tags": "amenity=bank",
     "ontology_class": "Bank",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "2068706579",
@@ -33,7 +33,7 @@
     "lon": 7.6831263,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "2908687038",
@@ -42,7 +42,7 @@
     "lon": 7.6773183,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "4500559421",
@@ -51,7 +51,7 @@
     "lon": 7.6778534,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "5113659510",
@@ -60,7 +60,7 @@
     "lon": 7.6837303,
     "osm_tags": "amenity=bureau_de_change",
     "ontology_class": "Bank",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "11384728482",
@@ -69,7 +69,7 @@
     "lon": 7.682993,
     "osm_tags": "amenity=bureau_de_change",
     "ontology_class": "Bank",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "10698816652",
@@ -78,7 +78,7 @@
     "lon": 7.6752654,
     "osm_tags": "amenity=clinic",
     "ontology_class": "Hospital",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "619193786",
@@ -87,7 +87,7 @@
     "lon": 7.6770144,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "1333701639",
@@ -96,7 +96,7 @@
     "lon": 7.6831173,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "2018187040",
@@ -105,7 +105,7 @@
     "lon": 7.6777588,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "1320426595",
@@ -114,7 +114,7 @@
     "lon": 7.6783348,
     "osm_tags": "amenity=police",
     "ontology_class": "National_police",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "2284034343",
@@ -123,7 +123,7 @@
     "lon": 7.677361,
     "osm_tags": "amenity=school",
     "ontology_class": "School",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "2284034348",
@@ -132,7 +132,7 @@
     "lon": 7.6772895,
     "osm_tags": "amenity=school",
     "ontology_class": "School",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "243074534",
@@ -141,7 +141,7 @@
     "lon": 7.6759854,
     "osm_tags": "amenity=school",
     "ontology_class": "School",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "1328540432",
@@ -150,7 +150,7 @@
     "lon": 7.6818556,
     "osm_tags": "amenity=kindergarten",
     "ontology_class": "Kindergarten",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "2284034346",
@@ -159,7 +159,7 @@
     "lon": 7.6771768,
     "osm_tags": "amenity=kindergarten",
     "ontology_class": "Kindergarten",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "12548906803",
@@ -168,7 +168,7 @@
     "lon": 7.6784592,
     "osm_tags": "amenity=community_centre",
     "ontology_class": "Public_building",
-    "citta": "Torino"
+    "city": "Torino"
   },
   {
     "id": "64903146",
@@ -177,6 +177,6 @@
     "lon": 7.6821417,
     "osm_tags": "amenity=place_of_worship",
     "ontology_class": "Place_of_worship",
-    "citta": "Torino"
+    "city": "Torino"
   }
 ]

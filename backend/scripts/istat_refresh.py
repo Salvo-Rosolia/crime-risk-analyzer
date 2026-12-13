@@ -3,13 +3,13 @@
 
 MANUAL script (D2): the app never calls ISTAT at runtime. It re-downloads the values
 of dataset 73_67 for the reference year and for ten years earlier and rewrites
-``delitti.json``; with ``--confini`` it also regenerates ``luoghi.json`` from the
+``offences.json``; with ``--boundaries`` it also regenerates ``places.json`` from the
 ISTAT generalized administrative boundaries.
 
 Usage (from the ``backend`` folder)::
 
-    uv run python scripts/istat_refresh.py            # only delitti.json
-    uv run python scripts/istat_refresh.py --confini  # also luoghi.json
+    uv run python scripts/istat_refresh.py            # only offences.json
+    uv run python scripts/istat_refresh.py --boundaries  # also places.json
 
 The geometry libraries (pyshp, pyproj, shapely) are dependencies of the ``dev``
 group only: they are imported inside the boundary functions, so the package runtime
@@ -220,7 +220,7 @@ FOLDER = Path(__file__).resolve().parents[1] / "src" / "crime_risk_analyzer" / "
 
 def requested_items() -> list[str]:
     """Items to extract: those linked to a hazard plus the total (D10)."""
-    items = {m.voce_istat for m in HAZARD_MAPPING.values() if m.voce_istat}
+    items = {m.istat_item for m in HAZARD_MAPPING.values() if m.istat_item}
     return sorted(items | {TOTAL_ITEM})
 
 
@@ -257,7 +257,7 @@ def codelist(xml: bytes, identifier: str) -> dict[str, str]:
 def values_from_csv(
     text: str, *, years: Iterable[int], items: Iterable[str]
 ) -> dict[str, dict[str, dict[str, dict[str, Any] | None]]]:
-    """``place -> item -> year -> {delitti, tasso, tasso_sotto_soglia}`` from SDMX CSV.
+    """``place -> item -> year -> {offences, rate, rate_below_threshold}``, SDMX CSV.
 
     Keeps only provinces, capital municipalities and Italy (drops regions and
     macro-areas) and only the requested ``years``/``items``. A year without
@@ -276,21 +276,21 @@ def values_from_csv(
         entry = raw.setdefault(key, {})
         value = row["OBS_VALUE"].strip()
         if row["DATA_TYPE"] == "CRIMEN":
-            entry["delitti"] = int(float(value)) if value else None
+            entry["offences"] = int(float(value)) if value else None
         elif row["DATA_TYPE"] == "CRIMET":
-            entry["tasso"] = float(value) if value else None
-            entry["tasso_sotto_soglia"] = (
+            entry["rate"] = float(value) if value else None
+            entry["rate_below_threshold"] = (
                 not value and row["OBS_STATUS"] == BELOW_THRESHOLD_FLAG
             )
     out: dict[str, dict[str, dict[str, dict[str, Any] | None]]] = {}
     for (area, item, year), v in sorted(raw.items()):
-        if v.get("delitti") is None:
+        if v.get("offences") is None:
             datum = None
         else:
             datum = {
-                "delitti": v["delitti"],
-                "tasso": v.get("tasso"),
-                "tasso_sotto_soglia": bool(v.get("tasso_sotto_soglia", False)),
+                "offences": v["offences"],
+                "rate": v.get("rate"),
+                "rate_below_threshold": bool(v.get("rate_below_threshold", False)),
             }
         out.setdefault(area, {}).setdefault(item, {})[year] = datum
     for area in out:
@@ -341,17 +341,17 @@ def refresh_crimes(folder: Path) -> None:
     if problems:
         raise SystemExit("incomplete ISTAT data:\n  " + "\n  ".join(problems))
     write_json(
-        folder / "delitti.json",
+        folder / "offences.json",
         {
             "dataset": DATASET,
-            "titolo": TITLE,
+            "title": TITLE,
             "url": url,
-            "estratto_il": dt.date.today().isoformat(),
-            "licenza": LICENSE,
-            "anno": YEAR,
-            "anno_confronto": COMPARISON_YEAR,
-            "voci": {v: labels[v] for v in items},
-            "valori": values,
+            "extracted_on": dt.date.today().isoformat(),
+            "license": LICENSE,
+            "year": YEAR,
+            "comparison_year": COMPARISON_YEAR,
+            "items": {v: labels[v] for v in items},
+            "values": values,
         },
     )
 
@@ -429,23 +429,23 @@ def _place(
         point = simple.representative_point()
     min_lon, min_lat, max_lon, max_lat = simple.bounds
     short = SPECIAL_SHORT_NAMES.get(code, name)
-    if kind == "comune":
+    if kind == "municipality":
         full = f"Comune di {short}"
     else:
         full = SPECIAL_FULL_NAMES.get(code, f"Provincia di {short}")
     return {
-        "codice": code,
-        "tipo": kind,
-        "nome": full,
-        "nome_breve": short,
+        "code": code,
+        "type": kind,
+        "name": full,
+        "short_name": short,
         "bbox": [
             round(min_lon, DECIMALS),
             round(min_lat, DECIMALS),
             round(max_lon, DECIMALS),
             round(max_lat, DECIMALS),
         ],
-        "punto_interno": [round(point.x, DECIMALS), round(point.y, DECIMALS)],
-        "geometria": _multipolygon(simple),
+        "interior_point": [round(point.x, DECIMALS), round(point.y, DECIMALS)],
+        "geometry": _multipolygon(simple),
         **extra,
     }
 
@@ -483,8 +483,8 @@ def check_names(
 def refresh_places(folder: Path) -> None:
     structure = download(STRUCTURE_URL)
     names = codelist(structure, "CL_ITTER107")
-    crimes = json.loads((folder / "delitti.json").read_text(encoding="utf-8"))
-    codes = set(crimes["valori"]) - {ITALY_CODE}
+    crimes = json.loads((folder / "offences.json").read_text(encoding="utf-8"))
+    codes = set(crimes["values"]) - {ITALY_CODE}
     places: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory() as tmp:
         zip_2024 = download(BOUNDARIES_URL_2024)
@@ -500,13 +500,13 @@ def refresh_places(folder: Path) -> None:
                 continue
             nuts = PROVINCE_NUTS[record["COD_PROV"]]
             places.append(
-                _place(nuts, names[nuts], "provincia", geometry, PROVINCE_TOLERANCE)
+                _place(nuts, names[nuts], "province", geometry, PROVINCE_TOLERANCE)
             )
         for record, geometry in _shape(zip_2001, "Prov2001_g", Path(tmp) / "2001p"):
             nuts = SARDINIA_2001.get(record["COD_PROV"])
             if nuts:
                 places.append(
-                    _place(nuts, names[nuts], "provincia", geometry, PROVINCE_TOLERANCE)
+                    _place(nuts, names[nuts], "province", geometry, PROVINCE_TOLERANCE)
                 )
         for record, geometry in _shape(zip_2024, "Com01012024_g", Path(tmp) / "2024c"):
             code = record["PRO_COM_T"]
@@ -518,29 +518,29 @@ def refresh_places(folder: Path) -> None:
                 _place(
                     code,
                     names[code],
-                    "comune",
+                    "municipality",
                     geometry,
                     MUNICIPALITY_TOLERANCE,
-                    provincia=province,
+                    province=province,
                 )
             )
-    found = {place["codice"] for place in places}
+    found = {place["code"] for place in places}
     if found != codes:
         raise SystemExit(
             f"missing polygons: {sorted(codes - found)}; extra: {sorted(found - codes)}"
         )
-    places.sort(key=lambda place: (place["tipo"], place["codice"]))
+    places.sort(key=lambda place: (place["type"], place["code"]))
     write_json(
-        folder / "luoghi.json",
+        folder / "places.json",
         {
-            "fonte": (
+            "source": (
                 "ISTAT, confini amministrativi generalizzati al 1/1/2024 "
                 "(province e comuni capoluogo) e al 2001 (le 4 province sarde storiche)"
             ),
             "url": [BOUNDARIES_URL_2024, BOUNDARIES_URL_2001],
-            "licenza": LICENSE,
-            "generato_il": dt.date.today().isoformat(),
-            "luoghi": places,
+            "license": LICENSE,
+            "generated_on": dt.date.today().isoformat(),
+            "places": places,
         },
     )
 
@@ -548,15 +548,15 @@ def refresh_places(folder: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument(
-        "--confini", action="store_true", help="also regenerates luoghi.json"
+        "--boundaries", action="store_true", help="also regenerates places.json"
     )
-    parser.add_argument("--cartella", type=Path, default=FOLDER, help=argparse.SUPPRESS)
+    parser.add_argument("--folder", type=Path, default=FOLDER, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    refresh_crimes(args.cartella)
-    if args.confini:
-        refresh_places(args.cartella)
-    for name in ("delitti.json", "luoghi.json"):
-        path = args.cartella / name
+    refresh_crimes(args.folder)
+    if args.boundaries:
+        refresh_places(args.folder)
+    for name in ("offences.json", "places.json"):
+        path = args.folder / name
         if path.exists():
             print(f"{name}: {path.stat().st_size / 1_000_000:.2f} MB")
     return 0

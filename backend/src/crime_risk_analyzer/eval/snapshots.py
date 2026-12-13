@@ -6,7 +6,7 @@ fixtures are the root of the reproducibility chain. OpenStreetMap is a
 live source: in six months the same query will return different POIs, so without
 a capture instant "these are the POIs of that zone" is not verifiable.
 
-The on-file format is an envelope ``{"formato": 2, "provenienza": ..., "poi": [...]}``,
+The on-file format is an envelope ``{"format": 2, "provenance": ..., "poi": [...]}``,
 but ``load_snapshot`` also reads the bare list of the files captured before #241: the
 4 snapshots committed with #231 must stay replayable, otherwise the
 already published iso-input comparison would break.
@@ -56,8 +56,8 @@ class CanonicalConfig(TypedDict):
     provenance that claims more than it knows is worse than one that stays silent.
     """
 
-    selettori_hash: str
-    n_selettori: int
+    selectors_hash: str
+    n_selectors: int
     #: #212 changed them (50->20, 5->3): two indistinguishable fixtures can
     #: derive from queries with different caps.
     max_pois: int
@@ -71,7 +71,7 @@ class CanonicalConfig(TypedDict):
     #: enters at Rome). Its absence identifies a snapshot captured with the
     #: node+way query only. List, not tuple: it must equal the value re-read
     #: from JSON in the comparison of :func:`describe_config_mismatch`.
-    tipi_elemento: list[str]
+    element_types: list[str]
 
 
 class SnapshotProvenance(TypedDict):
@@ -79,19 +79,19 @@ class SnapshotProvenance(TypedDict):
 
     #: Capture instant, ISO-8601 with explicit offset (UTC). It is the clock of the
     #: process that asked for the data: it says "when I asked", not "which state
-    #: of OSM I obtained" -- for that see :attr:`taglio_osm` (#251).
-    catturato_il: str
+    #: of OSM I obtained" -- for that see :attr:`osm_cut` (#251).
+    captured_at: str
     #: Bbox queried, ``[min_lat, min_lon, max_lat, max_lon]``.
     bbox: list[float]
-    citta: str
+    city: str
     #: ``None`` only if the caller did not declare it: the file-name slug is
     #: lossy, so without this field the zone<->bbox link is not verifiable.
-    zona: str | None
+    zone: str | None
     #: Cut of the OSM DB declared by Overpass and URL queried (#251).
     #: ``NotRequired`` because an envelope-format snapshot written between #241 and
     #: #251 on disk does not have this key at all (not ``None``: ABSENT) -- reading it
     #: by subscript on such an old file would raise ``KeyError``, it must be read with
-    #: ``.get("taglio_osm")``. ``None`` when the key is there but the caller of
+    #: ``.get("osm_cut")``. ``None`` when the key is there but the caller of
     #: :func:`capturing_source` did not know the cut (a test double) -- a
     #: missing datum honestly declared, not a fabricated placeholder.
     #:
@@ -102,8 +102,8 @@ class SnapshotProvenance(TypedDict):
     #: who wants the cut also for already captured zones must re-capture with
     #: ``--force``, the same route already required for any other update
     #: of the canonical configuration.
-    taglio_osm: NotRequired[OsmCut | None]
-    configurazione_canonica: CanonicalConfig
+    osm_cut: NotRequired[OsmCut | None]
+    canonical_config: CanonicalConfig
 
 
 class SnapshotFile(TypedDict):
@@ -111,8 +111,8 @@ class SnapshotFile(TypedDict):
 
     #: Format version: lets an older reader fail saying so, instead of
     #: iterating the keys of a dictionary believing them to be POIs.
-    formato: int
-    provenienza: SnapshotProvenance
+    format: int
+    provenance: SnapshotProvenance
     poi: list[Poi]
 
 
@@ -134,21 +134,21 @@ def _current_canonical_config() -> CanonicalConfig:
     derived from the same place prevents writing and checking from diverging.
     """
     return {
-        "selettori_hash": _selectors_hash(),
-        "n_selettori": len(OSM_SELECTORS),
+        "selectors_hash": _selectors_hash(),
+        "n_selectors": len(OSM_SELECTORS),
         "max_pois": MAX_POIS,
         "per_selector_cap": PER_SELECTOR_CAP,
         "per_class_cap": PER_CLASS_CAP,
-        "tipi_elemento": list(ELEMENT_TYPES),
+        "element_types": list(ELEMENT_TYPES),
     }
 
 
 def snapshot_path(results_dir: Path, key: str) -> Path:
     """Path of the POI fixture for a snapshot key (#110).
 
-    ``key`` is produced by ``harness.make_snapshot_key(citta, zona)`` and does NOT
+    ``key`` is produced by ``harness.make_snapshot_key(city, zone)`` and does NOT
     depend on mode/model: the comparative arms (analyze/claude, analyze/groq,
-    baseline) on the same (citta, zona) share the same snapshot file.
+    baseline) on the same (city, zone) share the same snapshot file.
     """
     return results_dir / "snapshots" / f"{key}.json"
 
@@ -158,14 +158,14 @@ def save_snapshot(
     pois: list[Poi],
     *,
     bbox: Bbox,
-    citta: str,
-    zona: str | None = None,
+    city: str,
+    zone: str | None = None,
     cut: OsmCut | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> None:
     """Serialize the POIs and their provenance to file (creates the folders).
 
-    ``bbox`` and ``citta`` are REQUIRED: a provenance that omits the area
+    ``bbox`` and ``city`` are REQUIRED: a provenance that omits the area
     queried is of no use to anyone, and making them optional allowed writing
     a record with ``"bbox": null``. ``clock`` is injectable for tests -- a
     callable and not a string, so the instant cannot be fabricated by hand:
@@ -181,14 +181,14 @@ def save_snapshot(
     while being identical in content (#241, same class as #103).
     """
     content: SnapshotFile = {
-        "formato": SNAPSHOT_FORMAT,
-        "provenienza": {
-            "catturato_il": clock().isoformat(),
+        "format": SNAPSHOT_FORMAT,
+        "provenance": {
+            "captured_at": clock().isoformat(),
             "bbox": [bbox.min_lat, bbox.min_lon, bbox.max_lat, bbox.max_lon],
-            "citta": citta,
-            "zona": zona,
-            "taglio_osm": cut,
-            "configurazione_canonica": _current_canonical_config(),
+            "city": city,
+            "zone": zone,
+            "osm_cut": cut,
+            "canonical_config": _current_canonical_config(),
         },
         "poi": list(pois),
     }
@@ -203,7 +203,7 @@ def save_snapshot(
 def load_snapshot(path: Path) -> list[Poi]:
     """Load the POIs from a saved fixture, with or without provenance (#241).
 
-    Accepts two forms: the envelope ``{"provenienza": ..., "poi": [...]}`` written
+    Accepts two forms: the envelope ``{"provenance": ..., "poi": [...]}`` written
     by :func:`save_snapshot`, and the bare list of the files captured before #241 --
     the 4 snapshots committed with #231, which must stay replayable.
 
@@ -255,7 +255,7 @@ def snapshot_provenance(path: Path) -> SnapshotProvenance | None:
     except (OSError, ValueError):
         return None
     if isinstance(data, dict):
-        prov = cast(dict[str, object], data).get("provenienza")
+        prov = cast(dict[str, object], data).get("provenance")
         if isinstance(prov, dict):
             return cast(SnapshotProvenance, prov)
     return None
@@ -273,7 +273,7 @@ def describe_config_mismatch(
     """
     if provenance is None:
         return "nessuna provenienza leggibile (pre-#241, non apribile o corrotta)"
-    return describe_config_divergence(provenance.get("configurazione_canonica"))
+    return describe_config_divergence(provenance.get("canonical_config"))
 
 
 def current_canonical_config() -> CanonicalConfig:
@@ -289,14 +289,14 @@ def describe_config_divergence(declared: object) -> str | None:
     """Warning message if the declared configuration diverges from the current one.
 
     Core of :func:`describe_config_mismatch`, exposed because the C1
-    outcomes (#374) too carry a ``configurazione_canonica`` but not the full
+    outcomes (#374) too carry a ``canonical_config`` but not the full
     envelope of a POI snapshot. ``None`` = consistent.
     """
     # The configuration is cast from external JSON (#241): at runtime the key may
     # be missing or have a different shape -- the check is for real data, not for the
     # static checker.
     if not isinstance(declared, dict):
-        return "provenienza senza configurazione_canonica"
+        return "provenienza senza canonical_config"
     declared = cast(dict[str, object], declared)
     current = _current_canonical_config()
     diverging = sorted(k for k in current if declared.get(k) != current[k])
@@ -309,9 +309,9 @@ def describe_config_divergence(declared: object) -> str | None:
 
 
 def replay_source(path: Path) -> PoiSource:
-    """PoiSource that replays from the fixture (offline, ignores bbox/citta)."""
+    """PoiSource that replays from the fixture (offline, ignores bbox/city)."""
 
-    async def _source(bbox: Bbox, citta: str) -> list[Poi]:
+    async def _source(bbox: Bbox, city: str) -> list[Poi]:
         return load_snapshot(path)
 
     return _source
@@ -326,7 +326,7 @@ def replay_source(path: Path) -> PoiSource:
 PoiSourceWithCut = Callable[[Bbox, str], Awaitable[tuple[list[Poi], OsmCut | None]]]
 
 
-async def offline_fetch_pois(bbox: Bbox, citta: str) -> tuple[list[Poi], OsmCut]:
+async def offline_fetch_pois(bbox: Bbox, city: str) -> tuple[list[Poi], OsmCut]:
     """Live capture source: long courtesy backoff (#232) and cut of the
     OSM DB of the invocation (#251).
 
@@ -337,19 +337,19 @@ async def offline_fetch_pois(bbox: Bbox, citta: str) -> tuple[list[Poi], OsmCut]
     forcing a hand-written backoff outside the code -- i.e. a
     non-reproducible run.
     """
-    return await fetch_pois_with_cut(bbox, citta, retry=OFFLINE_RETRY)
+    return await fetch_pois_with_cut(bbox, city, retry=OFFLINE_RETRY)
 
 
 def capturing_source(
     path: Path,
     inner: PoiSourceWithCut = offline_fetch_pois,
     *,
-    zona: str | None = None,
+    zone: str | None = None,
 ) -> PoiSource:
     """PoiSource that calls ``inner`` (real Overpass) and saves the snapshot.
 
     The ``bbox`` received ends up in the provenance (#241): it is the area actually
-    queried, not one reconstructed afterwards. ``zona`` cannot be derived from the
+    queried, not one reconstructed afterwards. ``zone`` cannot be derived from the
     bbox nor from the POIs (the file-name slug is lossy), so it must be passed by the
     caller for the zone<->bbox link to stay verifiable from the file.
 
@@ -358,9 +358,9 @@ def capturing_source(
     no intermediate state to keep synchronized between calls.
     """
 
-    async def _source(bbox: Bbox, citta: str) -> list[Poi]:
-        pois, osm_cut = await inner(bbox, citta)
-        save_snapshot(path, pois, bbox=bbox, citta=citta, zona=zona, cut=osm_cut)
+    async def _source(bbox: Bbox, city: str) -> list[Poi]:
+        pois, osm_cut = await inner(bbox, city)
+        save_snapshot(path, pois, bbox=bbox, city=city, zone=zone, cut=osm_cut)
         return pois
 
     return _source
@@ -376,7 +376,7 @@ _PLACEHOLDER_GEO: GeoResult = {"lat": 0.0, "lon": 0.0, "bbox": Bbox(0.0, 0.0, 0.
 def offline_geo_source() -> GeoSource:
     """Deterministic placeholder GeoSource: zero Nominatim, zero I/O (#169)."""
 
-    async def _source(citta: str, zona: str) -> GeoResult:
+    async def _source(city: str, zone: str) -> GeoResult:
         return _PLACEHOLDER_GEO
 
     return _source

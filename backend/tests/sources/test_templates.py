@@ -23,22 +23,22 @@ from tests.sources._factories import VOCABULARY, boundaries_json, valid_files
 BOM = b"\xef\xbb\xbf"
 
 _HEADERS: dict[str, list[str]] = {
-    "osm_table": ["osm_tag", "classe"],
+    "osm_table": ["osm_tag", "class"],
     "data": [
-        "luogo",
-        "voce",
-        "voce_etichetta",
-        "anno",
-        "delitti",
-        "tasso",
-        "tasso_sotto_soglia",
+        "place",
+        "item",
+        "item_label",
+        "year",
+        "offences",
+        "rate",
+        "rate_below_threshold",
     ],
     "hazard_table": [
         "hazard",
-        "voce",
-        "corrispondenza",
-        "serie_non_confrontabile",
-        "nota",
+        "item",
+        "match_kind",
+        "non_comparable_series",
+        "note",
     ],
 }
 
@@ -134,8 +134,8 @@ def test_all_templates_together_pass_the_sources_check() -> None:
     assert parsed.classes >= {"Bank", "Hospital"}
     assert parsed.osm_to_class
     assert set(parsed.osm_to_class.values()) <= parsed.classes
-    assert parsed.mappatura
-    assert set(parsed.mappatura) <= parsed.classes
+    assert parsed.hazard_mapping
+    assert set(parsed.hazard_mapping) <= parsed.classes
 
 
 def test_unknown_name() -> None:

@@ -71,10 +71,10 @@ async def contexts() -> list[tuple[str, dict[str, Any]]]:
     executor = RiskQueryExecutor(load_ontology(str(ONTOLOGY)))
     out: list[tuple[str, dict[str, Any]]] = []
     for case in ROSTER[:4]:
-        key = make_snapshot_key(case.citta, case.zona)
+        key = make_snapshot_key(case.city, case.zone)
         ctx = await retrieve(
-            case.citta,
-            case.zona,
+            case.city,
+            case.zone,
             executor=executor,
             poi_source=replay_source(snapshot_path(RESULTS, key)),
             geo_source=offline_geo_source(),
@@ -104,17 +104,15 @@ def measure(
         zone=zone,
         istat=istat,
         estimated_total=_estimate_tokens(system)
-        + _estimate_tokens(context.testo)
+        + _estimate_tokens(context.text)
         + max_tokens,
         real_total=(
-            real(system) + real(context.testo) + max_tokens
-            if real is not None
-            else None
+            real(system) + real(context.text) + max_tokens if real is not None else None
         ),
         pois_included=context.included_poi_count,
         pois_total=len(ctx.get("validated_risks", [])),
-        istat_items=sum(1 for r in context.blocco_istat.rows if r.item != TOTAL_ITEM),
-        items_cut=context.blocco_istat.cut_items,
+        istat_items=sum(1 for r in context.istat_block.rows if r.item != TOTAL_ITEM),
+        items_cut=context.istat_block.cut_items,
     )
 
 

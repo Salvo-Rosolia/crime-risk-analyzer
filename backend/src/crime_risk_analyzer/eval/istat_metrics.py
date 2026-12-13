@@ -30,7 +30,7 @@ __all__ = [
 #: #345 (figures in the [ISTAT] block), 2 = #365 (data in words, no figures), 3 =
 #: #368 (M1 does not measure ISTAT sentences: same counts, other text graded), 4 =
 #: #369 (M1 excludes only ISTAT sentences with neither POI nor risk, counted in
-#: ``frasi_escluse_m1``).
+#: ``m1_excluded_sentences``).
 ISTAT_METRICS_VERSION = 4
 
 #: Heuristic: the sentence says the item does not coincide with the risk.
@@ -40,22 +40,22 @@ _DECLARATION = re.compile(
 )
 
 _COUNTS = (
-    "cifre_totali",
-    "cifre_istat",
-    "frasi_scartabili",
-    "voci_fornite",
-    "voci_citate",
-    "frasi_istat",
-    "frasi_istat_con_luogo",
-    "frasi_istat_con_luogo_ereditato",
-    "direzioni_totali",
-    "direzioni_coerenti",
-    "confronti_totali",
-    "confronti_coerenti",
-    "corrispondenze_non_dichiarate",
-    "numeri_in_lettere",
-    "codici_voce",
-    "frasi_escluse_m1",
+    "figures_total",
+    "istat_figures",
+    "discardable_sentences",
+    "items_provided",
+    "items_cited",
+    "istat_sentences",
+    "istat_sentences_with_place",
+    "istat_sentences_with_inherited_place",
+    "directions_total",
+    "directions_consistent",
+    "comparisons_total",
+    "comparisons_consistent",
+    "undeclared_matches",
+    "numbers_in_words",
+    "item_codes",
+    "m1_excluded_sentences",
 )
 
 
@@ -76,69 +76,70 @@ def excluded_sentences_without_item(
     linked risks; the phrase "delitti denunciati" does not count, the label
     "totale dei delitti" does.
     """
-    return [f for f in excluded if not names_item_of_rows(f, outcome.righe)]
+    return [f for f in excluded if not names_item_of_rows(f, outcome.rows)]
 
 
 def compute_istat_metrics(
     outcome: CheckOutcome,
     *,
-    frasi_escluse_m1: int,
-    frasi_escluse_senza_voce: int | None = None,
+    m1_excluded_sentences: int,
+    m1_excluded_without_item: int | None = None,
 ) -> IstatMetrics:
     """Deterministic metrics on the raw text examined by the check.
 
-    ``frasi_escluse_m1`` (#369) comes from outside: which ISTAT sentences M1 excludes
+    ``m1_excluded_sentences`` (#369) comes from outside: which ISTAT sentences M1
+    excludes
     depends on the POIs and risks of the answer, which the check does not know
     (:func:`~crime_risk_analyzer.eval.metrics.m1_excluded_sentences`). So also
-    ``frasi_escluse_senza_voce`` (#378, :func:`excluded_sentences_without_item`).
+    ``m1_excluded_without_item`` (#378, :func:`excluded_sentences_without_item`).
     """
-    sentences = outcome.frasi
-    provided = {r.item for r in outcome.righe if r.item != TOTAL_ITEM}
-    istat_sentences = [f for f in sentences if f.parla_di_istat]
+    sentences = outcome.sentences
+    provided = {r.item for r in outcome.rows if r.item != TOTAL_ITEM}
+    istat_sentences = [f for f in sentences if f.talks_about_istat]
     # An item is cited if an ISTAT sentence that the filter KEEPS names it.
-    cited = {v for f in istat_sentences if f.motivo is None for v in f.voci} & provided
+    cited = {v for f in istat_sentences if f.reason is None for v in f.items} & provided
     inexact = {
-        r.item for r in outcome.righe if any(c.match_kind != "exact" for c in r.links)
+        r.item for r in outcome.rows if any(c.match_kind != "exact" for c in r.links)
     }
-    directions = [f for f in sentences if f.direzione_coerente is not None]
-    comparisons = [f for f in sentences if f.confronto_coerente is not None]
+    directions = [f for f in sentences if f.direction_consistent is not None]
+    comparisons = [f for f in sentences if f.comparison_consistent is not None]
     return IstatMetrics(
-        versione=ISTAT_METRICS_VERSION,
-        cifre_totali=sum(f.cifre for f in sentences),
-        cifre_istat=sum(f.cifre_istat for f in sentences),
-        frasi_scartabili=outcome.frasi_scartate,
-        voci_fornite=len(provided),
-        voci_citate=len(cited),
-        frasi_istat=len(istat_sentences),
-        frasi_istat_con_luogo=sum(1 for f in istat_sentences if f.luogo),
-        frasi_istat_con_luogo_ereditato=sum(
-            1 for f in istat_sentences if f.luogo_ereditato
+        version=ISTAT_METRICS_VERSION,
+        figures_total=sum(f.figures for f in sentences),
+        istat_figures=sum(f.istat_figures for f in sentences),
+        discardable_sentences=outcome.discarded_sentences,
+        items_provided=len(provided),
+        items_cited=len(cited),
+        istat_sentences=len(istat_sentences),
+        istat_sentences_with_place=sum(1 for f in istat_sentences if f.place),
+        istat_sentences_with_inherited_place=sum(
+            1 for f in istat_sentences if f.inherited_place
         ),
-        direzioni_totali=len(directions),
-        direzioni_coerenti=sum(1 for f in directions if f.direzione_coerente),
-        confronti_totali=len(comparisons),
-        confronti_coerenti=sum(1 for f in comparisons if f.confronto_coerente),
-        corrispondenze_non_dichiarate=sum(
+        directions_total=len(directions),
+        directions_consistent=sum(1 for f in directions if f.direction_consistent),
+        comparisons_total=len(comparisons),
+        comparisons_consistent=sum(1 for f in comparisons if f.comparison_consistent),
+        undeclared_matches=sum(
             1
             for f in istat_sentences
-            if set(f.voci) & inexact and not _DECLARATION.search(f.testo.lower())
+            if set(f.items) & inexact and not _DECLARATION.search(f.text.lower())
         ),
-        numeri_in_lettere=outcome.numeri_in_lettere,
-        codici_voce=outcome.codici_voce,
-        frasi_escluse_m1=frasi_escluse_m1,
-        frasi_escluse_senza_voce=frasi_escluse_senza_voce,
+        numbers_in_words=outcome.numbers_in_words,
+        item_codes=outcome.item_codes,
+        m1_excluded_sentences=m1_excluded_sentences,
+        m1_excluded_without_item=m1_excluded_without_item,
     )
 
 
 def sum_istat_metrics(metrics: Iterable[IstatMetrics | None]) -> IstatMetrics | None:
     """Sum of the counts across repetitions (all of the same version).
 
-    ``frasi_escluse_senza_voce`` (#378) is ``None`` if it is missing in one repetition.
+    ``m1_excluded_without_item`` (#378) is ``None`` if it is missing in one repetition.
     """
     present = [m for m in metrics if m is not None]
     if not present:
         return None
-    versions = {m.versione for m in present}
+    versions = {m.version for m in present}
     if len(versions) != 1:
         raise ValueError(
             f"metriche ISTAT di versioni diverse {sorted(versions)}: non si sommano"
@@ -146,10 +147,10 @@ def sum_istat_metrics(metrics: Iterable[IstatMetrics | None]) -> IstatMetrics | 
     sums: dict[str, int] = {
         name: sum(int(getattr(m, name)) for m in present) for name in _COUNTS
     }
-    without_item = [m.frasi_escluse_senza_voce for m in present]
+    without_item = [m.m1_excluded_without_item for m in present]
     return IstatMetrics(
-        versione=versions.pop(),
-        frasi_escluse_senza_voce=(
+        version=versions.pop(),
+        m1_excluded_without_item=(
             None
             if any(n is None for n in without_item)
             else sum(n for n in without_item if n is not None)

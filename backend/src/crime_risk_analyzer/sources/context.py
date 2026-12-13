@@ -86,9 +86,9 @@ def default_set() -> SourceSet:
         osm=_DEFAULT_OSM,
         istat=IstatSource(
             dati=dati,
-            mappatura=HAZARD_MAPPING,
-            voci_rottura=BREAK_ITEMS_2016,
-            versione=dati.versione if dati is not None else None,
+            hazard_mapping=HAZARD_MAPPING,
+            break_items=BREAK_ITEMS_2016,
+            version=dati.version if dati is not None else None,
         ),
         labels=None,
     )
@@ -159,7 +159,7 @@ def istat_data_version() -> str | None:
     coincides with :func:`crime_risk_analyzer.istat.data.data_version`.
     """
     istat = active_istat()
-    return istat.versione if istat is not None else _default_data_version()
+    return istat.version if istat is not None else _default_data_version()
 
 
 def current_executor() -> RiskQueryExecutor:

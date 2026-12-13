@@ -6,7 +6,7 @@
     "lon": 9.19406,
     "osm_tags": "amenity=bank",
     "ontology_class": "Bank",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "715948248",
@@ -15,7 +15,7 @@
     "lon": 9.1884443,
     "osm_tags": "amenity=bank",
     "ontology_class": "Bank",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "1273580572",
@@ -24,7 +24,7 @@
     "lon": 9.1890467,
     "osm_tags": "amenity=bank",
     "ontology_class": "Bank",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "5417230104",
@@ -33,7 +33,7 @@
     "lon": 9.1874456,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "5486065968",
@@ -42,7 +42,7 @@
     "lon": 9.1888662,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "5841697411",
@@ -51,7 +51,7 @@
     "lon": 9.1931389,
     "osm_tags": "amenity=atm",
     "ontology_class": "Bank",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "1940587376",
@@ -60,7 +60,7 @@
     "lon": 9.1884141,
     "osm_tags": "amenity=bureau_de_change",
     "ontology_class": "Bank",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "1940587379",
@@ -69,7 +69,7 @@
     "lon": 9.188421,
     "osm_tags": "amenity=bureau_de_change",
     "ontology_class": "Bank",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "2401890314",
@@ -78,7 +78,7 @@
     "lon": 9.188417,
     "osm_tags": "amenity=bureau_de_change",
     "ontology_class": "Bank",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "3030452589",
@@ -87,7 +87,7 @@
     "lon": 9.1935327,
     "osm_tags": "amenity=clinic",
     "ontology_class": "Hospital",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "7235042678",
@@ -96,7 +96,7 @@
     "lon": 9.1894037,
     "osm_tags": "amenity=clinic",
     "ontology_class": "Hospital",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "568383423",
@@ -105,7 +105,7 @@
     "lon": 9.1878001,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "661556413",
@@ -114,7 +114,7 @@
     "lon": 9.1882702,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "715904515",
@@ -123,7 +123,7 @@
     "lon": 9.1893457,
     "osm_tags": "amenity=pharmacy",
     "ontology_class": "Pharmacy",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "5033959334",
@@ -132,7 +132,7 @@
     "lon": 9.1848412,
     "osm_tags": "amenity=police",
     "ontology_class": "National_police",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "5033959344",
@@ -141,7 +141,7 @@
     "lon": 9.1850397,
     "osm_tags": "amenity=police",
     "ontology_class": "National_police",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "13061786040",
@@ -150,7 +150,7 @@
     "lon": 9.1852048,
     "osm_tags": "amenity=police",
     "ontology_class": "National_police",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "3405716896",
@@ -159,7 +159,7 @@
     "lon": 9.1904565,
     "osm_tags": "amenity=townhall",
     "ontology_class": "Town_hall",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "5611562222",
@@ -168,7 +168,7 @@
     "lon": 9.1934517,
     "osm_tags": "amenity=courthouse",
     "ontology_class": "Government_office",
-    "citta": "Milano"
+    "city": "Milano"
   },
   {
     "id": "2391329539",
@@ -177,6 +177,6 @@
     "lon": 9.1943721,
     "osm_tags": "amenity=school",
     "ontology_class": "School",
-    "citta": "Milano"
+    "city": "Milano"
   }
 ]

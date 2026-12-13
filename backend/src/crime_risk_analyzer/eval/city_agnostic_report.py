@@ -19,8 +19,8 @@ from crime_risk_analyzer.eval.city_agnostic import (
 from crime_risk_analyzer.eval.snapshots import describe_config_divergence
 
 _COLUMNS = [
-    "citta",
-    "zona",
+    "city",
+    "zone",
     "status",
     "n_poi",
     "coverage_verbatim",
@@ -58,8 +58,8 @@ def _pass_all(rec: CityAgnosticRecord) -> bool:
 
 def _ok_row(rec: CityAgnosticRecord) -> list[str]:
     return [
-        rec.citta,
-        rec.zona,
+        rec.city,
+        rec.zone,
         "ok",
         str(rec.n_poi),
         f"{rec.coverage_verbatim:.3f}",
@@ -79,7 +79,7 @@ def _failed_row(outcome: CaptureOutcome) -> list[str]:
     # 3 initial columns (citta, zona, status) + N blank + 1 final (pass_all)
     # == len(_COLUMNS)
     n_blank = len(_COLUMNS) - 4
-    return [outcome.citta, outcome.zona, "failed", *([""] * n_blank), "False"]
+    return [outcome.city, outcome.zone, "failed", *([""] * n_blank), "False"]
 
 
 def _provenance_warnings(outcomes: list[CaptureOutcome]) -> list[str]:
@@ -95,16 +95,14 @@ def _provenance_warnings(outcomes: list[CaptureOutcome]) -> list[str]:
     warnings: list[str] = []
     signatures: set[str] = set()
     for o in outcomes:
-        if o.provenienza is None:
-            warnings.append(f"{o.citta}: esito senza provenienza (pre-#374)")
+        if o.provenance is None:
+            warnings.append(f"{o.city}: esito senza provenienza (pre-#374)")
             signatures.add("assente")
             continue
-        signatures.add(
-            json.dumps(o.provenienza.configurazione_canonica, sort_keys=True)
-        )
-        divergence = describe_config_divergence(o.provenienza.configurazione_canonica)
+        signatures.add(json.dumps(o.provenance.canonical_config, sort_keys=True))
+        divergence = describe_config_divergence(o.provenance.canonical_config)
         if divergence is not None:
-            warnings.append(f"{o.citta}: {divergence}")
+            warnings.append(f"{o.city}: {divergence}")
     if len(signatures) > 1:
         warnings.append(
             "provenienze miste: gli esiti del roster non sono stati scritti con la "
@@ -130,16 +128,16 @@ def _to_markdown(rows: list[list[str]], summary: dict[str, object]) -> str:
         lines.append("| " + " | ".join(row) + " |")
     lines.append("")
     lines.append(
-        f"città: {summary['n_citta']} · promosse (pass_all): "
+        f"città: {summary['n_cities']} · promosse (pass_all): "
         f"{summary['n_pass_all']} · fallite: {summary['n_failed']} · "
         f"ontology_hash: {summary['ontology_hash']}"
     )
-    provenance = cast("dict[str, str | None]", summary["provenienza"])
+    provenance = cast("dict[str, str | None]", summary["provenance"])
     lines.append("")
     lines.append("Provenienza (istante di scrittura dell'esito, per città):")
-    for citta, instant in provenance.items():
-        lines.append(f"- {citta}: {instant or 'assente'}")
-    for warning in cast("list[str]", summary["avvisi"]):
+    for city, instant in provenance.items():
+        lines.append(f"- {city}: {instant or 'assente'}")
+    for warning in cast("list[str]", summary["warnings"]):
         lines.append("")
         lines.append(f"AVVISO: {warning}")
     return "\n".join(lines) + "\n"
@@ -161,8 +159,8 @@ def build_report(
         else:
             failures.append(
                 {
-                    "citta": outcome.citta,
-                    "zona": outcome.zona,
+                    "city": outcome.city,
+                    "zone": outcome.zone,
                     "error_type": outcome.error_type or "",
                     "error": outcome.error or "",
                 }
@@ -170,15 +168,14 @@ def build_report(
             rows.append(_failed_row(outcome))
 
     summary: dict[str, object] = {
-        "n_citta": len(outcomes),
+        "n_cities": len(outcomes),
         "n_pass_all": sum(1 for r in records if _pass_all(r)),
         "n_failed": len(failures),
         "ontology_hash": ontology_hash,
-        "provenienza": {
-            o.citta: o.provenienza.catturato_il if o.provenienza else None
-            for o in outcomes
+        "provenance": {
+            o.city: o.provenance.captured_at if o.provenance else None for o in outcomes
         },
-        "avvisi": _provenance_warnings(outcomes),
+        "warnings": _provenance_warnings(outcomes),
     }
 
     out_dir = results_dir / "city_agnostic"

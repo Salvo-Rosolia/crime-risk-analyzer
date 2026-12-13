@@ -117,6 +117,21 @@ sul set della sessione; se è scaduto rispondono 410
 `{"error_code": "expired_sources", "message": ...}` invece di analizzare sul default.
 Con header assente o malformato, o senza un set, analizzano sul default.
 
+## Formati su disco (chiavi in inglese, #569)
+
+I record di run, gli snapshot POI, le config degli esperimenti, i file ISTAT
+(`offences.json`, `places.json`) e le tabelle delle fonti usano chiavi e valori
+in inglese; il codice legge solo quelli. I file scritti col vecchio formato
+italiano si convertono una volta con lo script di migrazione (idempotente, riconosce
+i file dal contenuto e non tocca i report derivati, da rigenerare):
+
+```
+uv run python -m scripts.migrate_disk_formats --input DIR --output DIR_NUOVA
+uv run python -m scripts.migrate_disk_formats --input DIR --in-place [--dry-run]
+```
+
+Con `--output` l'input non viene mai modificato: per un archivio di run, migra una copia.
+
 ## Test
 
 ```bash

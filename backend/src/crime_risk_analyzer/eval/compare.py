@@ -87,8 +87,8 @@ class MetricValues(BaseModel):
 class ZoneComparison(BaseModel):
     """Comparison of a single zone ``(citta, zona)`` between the two arms."""
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
     a: Metrics
     b: Metrics
     delta: MetricValues
@@ -101,8 +101,8 @@ class FailedZone(BaseModel):
     (which arm failed or fell back), not silent.
     """
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
     status_a: str
     status_b: str
 
@@ -115,8 +115,8 @@ class VacuousZone(BaseModel):
     ``arms`` are vacuous, so the resulting mean does not support a verdict.
     """
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
     #: Labels of the arms that stayed mute on this zone (one or both).
     arms: list[str]
 
@@ -124,8 +124,8 @@ class VacuousZone(BaseModel):
 class IstatZoneMetrics(BaseModel):
     """ISTAT metrics (#345) of the two arms on a zone, side by side: no delta."""
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
     a: IstatMetrics | None
     b: IstatMetrics | None
 
@@ -138,39 +138,40 @@ class RiskAnchoringArm(BaseModel):
     different from ``None``) of the ``OK`` runs from which the text that M1
     measures can be rebuilt: all those without ISTAT data and those with ISTAT metrics
     from version 4, measured on the raw text without the excluded ISTAT sentences
-    (#377). The latter are counted in ``run_istat_incluse`` and their excluded sentences
-    in ``frasi_istat_escluse``; the ISTAT runs from which the text cannot be rebuilt
-    are counted in ``run_istat_escluse`` (see :func:`_record_anchoring`).
+    (#377). The latter are counted in ``istat_runs_included`` and their excluded
+    sentences in ``istat_excluded_sentences``; the ISTAT runs from which the text
+    cannot be rebuilt are counted in ``istat_runs_excluded`` (see
+    :func:`_record_anchoring`).
     The totals are sums of sentences; the ``quota_*`` are fractions of the measured
-    sentences (``None`` if no sentence); ``frasi_misurate_media``,
-    ``ancoraggio_rischi`` and ``ancoraggio_rischi_conformi`` are per-narrative means
+    sentences (``None`` if no sentence); ``measured_sentences_mean``,
+    ``risk_anchoring`` and ``risk_anchoring_conforming`` are per-narrative means
     on the zone and, for the whole arm, means of the zones (like the
-    M1 means of the comparison). ``ancoraggio_rischi`` counts the non-conforming
-    narratives as 0; ``ancoraggio_rischi_conformi`` excludes them. ``None`` where there
+    M1 means of the comparison). ``risk_anchoring`` counts the non-conforming
+    narratives as 0; ``risk_anchoring_conforming`` excludes them. ``None`` where there
     is no narrative to average.
     """
 
-    narrative_gradabili: int
-    non_conformi: int
-    frasi_misurate: int
-    frasi_ancorate_rischio: int
-    frasi_ancorate_solo_poi: int
-    frasi_ancorate_poi_e_rischio: int
-    frasi_misurate_media: float | None
-    quota_rischio: float | None
-    quota_solo_poi: float | None
-    ancoraggio_rischi: float | None
-    ancoraggio_rischi_conformi: float | None
-    run_istat_escluse: int = 0
-    run_istat_incluse: int = 0
-    frasi_istat_escluse: int = 0
+    gradable_narratives: int
+    non_conforming: int
+    measured_sentences: int
+    risk_anchored_sentences: int
+    poi_only_anchored_sentences: int
+    poi_and_risk_anchored_sentences: int
+    measured_sentences_mean: float | None
+    risk_share: float | None
+    poi_only_share: float | None
+    risk_anchoring: float | None
+    risk_anchoring_conforming: float | None
+    istat_runs_excluded: int = 0
+    istat_runs_included: int = 0
+    istat_excluded_sentences: int = 0
 
 
 class RiskAnchoringZone(BaseModel):
     """Risk anchoring of the two arms on a zone (#359)."""
 
-    citta: str
-    zona: str
+    city: str
+    zone: str
     a: RiskAnchoringArm
     b: RiskAnchoringArm
 
@@ -184,7 +185,7 @@ class RiskAnchoringSection(BaseModel):
     #: Labels of the arms in which the sentences anchored only by POI names are more
     #: than those that name a POI and a risk together (:func:`poi_only_prevails`):
     #: it makes the pointer to the section appear next to the verdict.
-    solo_poi_prevale: list[str]
+    poi_only_prevails: list[str]
 
 
 class QualityVerdict(BaseModel):
@@ -248,17 +249,17 @@ class Comparison(BaseModel):
     #: M1 is graded with different rules. Field of the model, like
     #: ``isolated_variable``, so JSON and Markdown say the same thing; empty
     #: otherwise.
-    avviso_versioni_istat: str = ""
+    istat_versions_warning: str = ""
     #: Warning when the records of the two arms, or within an arm, have different
     #: versions of M1 (#408): grounding/hallucination are graded with different
     #: semantics. It does not reject, it warns; empty otherwise. Field of the model like
-    #: ``avviso_versioni_istat``.
-    avviso_versioni_m1: str = ""
+    #: ``istat_versions_warning``.
+    m1_versions_warning: str = ""
     #: Risk anchoring separate from the one on POI names (#359), computed
     #: from the records at report time. ``None`` if no arm has a
     #: gradable narrative (e.g. baseline against baseline). It does not enter the
     #: verdict.
-    ancoraggio_rischi: RiskAnchoringSection | None = None
+    risk_anchoring: RiskAnchoringSection | None = None
 
 
 @dataclass(frozen=True)
@@ -330,7 +331,7 @@ RISK_ANCHORING_NOTE = (
     "non conforme al formato quando manca il blocco misurato. La colonna "
     "«narrative» conta le narrative gradabili, comprese le non conformi. "
     "% = frasi del braccio messe insieme, narrative non conformi escluse; "
-    "`ancoraggio_rischi` = quota di frasi da rischio di ogni narrativa, media "
+    "`risk_anchoring` = quota di frasi da rischio di ogni narrativa, media "
     "per narrativa, poi media delle zone, narrative non conformi contate come 0 "
     "(la colonna «solo conformi» le esclude).\n"
     ">\n"
@@ -348,13 +349,14 @@ RISK_ANCHORING_NOTE = (
 RISK_ANCHORING_ISTAT_EXCLUDED = (
     "Restano fuori dalla sezione le run con dati ISTAT da cui non si ricostruisce "
     "il testo misurato dal `grounding`: record scritti prima della versione 4 "
-    "delle metriche ISTAT, senza il testo del modello (`narrativa_grezza`), senza "
-    "le frasi escluse (`frasi_escluse_m1`) o con frasi escluse che non sono nel "
+    "delle metriche ISTAT, senza il testo del modello (`raw_narrative`), senza "
+    "le frasi escluse (`m1_excluded_sentences`) o con frasi escluse che non sono nel "
     "testo del modello"
 )
 
 #: Warning of the section when it contains runs with ISTAT data (#377): it measures the
-#: text that M1 measures, rebuilt from the record (raw text minus ``frasi_escluse_m1``).
+#: text that M1 measures, rebuilt from the record (raw text minus
+#: ``m1_excluded_sentences``).
 RISK_ANCHORING_ISTAT_INCLUDED = (
     "> **Run con dati ISTAT.** Per queste run la sezione misura lo stesso testo "
     "del `grounding`: quello scritto dal modello prima del filtro delle cifre, "
@@ -507,7 +509,7 @@ ISTAT_M1_REDUCED_TEXT = (
     "le frasi che parlano del dato ISTAT e non nominano un POI né un rischio, che "
     "escono dal denominatore. Le frasi escluse sono contate nella colonna «frasi "
     "escluse da M1» ed elencate nel "
-    "record di ogni run (`frasi_escluse_m1`). Limite: un rischio che non è nella "
+    "record di ogni run (`m1_excluded_sentences`). Limite: un rischio che non è nella "
     "base di conoscenza, scritto con le parole del dato ISTAT, esce dal "
     "denominatore invece di contare come non ancorato, e va cercato fra le frasi "
     f"escluse. {ISTAT_M1_SPLITTER_LIMIT} Nei record di versione 3 erano escluse "
@@ -524,7 +526,7 @@ ISTAT_EXCLUDED_WITHOUT_ITEM_TEXT = (
     'collegato, con tolleranza sulle radici ("furti" copre anche "furti di '
     'identità digitale"): una variante inventata che condivide la radice di una '
     "voce non è fra le candidate. Sono elencate nei record scritti da #378 in poi "
-    "(`frasi_escluse_senza_voce`; dove manca, il conteggio è n/d). Sono candidate "
+    "(`m1_excluded_without_item`; dove manca, il conteggio è n/d). Sono candidate "
     "da leggere a mano: possono nominare un rischio che non è nella base di "
     "conoscenza, ma anche parlare del dato in generale, usare un sinonimo della "
     "voce, essere un numero d'elenco o un frammento di frase. Non sono un "
@@ -553,7 +555,7 @@ ISTAT_BUDGET_SIDE_EFFECT = (
 #: name, record access)``. The ``mode`` says what changes in the prompt, not
 #: with which generator the prose was written, nor with which form the POI block
 #: was rendered, nor with which sampling the text was drawn: a Claude
-#: run against a Groq run changes prompt AND model together, a ``per_classe``
+#: run against a Groq run changes prompt AND model together, a ``per_class``
 #: arm against a ``per_poi`` one changes prompt AND format -- which #273 keeps
 #: optional precisely because it is not obvious which of the two makes more points be
 #: named -- and two different seeds make two different prose come out of the same
@@ -652,13 +654,13 @@ def _paired_configured(
 
     They are the zones that ``compare_records`` really compares: a zone in
     ERROR/FALLBACK is already excluded from means and deltas, and a fallback did not
-    generate prose (so not ``poi_nel_prompt`` either).
+    generate prose (so not ``pois_in_prompt`` either).
     """
-    index_b = {(r.citta, r.zona): r for r in _configured_records(arm_b)}
+    index_b = {(r.city, r.zone): r for r in _configured_records(arm_b)}
     return [
-        (f"{rec_a.citta}/{rec_a.zona}", rec_a, index_b[(rec_a.citta, rec_a.zona)])
-        for rec_a in sorted(_configured_records(arm_a), key=lambda r: (r.citta, r.zona))
-        if (rec_a.citta, rec_a.zona) in index_b
+        (f"{rec_a.city}/{rec_a.zone}", rec_a, index_b[(rec_a.city, rec_a.zone)])
+        for rec_a in sorted(_configured_records(arm_a), key=lambda r: (r.city, r.zone))
+        if (rec_a.city, rec_a.zone) in index_b
     ]
 
 
@@ -673,7 +675,7 @@ def _prompt_poi_mismatch(
 
     Twin of :func:`_setting_mismatch` for a setting that lives per case and
     not per arm: which points the prompt listed. The comparison VERIFIES it
-    on the records instead of presuming it: for every compared case ``poi_nel_prompt``
+    on the records instead of presuming it: for every compared case ``pois_in_prompt``
     must be there in both records and the SETS must coincide (the order
     diverges by construction: the full one by relevance, the ablated in that of
     retrieval). Returns ``""`` if all is well, otherwise a description case by
@@ -681,7 +683,7 @@ def _prompt_poi_mismatch(
     """
     problems: list[str] = []
     for case_key, rec_a, rec_b in _paired_configured(arm_a, arm_b):
-        poi_a, poi_b = rec_a.poi_nel_prompt, rec_b.poi_nel_prompt
+        poi_a, poi_b = rec_a.pois_in_prompt, rec_b.pois_in_prompt
         if poi_a is None or poi_b is None:
             without_label = [
                 f"`{label}`"
@@ -689,7 +691,7 @@ def _prompt_poi_mismatch(
                 if poi is None
             ]
             problems.append(
-                f"{case_key}: record senza `poi_nel_prompt` in "
+                f"{case_key}: record senza `pois_in_prompt` in "
                 f"{' e '.join(without_label)}, "
                 "cioè precedenti a #349, quindi la parità non è verificabile"
             )
@@ -709,9 +711,9 @@ def _poi_subset_note(arm_a: list[RunRecord], arm_b: list[RunRecord]) -> str:
     (``n_poi``), with N out of M. ``""`` if no case is cut.
     """
     truncated = [
-        f"{case_key} {len(rec_a.poi_nel_prompt)} su {rec_a.n_poi}"
+        f"{case_key} {len(rec_a.pois_in_prompt)} su {rec_a.n_poi}"
         for case_key, rec_a, _rec_b in _paired_configured(arm_a, arm_b)
-        if rec_a.poi_nel_prompt is not None and len(rec_a.poi_nel_prompt) < rec_a.n_poi
+        if rec_a.pois_in_prompt is not None and len(rec_a.pois_in_prompt) < rec_a.n_poi
     ]
     if not truncated:
         return ""
@@ -890,7 +892,7 @@ def vacuity_subject(vacuous_arms: list[str], vacuous_zones: list[VacuousZone]) -
         quoted, verbo = _quote_arms(vacuous_arms)
         return f"Il braccio {quoted} {verbo} narrativa in nessuna run"
     zone_desc = ", ".join(
-        f"{z.citta}/{z.zona} ({', '.join(f'`{a}`' for a in z.arms)})"
+        f"{z.city}/{z.zone} ({', '.join(f'`{a}`' for a in z.arms)})"
         for z in vacuous_zones
     )
     return f"Su alcune zone un braccio non ha prodotto narrativa — {zone_desc}"
@@ -971,7 +973,7 @@ def has_narrative(record: RunRecord) -> bool:
     ``content or ""`` without raising, so the orchestrator answers
     ``fallback=False`` -- hence the status is NOT enough to recognise a mute zone.
     """
-    return bool(record.narrativa.strip())
+    return bool(record.narrative.strip())
 
 
 def _record_quality_vacuous(record: RunRecord) -> bool:
@@ -1040,7 +1042,7 @@ def _index_by_zone(records: list[RunRecord]) -> dict[tuple[str, str], RunRecord]
     """Index the records by ``(citta, zona)``; error on duplicate key."""
     index: dict[tuple[str, str], RunRecord] = {}
     for rec in records:
-        key = (rec.citta, rec.zona)
+        key = (rec.city, rec.zone)
         if key in index:
             raise ValueError(
                 f"record duplicato per (citta, zona)={key} nel braccio "
@@ -1059,7 +1061,7 @@ def _reject_mixed_istat_versions(records: list[RunRecord], label: str) -> None:
     prompt (#349), better to reject than to leave a mean that nobody tells apart
     downstream. Records without ISTAT metrics (no row in the prompt) do not count.
     """
-    versions = {r.istat_metrics.versione for r in records if r.istat_metrics}
+    versions = {r.istat_metrics.version for r in records if r.istat_metrics}
     if len(versions) > 1:
         raise ValueError(
             f"il braccio `{label}` mescola metriche ISTAT di versioni diverse "
@@ -1093,7 +1095,7 @@ class NoUsableOutputError(ValueError):
         super().__init__(
             "nessuna zona valida da confrontare (tutte in ERROR/FALLBACK, "
             "nessun braccio ha prodotto output utilizzabile): "
-            f"{[(f.citta, f.zona) for f in failed]}"
+            f"{[(f.city, f.zone) for f in failed]}"
         )
 
 
@@ -1174,8 +1176,8 @@ def compare_records(
         if rec_a.status in _EXCLUDED_STATUSES or rec_b.status in _EXCLUDED_STATUSES:
             failed.append(
                 FailedZone(
-                    citta=rec_a.citta,
-                    zona=rec_a.zona,
+                    city=rec_a.city,
+                    zone=rec_a.zone,
                     status_a=rec_a.status.value,
                     status_b=rec_b.status.value,
                 )
@@ -1193,12 +1195,12 @@ def compare_records(
         ]
         if silent:
             vacuous_zones.append(
-                VacuousZone(citta=rec_a.citta, zona=rec_a.zona, arms=silent)
+                VacuousZone(city=rec_a.city, zone=rec_a.zone, arms=silent)
             )
         zones.append(
             ZoneComparison(
-                citta=rec_a.citta,
-                zona=rec_a.zona,
+                city=rec_a.city,
+                zone=rec_a.zone,
                 a=rec_a.metrics,
                 b=rec_b.metrics,
                 delta=_delta(rec_a.metrics, rec_b.metrics),
@@ -1207,8 +1209,8 @@ def compare_records(
         if rec_a.istat_metrics is not None or rec_b.istat_metrics is not None:
             istat_zone.append(
                 IstatZoneMetrics(
-                    citta=rec_a.citta,
-                    zona=rec_a.zona,
+                    city=rec_a.city,
+                    zone=rec_a.zone,
                     a=rec_a.istat_metrics,
                     b=rec_b.istat_metrics,
                 )
@@ -1251,18 +1253,18 @@ def compare_records(
             vacuous, vacuous_zones, istat_pair=is_istat_isolating_pair(arm_a, arm_b)
         ),
         istat_metrics=istat_zone,
-        avviso_versioni_istat=_istat_versions_warning(istat_zone, label_a, label_b),
-        avviso_versioni_m1=_m1_versions_warning(
+        istat_versions_warning=_istat_versions_warning(istat_zone, label_a, label_b),
+        m1_versions_warning=_m1_versions_warning(
             source_a,
             source_b,
-            {(z.citta, z.zona) for z in zones},
+            {(z.city, z.zone) for z in zones},
             label_a,
             label_b,
         ),
-        ancoraggio_rischi=_risk_anchoring_section(
+        risk_anchoring=_risk_anchoring_section(
             source_a,
             source_b,
-            [(z.citta, z.zona) for z in zones],
+            [(z.city, z.zone) for z in zones],
             label_a=label_a,
             label_b=label_b,
         ),
@@ -1283,9 +1285,9 @@ def _record_anchoring(record: RunRecord) -> RiskAnchoring | None:
     ``resp.poi`` (orchestrator invariant), so they are the same names that
     M1 uses.
 
-    Without ISTAT data ``RunRecord.narrativa`` is measured. With ISTAT data M1 grades
+    Without ISTAT data ``RunRecord.narrative`` is measured. With ISTAT data M1 grades
     the raw text without the excluded ISTAT sentences (#369): the same text is measured,
-    rebuilt from ``narrativa_grezza`` and ``frasi_escluse_m1`` (#377). It must be
+    rebuilt from ``raw_narrative`` and ``m1_excluded_sentences`` (#377). It must be
     called only on records from which the text can be rebuilt
     (:func:`_istat_not_reconstructible` false).
 
@@ -1295,11 +1297,11 @@ def _record_anchoring(record: RunRecord) -> RiskAnchoring | None:
     """
     with_istat = record.istat_metrics is not None
     return risk_anchoring(
-        record.narrativa_grezza if with_istat else record.narrativa,
+        record.raw_narrative if with_istat else record.narrative,
         mode=record.mode,
         poi_names=[m.poi for m in record.risk_models],
         risk_models=record.risk_models,
-        excluded_sentences=(record.frasi_escluse_m1 or []) if with_istat else [],
+        excluded_sentences=(record.m1_excluded_sentences or []) if with_istat else [],
     )
 
 
@@ -1319,9 +1321,9 @@ def _istat_not_reconstructible(record: RunRecord) -> bool:
     if m is None:
         return False
     return (
-        m.versione < _ISTAT_VERSION_RECONSTRUCTIBLE
-        or record.narrativa_grezza is None
-        or record.frasi_escluse_m1 is None
+        m.version < _ISTAT_VERSION_RECONSTRUCTIBLE
+        or record.raw_narrative is None
+        or record.m1_excluded_sentences is None
     )
 
 
@@ -1351,73 +1353,78 @@ def _zone_anchoring(records: list[RunRecord]) -> RiskAnchoringArm:
         included.append(r)
     istat_included = [r for r in included if r.istat_metrics is not None]
     graded = [r for r in computed if r is not None]
-    conforming = [r.risk_anchoring_share for r in graded if r.conforme]
-    measured = sum(r.frasi_misurate for r in graded)
-    risk = sum(r.frasi_ancorate_rischio for r in graded)
-    poi_only = sum(r.frasi_ancorate_solo_poi for r in graded)
-    poi_and_risk = sum(r.frasi_ancorate_poi_e_rischio for r in graded)
+    conforming = [r.risk_anchoring_share for r in graded if r.conforming]
+    measured = sum(r.measured_sentences for r in graded)
+    risk = sum(r.risk_anchored_sentences for r in graded)
+    poi_only = sum(r.poi_only_anchored_sentences for r in graded)
+    poi_and_risk = sum(r.poi_and_risk_anchored_sentences for r in graded)
     return RiskAnchoringArm(
-        narrative_gradabili=len(graded),
-        non_conformi=sum(1 for r in graded if not r.conforme),
-        frasi_misurate=measured,
-        frasi_ancorate_rischio=risk,
-        frasi_ancorate_solo_poi=poi_only,
-        frasi_ancorate_poi_e_rischio=poi_and_risk,
-        frasi_misurate_media=_mean_or_none([float(r.frasi_misurate) for r in graded]),
-        quota_rischio=_share(risk, measured),
-        quota_solo_poi=_share(poi_only, measured),
-        ancoraggio_rischi=_mean_or_none([r.risk_anchoring_share for r in graded]),
-        ancoraggio_rischi_conformi=_mean_or_none(conforming),
-        run_istat_escluse=len(ok) - len(included),
-        run_istat_incluse=len(istat_included),
-        frasi_istat_escluse=sum(len(r.frasi_escluse_m1 or []) for r in istat_included),
+        gradable_narratives=len(graded),
+        non_conforming=sum(1 for r in graded if not r.conforming),
+        measured_sentences=measured,
+        risk_anchored_sentences=risk,
+        poi_only_anchored_sentences=poi_only,
+        poi_and_risk_anchored_sentences=poi_and_risk,
+        measured_sentences_mean=_mean_or_none(
+            [float(r.measured_sentences) for r in graded]
+        ),
+        risk_share=_share(risk, measured),
+        poi_only_share=_share(poi_only, measured),
+        risk_anchoring=_mean_or_none([r.risk_anchoring_share for r in graded]),
+        risk_anchoring_conforming=_mean_or_none(conforming),
+        istat_runs_excluded=len(ok) - len(included),
+        istat_runs_included=len(istat_included),
+        istat_excluded_sentences=sum(
+            len(r.m1_excluded_sentences or []) for r in istat_included
+        ),
     )
 
 
 def _arm_anchoring(zones: list[RiskAnchoringArm]) -> RiskAnchoringArm:
     """Whole arm: sums of the totals, means of the gradable zones (#359)."""
-    measured = sum(z.frasi_misurate for z in zones)
-    risk = sum(z.frasi_ancorate_rischio for z in zones)
-    poi_only = sum(z.frasi_ancorate_solo_poi for z in zones)
-    poi_and_risk = sum(z.frasi_ancorate_poi_e_rischio for z in zones)
+    measured = sum(z.measured_sentences for z in zones)
+    risk = sum(z.risk_anchored_sentences for z in zones)
+    poi_only = sum(z.poi_only_anchored_sentences for z in zones)
+    poi_and_risk = sum(z.poi_and_risk_anchored_sentences for z in zones)
     sentence_means = [
-        z.frasi_misurate_media for z in zones if z.frasi_misurate_media is not None
-    ]
-    anchoring_means = [
-        z.ancoraggio_rischi for z in zones if z.ancoraggio_rischi is not None
-    ]
-    conforming_means = [
-        z.ancoraggio_rischi_conformi
+        z.measured_sentences_mean
         for z in zones
-        if z.ancoraggio_rischi_conformi is not None
+        if z.measured_sentences_mean is not None
+    ]
+    anchoring_means = [z.risk_anchoring for z in zones if z.risk_anchoring is not None]
+    conforming_means = [
+        z.risk_anchoring_conforming
+        for z in zones
+        if z.risk_anchoring_conforming is not None
     ]
     return RiskAnchoringArm(
-        narrative_gradabili=sum(z.narrative_gradabili for z in zones),
-        non_conformi=sum(z.non_conformi for z in zones),
-        frasi_misurate=measured,
-        frasi_ancorate_rischio=risk,
-        frasi_ancorate_solo_poi=poi_only,
-        frasi_ancorate_poi_e_rischio=poi_and_risk,
-        frasi_misurate_media=_mean_or_none(sentence_means),
-        quota_rischio=_share(risk, measured),
-        quota_solo_poi=_share(poi_only, measured),
-        ancoraggio_rischi=_mean_or_none(anchoring_means),
-        ancoraggio_rischi_conformi=_mean_or_none(conforming_means),
-        run_istat_escluse=sum(z.run_istat_escluse for z in zones),
-        run_istat_incluse=sum(z.run_istat_incluse for z in zones),
-        frasi_istat_escluse=sum(z.frasi_istat_escluse for z in zones),
+        gradable_narratives=sum(z.gradable_narratives for z in zones),
+        non_conforming=sum(z.non_conforming for z in zones),
+        measured_sentences=measured,
+        risk_anchored_sentences=risk,
+        poi_only_anchored_sentences=poi_only,
+        poi_and_risk_anchored_sentences=poi_and_risk,
+        measured_sentences_mean=_mean_or_none(sentence_means),
+        risk_share=_share(risk, measured),
+        poi_only_share=_share(poi_only, measured),
+        risk_anchoring=_mean_or_none(anchoring_means),
+        risk_anchoring_conforming=_mean_or_none(conforming_means),
+        istat_runs_excluded=sum(z.istat_runs_excluded for z in zones),
+        istat_runs_included=sum(z.istat_runs_included for z in zones),
+        istat_excluded_sentences=sum(z.istat_excluded_sentences for z in zones),
     )
 
 
 def poi_only_prevails(arm: RiskAnchoringArm) -> bool:
     """True if in the arm the POI-only sentences exceed those with POI and risk.
 
-    The anchored sentences of M1 are only ``solo_poi`` and ``poi_e_rischio`` (#408): the
-    comparison is between these two. ``frasi_ancorate_rischio`` is not suitable, because
-    it includes the risk sentences without a point, which M1 does not count as anchored.
+    The anchored sentences of M1 are only the POI-only ones and those with POI and
+    risk (#408): the comparison is between these two. ``risk_anchored_sentences`` is
+    not suitable, because it includes the risk sentences without a point, which M1
+    does not count as anchored.
     Strict comparison (#359): on a tie the pointer does not appear.
     """
-    return arm.frasi_ancorate_solo_poi > arm.frasi_ancorate_poi_e_rischio
+    return arm.poi_only_anchored_sentences > arm.poi_and_risk_anchored_sentences
 
 
 def _risk_anchoring_section(
@@ -1431,25 +1438,25 @@ def _risk_anchoring_section(
     """Section on risk anchoring, on the compared zones only (#359)."""
 
     def of_zone(arm: list[RunRecord], key: tuple[str, str]) -> RiskAnchoringArm:
-        return _zone_anchoring([r for r in arm if (r.citta, r.zona) == key])
+        return _zone_anchoring([r for r in arm if (r.city, r.zone) == key])
 
     zones = [
         RiskAnchoringZone(
-            citta=key[0], zona=key[1], a=of_zone(arm_a, key), b=of_zone(arm_b, key)
+            city=key[0], zone=key[1], a=of_zone(arm_a, key), b=of_zone(arm_b, key)
         )
         for key in keys
     ]
     total_a = _arm_anchoring([z.a for z in zones])
     total_b = _arm_anchoring([z.b for z in zones])
     if not any(
-        t.narrative_gradabili or t.run_istat_escluse for t in (total_a, total_b)
+        t.gradable_narratives or t.istat_runs_excluded for t in (total_a, total_b)
     ):
         return None
     return RiskAnchoringSection(
         zones=zones,
         a=total_a,
         b=total_b,
-        solo_poi_prevale=[
+        poi_only_prevails=[
             label
             for label, arm in ((label_a, total_a), (label_b, total_b))
             if poi_only_prevails(arm)
@@ -1465,7 +1472,7 @@ def _columns(
     ``specs`` defaults to the full set (main table); passing
     :data:`_OPERATIONAL_SPECS` generates only the cost/latency columns (#33).
     """
-    cols = ["citta", "zona"]
+    cols = ["city", "zone"]
     for spec in specs:
         cols.extend(
             [f"{spec.name}_{label_a}", f"{spec.name}_{label_b}", f"{spec.name}_delta"]
@@ -1475,17 +1482,17 @@ def _columns(
 
 def _failed_columns(label_a: str, label_b: str) -> list[str]:
     """Headers of the excluded-zones section (status per arm)."""
-    return ["citta", "zona", f"status_{label_a}", f"status_{label_b}"]
+    return ["city", "zone", f"status_{label_a}", f"status_{label_b}"]
 
 
 def _failed_row(failed: FailedZone) -> list[str]:
     """Row of an excluded zone; aligned with :func:`_failed_columns`."""
-    return [failed.citta, failed.zona, failed.status_a, failed.status_b]
+    return [failed.city, failed.zone, failed.status_a, failed.status_b]
 
 
 def _fmt_row(
-    citta: str,
-    zona: str,
+    city: str,
+    zone: str,
     a: MetricValues,
     b: MetricValues,
     d: MetricValues,
@@ -1496,7 +1503,7 @@ def _fmt_row(
     Derived from the same ``specs`` as :func:`_columns`: headers and rows cannot
     misalign (a single source of truth), for any subset.
     """
-    cells = [citta, zona]
+    cells = [city, zone]
     for spec in specs:
         cells.append(spec.value_fmt.format(spec.get(a)))
         cells.append(spec.value_fmt.format(spec.get(b)))
@@ -1509,7 +1516,7 @@ def _rows(
 ) -> list[list[str]]:
     """Per-zone rows (valid zones only) followed by the aggregate row (mean)."""
     rows = [
-        _fmt_row(z.citta, z.zona, _to_values(z.a), _to_values(z.b), z.delta, specs)
+        _fmt_row(z.city, z.zone, _to_values(z.a), _to_values(z.b), z.delta, specs)
         for z in comparison.zones
     ]
     rows.append(
@@ -1659,20 +1666,20 @@ def _istat_cells(m: IstatMetrics | None) -> list[str]:
     from M1 (#369) before version 4."""
     if m is None:
         return ["-"] * len(_ISTAT_COLUMNS)
-    v1 = m.versione < 2
+    v1 = m.version < 2
     return [
-        str(m.versione),
-        "n/d" if v1 else str(m.cifre_istat),
-        f"{m.voci_citate}/{m.voci_fornite}",
-        f"{m.frasi_istat_con_luogo}/{m.frasi_istat}",
-        "n/d" if v1 else str(m.frasi_istat_con_luogo_ereditato),
-        str(m.frasi_scartabili),
-        f"{m.direzioni_coerenti}/{m.direzioni_totali}",
-        "n/d" if v1 else f"{m.confronti_coerenti}/{m.confronti_totali}",
-        str(m.corrispondenze_non_dichiarate),
-        str(m.numeri_in_lettere),
-        "n/d" if v1 else str(m.codici_voce),
-        "n/d" if m.versione < 4 else str(m.frasi_escluse_m1),
+        str(m.version),
+        "n/d" if v1 else str(m.istat_figures),
+        f"{m.items_cited}/{m.items_provided}",
+        f"{m.istat_sentences_with_place}/{m.istat_sentences}",
+        "n/d" if v1 else str(m.istat_sentences_with_inherited_place),
+        str(m.discardable_sentences),
+        f"{m.directions_consistent}/{m.directions_total}",
+        "n/d" if v1 else f"{m.comparisons_consistent}/{m.comparisons_total}",
+        str(m.undeclared_matches),
+        str(m.numbers_in_words),
+        "n/d" if v1 else str(m.item_codes),
+        "n/d" if m.version < 4 else str(m.m1_excluded_sentences),
     ]
 
 
@@ -1687,8 +1694,8 @@ def _istat_versions_warning(
     M1 of the two arms is graded with different rules and the report says so before
     the tables. ``""`` if the versions coincide or an arm has no ISTAT.
     """
-    versions_a = {z.a.versione for z in zone if z.a}
-    versions_b = {z.b.versione for z in zone if z.b}
+    versions_a = {z.a.version for z in zone if z.a}
+    versions_b = {z.b.version for z in zone if z.b}
     if not versions_a or not versions_b or versions_a == versions_b:
         return ""
     return (
@@ -1711,9 +1718,9 @@ def _m1_versions(
     quality: on these ``grounding``/``hallucination`` do not depend on the version.
     """
     return {
-        r.metrics.versione
+        r.metrics.version
         for r in records
-        if (r.citta, r.zona) in zone
+        if (r.city, r.zone) in zone
         and r.status not in _EXCLUDED_STATUSES
         and r.metrics.quality_vacuous is not True
     }
@@ -1768,10 +1775,10 @@ def _m1_versions_warning(
 def _arm_excluded_sentences(metrics: list[IstatMetrics]) -> str:
     """Total of the sentences excluded from M1 in the zones of an arm (#369) and, among
     these, of those without an ISTAT item of the prompt (#378)."""
-    if any(m.versione < 4 for m in metrics):
+    if any(m.version < 4 for m in metrics):
         return "n/d (record precedenti alla versione 4)"
-    excluded = f"{sum(m.frasi_escluse_m1 for m in metrics)} frasi escluse"
-    without_item = [m.frasi_escluse_senza_voce for m in metrics]
+    excluded = f"{sum(m.m1_excluded_sentences for m in metrics)} frasi escluse"
+    without_item = [m.m1_excluded_without_item for m in metrics]
     if any(n is None for n in without_item):
         return (
             f"{excluded}, di cui n/d senza voce ISTAT del prompt (record senza il "
@@ -1787,13 +1794,13 @@ def istat_markdown(comparison: Comparison) -> str:
     the total of the excluded sentences per arm."""
     names = _ISTAT_COLUMNS
     cols = [
-        "citta",
-        "zona",
+        "city",
+        "zone",
         *(f"{n} ({comparison.label_a})" for n in names),
         *(f"{n} ({comparison.label_b})" for n in names),
     ]
     rows = [
-        [z.citta, z.zona, *_istat_cells(z.a), *_istat_cells(z.b)]
+        [z.city, z.zone, *_istat_cells(z.a), *_istat_cells(z.b)]
         for z in comparison.istat_metrics
     ]
     lines = ["### Metriche ISTAT (affiancate, nessun vincitore)", ""]
@@ -1830,67 +1837,68 @@ def _num(value: float | None, fmt: str) -> str:
 
 
 def _anchoring_row(
-    citta: str, zona: str, label: str, arm: RiskAnchoringArm
+    city: str, zone: str, label: str, arm: RiskAnchoringArm
 ) -> list[str]:
     return [
-        citta,
-        zona,
+        city,
+        zone,
         label,
-        str(arm.narrative_gradabili),
-        _num(arm.frasi_misurate_media, "{:.1f}"),
-        _pct(arm.quota_rischio),
-        _pct(arm.quota_solo_poi),
-        _num(arm.ancoraggio_rischi, "{:.3f}"),
-        _num(arm.ancoraggio_rischi_conformi, "{:.3f}"),
-        str(arm.non_conformi),
+        str(arm.gradable_narratives),
+        _num(arm.measured_sentences_mean, "{:.1f}"),
+        _pct(arm.risk_share),
+        _pct(arm.poi_only_share),
+        _num(arm.risk_anchoring, "{:.3f}"),
+        _num(arm.risk_anchoring_conforming, "{:.3f}"),
+        str(arm.non_conforming),
     ]
 
 
 def risk_anchoring_markdown(comparison: Comparison) -> str:
     """ "Risk anchoring (exploratory)" section (#359); empty if absent."""
-    section = comparison.ancoraggio_rischi
+    section = comparison.risk_anchoring
     if section is None:
         return ""
     cols = [
-        "citta",
-        "zona",
+        "city",
+        "zone",
         "braccio",
         "narrative",
         "frasi misurate (media)",
         "% da rischio",
         "% solo POI",
-        "ancoraggio_rischi",
-        "ancoraggio_rischi solo conformi",
+        "risk_anchoring",
+        "risk_anchoring solo conformi",
         "non conformi al formato",
     ]
     la, lb = comparison.label_a, comparison.label_b
     rows: list[list[str]] = []
     for z in section.zones:
-        rows.append(_anchoring_row(z.citta, z.zona, la, z.a))
-        rows.append(_anchoring_row(z.citta, z.zona, lb, z.b))
+        rows.append(_anchoring_row(z.city, z.zone, la, z.a))
+        rows.append(_anchoring_row(z.city, z.zone, lb, z.b))
     rows.append(_anchoring_row(_MEAN_LABEL, "", la, section.a))
     rows.append(_anchoring_row(_MEAN_LABEL, "", lb, section.b))
     lines = [RISK_ANCHORING_HEAD, ""]
     lines.extend(_markdown_table(cols, rows))
     lines.append("")
     lines.append(
-        f"> Frasi del braccio — `{la}`: {section.a.frasi_misurate} misurate, "
-        f"{section.a.frasi_ancorate_rischio} da rischio, "
-        f"{section.a.frasi_ancorate_solo_poi} solo POI, "
-        f"{section.a.frasi_ancorate_poi_e_rischio} POI e rischio; `{lb}`: "
-        f"{section.b.frasi_misurate} misurate, {section.b.frasi_ancorate_rischio} da "
-        f"rischio, {section.b.frasi_ancorate_solo_poi} solo POI, "
-        f"{section.b.frasi_ancorate_poi_e_rischio} POI e rischio."
+        f"> Frasi del braccio — `{la}`: {section.a.measured_sentences} misurate, "
+        f"{section.a.risk_anchored_sentences} da rischio, "
+        f"{section.a.poi_only_anchored_sentences} solo POI, "
+        f"{section.a.poi_and_risk_anchored_sentences} POI e rischio; `{lb}`: "
+        f"{section.b.measured_sentences} misurate, "
+        f"{section.b.risk_anchored_sentences} da rischio, "
+        f"{section.b.poi_only_anchored_sentences} solo POI, "
+        f"{section.b.poi_and_risk_anchored_sentences} POI e rischio."
     )
     included_runs = [
-        f"`{label}`: {arm.run_istat_incluse} run, {arm.frasi_istat_escluse} "
+        f"`{label}`: {arm.istat_runs_included} run, {arm.istat_excluded_sentences} "
         + (
             "frase ISTAT esclusa"
-            if arm.frasi_istat_escluse == 1
+            if arm.istat_excluded_sentences == 1
             else "frasi ISTAT escluse"
         )
         for label, arm in ((la, section.a), (lb, section.b))
-        if arm.run_istat_incluse
+        if arm.istat_runs_included
     ]
     if included_runs:
         lines += [
@@ -1900,9 +1908,9 @@ def risk_anchoring_markdown(comparison: Comparison) -> str:
             f"> Run con dati ISTAT nella sezione — {'; '.join(included_runs)}.",
         ]
     excluded = [
-        f"`{label}`: {arm.run_istat_escluse}"
+        f"`{label}`: {arm.istat_runs_excluded}"
         for label, arm in ((la, section.a), (lb, section.b))
-        if arm.run_istat_escluse
+        if arm.istat_runs_excluded
     ]
     if excluded:
         lines.append("")
@@ -1920,14 +1928,14 @@ def risk_anchoring_pointer(comparison: Comparison) -> str:
     One line for every arm in which the sentences anchored only by POI names are
     more than those that name a point and a risk (:func:`poi_only_prevails`).
     """
-    section = comparison.ancoraggio_rischi
+    section = comparison.risk_anchoring
     if section is None:
         return ""
     title = RISK_ANCHORING_HEAD.removeprefix("### ")
     return "\n\n".join(
         f"> Per «{label}» le frasi ancorate solo da un nome di punto superano "
         f"quelle che nominano un punto e un rischio: vedi la sezione «{title}»."
-        for label in section.solo_poi_prevale
+        for label in section.poi_only_prevails
     )
 
 
@@ -1954,12 +1962,12 @@ def to_markdown(comparison: Comparison, *, anchoring_pointer: bool = True) -> st
         lines.append(comparison.isolated_variable)
         lines.append("")
     # Different ISTAT versions between the arms (#369): changes the text that M1 grades.
-    if comparison.avviso_versioni_istat:
-        lines.append(comparison.avviso_versioni_istat)
+    if comparison.istat_versions_warning:
+        lines.append(comparison.istat_versions_warning)
         lines.append("")
     # Different M1 versions (#408): grounding/hallucination not comparable.
-    if comparison.avviso_versioni_m1:
-        lines.append(comparison.avviso_versioni_m1)
+    if comparison.m1_versions_warning:
+        lines.append(comparison.m1_versions_warning)
         lines.append("")
     # Vacuity (#231): the warning opens the report, BEFORE the table. Otherwise
     # whoever reads would meet a quality delta and only afterwards the note that

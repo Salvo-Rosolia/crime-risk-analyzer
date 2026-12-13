@@ -35,7 +35,7 @@ from crime_risk_analyzer.models.geo import CityBoundary, point_in_multipolygon
 def test_sample_of_real_places(lat: float, lon: float, expected: str) -> None:
     place = place_of(lat, lon)
     assert place is not None
-    assert place.codice == expected
+    assert place.code == expected
 
 
 @pytest.mark.parametrize(("lat", "lon"), [(41.0, 12.0), (46.0037, 8.9511)])
@@ -48,24 +48,24 @@ def test_names_for_the_narrative() -> None:
     rome = place_of(41.8902, 12.4922)
     province = place_of(41.7700, 12.2400)
     assert rome is not None and province is not None
-    assert (rome.nome, rome.nome_breve, rome.tipo) == (
+    assert (rome.name, rome.short_name, rome.type) == (
         "Comune di Roma",
         "Roma",
         "municipality",
     )
-    assert (province.nome, province.tipo) == ("Provincia di Roma", "province")
+    assert (province.name, province.type) == ("Provincia di Roma", "province")
 
 
 def test_every_capital_falls_in_its_municipality_and_province() -> None:
     data = istat_data()
-    provinces = {x.codice: x for x in data.luoghi if x.tipo == "province"}
-    for municipality in (x for x in data.luoghi if x.tipo == "municipality"):
-        lon, lat = municipality.punto_interno
+    provinces = {x.code: x for x in data.places if x.type == "province"}
+    for municipality in (x for x in data.places if x.type == "municipality"):
+        lon, lat = municipality.interior_point
         found = place_of(lat, lon, data=data)
-        assert found is not None and found.codice == municipality.codice
-        assert municipality.provincia is not None
+        assert found is not None and found.code == municipality.code
+        assert municipality.province is not None
         assert point_in_multipolygon(
-            municipality.punto_interno, provinces[municipality.provincia].confine
+            municipality.interior_point, provinces[municipality.province].boundary
         )
 
 
@@ -76,32 +76,32 @@ def _square(x0: float, y0: float, x1: float, y1: float) -> CityBoundary:
 def _place(code: str, kind: PlaceType, box: tuple[float, float, float, float]) -> Place:
     x0, y0, x1, y1 = box
     return Place(
-        codice=code,
-        tipo=kind,
-        nome=code,
-        nome_breve=code,
-        provincia=None,
+        code=code,
+        type=kind,
+        name=code,
+        short_name=code,
+        province=None,
         bbox=box,
-        punto_interno=((x0 + x1) / 2, (y0 + y1) / 2),
-        confine=_square(*box),
+        interior_point=((x0 + x1) / 2, (y0 + y1) / 2),
+        boundary=_square(*box),
     )
 
 
 def test_place_of_overlaps_holes_and_bbox() -> None:
     """Review Focus 1: municipality before province, on a tie the lower code."""
     data = IstatData(
-        delitti=OffencesFile(
+        offences=OffencesFile(
             dataset="73_67",
-            titolo="t",
+            title="t",
             url="u",
-            estratto_il="2026-10-06",
-            licenza="CC BY 4.0",
-            anno=2024,
-            anno_confronto=2014,
-            voci={},
-            valori={},
+            extracted_on="2026-10-06",
+            license="CC BY 4.0",
+            year=2024,
+            comparison_year=2014,
+            items={},
+            values={},
         ),
-        luoghi=(
+        places=(
             _place("000001", "municipality", (0.2, 0.2, 0.8, 0.8)),
             _place("ITX01", "province", (0.0, 0.0, 2.0, 2.0)),
             _place("ITX02", "province", (1.0, 0.0, 3.0, 2.0)),
@@ -110,7 +110,7 @@ def test_place_of_overlaps_holes_and_bbox() -> None:
 
     def _code(lat: float, lon: float) -> str | None:
         found = place_of(lat, lon, data=data)
-        return found.codice if found else None
+        return found.code if found else None
 
     assert (
         _code(0.5, 0.5) == "000001"

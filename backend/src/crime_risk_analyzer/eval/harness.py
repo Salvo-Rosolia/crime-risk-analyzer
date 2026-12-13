@@ -83,28 +83,28 @@ def _slug(text: str) -> str:
 
 
 def make_run_id(
-    experiment: str, citta: str, zona: str, mode: str, model: str, rep: int = 0
+    experiment: str, city: str, zone: str, mode: str, model: str, rep: int = 0
 ) -> str:
     """Deterministic run_id + repetition index (#157).
 
     The ``__rep{NN}`` suffix (2 digits) makes the K repetitions of the same
-    (experiment, citta, zona, mode, model) distinct: re-running with --repeat K does NOT
+    (experiment, city, zone, mode, model) distinct: re-running with --repeat K does NOT
     overwrite the JSONs any more. ``rep=0`` by default (K=1) -> ``__rep00``.
     """
-    parts = [experiment, citta, zona, mode, model]
+    parts = [experiment, city, zone, mode, model]
     return "__".join(_slug(p) for p in parts) + f"__rep{rep:02d}"
 
 
-def make_snapshot_key(citta: str, zona: str) -> str:
-    """Key of the POI snapshot, derived ONLY from (citta, zona) (#110).
+def make_snapshot_key(city: str, zone: str) -> str:
+    """Key of the POI snapshot, derived ONLY from (city, zone) (#110).
 
     Independent of mode/model: the comparative arms (analyze/claude,
-    analyze/groq, baseline) on the same (citta, zona) replay the SAME
+    analyze/groq, baseline) on the same (city, zone) replay the SAME
     POI fixture (iso-input comparison, unblocks #32/#33). Reuses the same
-    ``_slug`` as :func:`make_run_id`, so the normalisation of citta/zona
+    ``_slug`` as :func:`make_run_id`, so the normalisation of city/zone
     stays single and does not diverge between run_id and snapshot key.
     """
-    return "__".join(_slug(p) for p in (citta, zona))
+    return "__".join(_slug(p) for p in (city, zone))
 
 
 _REP_MARKER = re.compile(r"__rep\d{2,}$")
@@ -118,7 +118,7 @@ def is_repeated_run_id(run_id: str) -> bool:
 def legacy_run_paths(results_dir: Path, experiment: str) -> list[Path]:
     """Path of the experiment's records in PRE-#157 format (without ``__rep``).
 
-    A legacy record for the same (citta, zona) of a ``__rep`` run would be
+    A legacy record for the same (city, zone) of a ``__rep`` run would be
     treated as a stale repetition by fold/compare: it must be detected before
     writing new repetitions.
     """
@@ -171,8 +171,8 @@ def _record_from_response(
     resp: AnalyzeResponse,
     code_commit: str,
     ontology_hash: str,
-    snapshot_catturato_il: str | None,
-    snapshot_configurazione_canonica: dict[str, object] | None,
+    snapshot_captured_at: str | None,
+    snapshot_canonical_config: dict[str, object] | None,
 ) -> RunRecord:
     status = RunStatus.FALLBACK if resp.fallback else RunStatus.OK
     # #369: with ISTAT, the sentences that M1 does not measure (None without ISTAT).
@@ -186,8 +186,8 @@ def _record_from_response(
     return RunRecord(
         run_id=run_id,
         experiment=config.name,
-        citta=case.citta,
-        zona=case.zona,
+        city=case.city,
+        zone=case.zone,
         mode=config.mode,
         model_id=model_id,
         status=status,
@@ -202,30 +202,30 @@ def _record_from_response(
         # yet generated); the harness runs only on ``run_analysis``/``run_baseline``,
         # which today always produce a string (never None) -- the coercion is
         # defensive on the type, not a change of behaviour.
-        narrativa=resp.narrative or "",
+        narrative=resp.narrative or "",
         n_poi=len(resp.poi),
         risk_models=resp.risk_models,
         # #345: raw text/ISTAT metrics only for the harness (``AnalyzeResponse``
         # excludes them from the HTTP response, ``exclude=True``).
-        narrativa_grezza=resp.raw_narrative,
+        raw_narrative=resp.raw_narrative,
         # #349: the POIs that entered the prompt, so that the comparison VERIFIES that
         # the two LLM arms saw the same points instead of assuming it. None for
         # the baseline (no prompt) and on fallbacks (no generation).
-        poi_nel_prompt=resp.pois_in_prompt,
-        istat_frasi_scartate=resp.istat_discarded_sentences,
+        pois_in_prompt=resp.pois_in_prompt,
+        istat_discarded_sentences=resp.istat_discarded_sentences,
         istat_metrics=(
             compute_istat_metrics(
                 resp.istat_check,
-                frasi_escluse_m1=len(excluded or []),
-                frasi_escluse_senza_voce=(
+                m1_excluded_sentences=len(excluded or []),
+                m1_excluded_without_item=(
                     None if without_item is None else len(without_item)
                 ),
             )
             if resp.istat_check
             else None
         ),
-        frasi_escluse_m1=excluded,
-        frasi_escluse_senza_voce=without_item,
+        m1_excluded_sentences=excluded,
+        m1_excluded_without_item=without_item,
         provenance=Provenance(
             code_commit=code_commit,
             ontology_hash=ontology_hash,
@@ -236,10 +236,10 @@ def _record_from_response(
             seed=resp.repro.seed,
             experiment=config.name,
             context_format=config.context_format,
-            snapshot_catturato_il=snapshot_catturato_il,
-            snapshot_configurazione_canonica=snapshot_configurazione_canonica,
+            snapshot_captured_at=snapshot_captured_at,
+            snapshot_canonical_config=snapshot_canonical_config,
             istat=config.istat,
-            istat_versione_dati=resp.istat_data_version,
+            istat_data_version=resp.istat_data_version,
             request_token_budget=_run_budget(config)[0],
             llm_max_tokens=_run_budget(config)[1],
         ),
@@ -255,8 +255,8 @@ def _error_record(
     model_id: str,
     code_commit: str,
     ontology_hash: str,
-    snapshot_catturato_il: str | None,
-    snapshot_configurazione_canonica: dict[str, object] | None,
+    snapshot_captured_at: str | None,
+    snapshot_canonical_config: dict[str, object] | None,
     status: RunStatus = RunStatus.ERROR,
 ) -> RunRecord:
     """Record of a failed case: zeroed metrics, no narrative.
@@ -270,13 +270,13 @@ def _error_record(
     return RunRecord(
         run_id=run_id,
         experiment=config.name,
-        citta=case.citta,
-        zona=case.zona,
+        city=case.city,
+        zone=case.zone,
         mode=config.mode,
         model_id=model_id,
         status=status,
         metrics=Metrics(grounding=0.0, hallucination=0.0, latency_ms=0, cost_usd=0.0),
-        narrativa="",
+        narrative="",
         n_poi=0,
         provenance=Provenance(
             code_commit=code_commit,
@@ -288,8 +288,8 @@ def _error_record(
             seed=0,
             experiment=config.name,
             context_format=config.context_format,
-            snapshot_catturato_il=snapshot_catturato_il,
-            snapshot_configurazione_canonica=snapshot_configurazione_canonica,
+            snapshot_captured_at=snapshot_captured_at,
+            snapshot_canonical_config=snapshot_canonical_config,
             istat=config.istat,
             request_token_budget=_run_budget(config)[0],
             llm_max_tokens=_run_budget(config)[1],
@@ -350,10 +350,10 @@ async def run_case(
     _require_llm_client(config, llm_client)
     model_id = _model_id_of(llm_client, config)
     run_id = make_run_id(
-        config.name, case.citta, case.zona, config.mode, config.model, rep
+        config.name, case.city, case.zone, config.mode, config.model, rep
     )
-    # Snapshot keyed by (citta, zona): shared by the comparative arms (#110).
-    snapshot_key = make_snapshot_key(case.citta, case.zona)
+    # Snapshot keyed by (city, zone): shared by the comparative arms (#110).
+    snapshot_key = make_snapshot_key(case.city, case.zone)
     path = snapshot_path(results_dir, snapshot_key)
     # #267: the provenance is read at most once and feeds both the warning and
     # the record (avoids reading the file twice just for the provenance --
@@ -371,19 +371,19 @@ async def run_case(
             logger.warning(
                 "snapshot (%s, %s): %s — la run potrebbe mescolare politiche di "
                 "selezione diverse senza saperlo (#267)",
-                case.citta,
-                case.zona,
+                case.city,
+                case.zone,
                 mismatch,
             )
     # Defensive on the TYPE, not only on presence: ``provenance`` comes from external
-    # JSON cast to TypedDict, so ``catturato_il`` may not be a
+    # JSON cast to TypedDict, so ``captured_at`` may not be a
     # string despite the declared type -- an invalid value here must not
     # make ``Provenance(...)`` blow up (pydantic would not coerce int->str) and
     # with it the whole experiment.
-    _captured_at = provenance.get("catturato_il") if provenance else None
-    snapshot_catturato_il = _captured_at if isinstance(_captured_at, str) else None
-    _conf = provenance.get("configurazione_canonica") if provenance else None
-    snapshot_configurazione_canonica = dict(_conf) if isinstance(_conf, dict) else None
+    _captured_at = provenance.get("captured_at") if provenance else None
+    snapshot_captured_at = _captured_at if isinstance(_captured_at, str) else None
+    _conf = provenance.get("canonical_config") if provenance else None
+    snapshot_canonical_config = dict(_conf) if isinstance(_conf, dict) else None
     source = replay_source(path)
     # #349: budget and max_tokens from ONE single point, the same that writes them into
     # the provenance, for both LLM arms: two literals in the two calls
@@ -395,8 +395,8 @@ async def run_case(
     try:
         if config.mode == "baseline":
             resp = await run_baseline(
-                case.citta,
-                case.zona,
+                case.city,
+                case.zone,
                 executor=executor,
                 poi_source=source,
                 geo_source=geo_source,
@@ -413,12 +413,12 @@ async def run_case(
             # The format here is always ``per_poi`` (the schema rejects the others for
             # this mode) and the switch always off (D6): the iso-input therefore holds
             # against a full arm launched with those values, i.e. the
-            # thesis ``ablation-*-groq`` pair; a ``per_classe`` full arm
+            # thesis ``ablation-*-groq`` pair; a ``per_class`` full arm
             # would choose other POIs. Parity is not presumed: the two records
-            # save ``poi_nel_prompt`` and ``eval/compare.py`` verifies it.
+            # save ``pois_in_prompt`` and ``eval/compare.py`` verifies it.
             resp = await run_no_ontology_prompt(
-                case.citta,
-                case.zona,
+                case.city,
+                case.zone,
                 executor=executor,
                 llm_client=llm_client,
                 poi_source=source,
@@ -433,8 +433,8 @@ async def run_case(
             assert llm_client is not None and budget is not None
             assert max_tok is not None
             resp = await run_analysis(
-                case.citta,
-                case.zona,
+                case.city,
+                case.zone,
                 executor=executor,
                 llm_client=llm_client,
                 poi_source=source,
@@ -453,8 +453,8 @@ async def run_case(
             model_id=model_id,
             code_commit=code_commit,
             ontology_hash=ontology_hash,
-            snapshot_catturato_il=snapshot_catturato_il,
-            snapshot_configurazione_canonica=snapshot_configurazione_canonica,
+            snapshot_captured_at=snapshot_captured_at,
+            snapshot_canonical_config=snapshot_canonical_config,
         )
     # Outside the try on purpose: the metrics computation is not an event to
     # absorb as "the model failed". A ``KeyError`` from the price list
@@ -477,8 +477,8 @@ async def run_case(
         resp=resp,
         code_commit=code_commit,
         ontology_hash=ontology_hash,
-        snapshot_catturato_il=snapshot_catturato_il,
-        snapshot_configurazione_canonica=snapshot_configurazione_canonica,
+        snapshot_captured_at=snapshot_captured_at,
+        snapshot_canonical_config=snapshot_canonical_config,
     )
 
 
@@ -550,8 +550,8 @@ async def run_experiment(
                     "pausa di %s s prima di (%s, %s) rep %d: tetto di token al minuto "
                     "del provider (#357)",
                     pause_seconds,
-                    case.citta,
-                    case.zona,
+                    case.city,
+                    case.zone,
                     rep,
                 )
                 await sleep(pause_seconds)
@@ -580,8 +580,8 @@ async def run_experiment(
                 logger.exception(
                     "harness fallito su (%s, %s) rep %d: %s — record marcato "
                     "'%s', l'esperimento prosegue",
-                    case.citta,
-                    case.zona,
+                    case.city,
+                    case.zone,
                     rep,
                     exc,
                     RunStatus.HARNESS_ERROR.value,
@@ -589,13 +589,13 @@ async def run_experiment(
                 record = _error_record(
                     run_id=make_run_id(
                         config.name,
-                        case.citta,
-                        case.zona,
+                        case.city,
+                        case.zone,
                         config.mode,
                         config.model,
                         rep,
                     ),
-                    snapshot_id=make_snapshot_key(case.citta, case.zona),
+                    snapshot_id=make_snapshot_key(case.city, case.zone),
                     config=config,
                     case=case,
                     model_id=_model_id_of(llm_client, config),
@@ -606,8 +606,8 @@ async def run_experiment(
                     # describe it would risk a second
                     # exception while handling the first. ``None`` = "not
                     # detected", which is the truth available.
-                    snapshot_catturato_il=None,
-                    snapshot_configurazione_canonica=None,
+                    snapshot_captured_at=None,
+                    snapshot_canonical_config=None,
                     status=RunStatus.HARNESS_ERROR,
                 )
             write_record(results_dir, record)

@@ -140,7 +140,7 @@ def _anchors(resp: AnalyzeResponse) -> set[str]:
     return _poi_anchors(p.name for p in resp.poi) | _hazard_anchors(resp.risk_models)
 
 
-def hazards_cited_in(narrativa: str, mode: Mode) -> str:
+def hazards_cited_in(narrative: str, mode: Mode) -> str:
     """Lowercase text of the measured block: check a hazard/label with `in`.
 
     Reused by ``eval/gold.py`` (#152, see Task 3 ``collect_kept_risks``): the
@@ -157,11 +157,11 @@ def hazards_cited_in(narrativa: str, mode: Mode) -> str:
     per-arm substring as :func:`_measured_spans`.
     """
     return parse_source_prose(
-        narrativa or "", measured_token=_MEASURED_TOKEN_BY_MODE[mode]
+        narrative or "", measured_token=_MEASURED_TOKEN_BY_MODE[mode]
     ).ontology.lower()
 
 
-def _measured_spans(narrativa: str, mode: Mode) -> list[tuple[int, int]]:
+def _measured_spans(narrative: str, mode: Mode) -> list[tuple[int, int]]:
     """Offsets of the sentences of the measured block of arm ``mode`` (M1, #229).
 
     The block is that of
@@ -174,17 +174,17 @@ def _measured_spans(narrativa: str, mode: Mode) -> list[tuple[int, int]]:
     splitter with which the ISTAT check marks its sentences (#369). ``[]`` if the
     block is missing.
     """
-    spans = source_block_spans(narrativa, measured_token=_MEASURED_TOKEN_BY_MODE[mode])
+    spans = source_block_spans(narrative, measured_token=_MEASURED_TOKEN_BY_MODE[mode])
     block = measured_block(spans)
     if block is None:
         return []
-    return split_sentences_m1(narrativa, block.start, block.end)
+    return split_sentences_m1(narrative, block.start, block.end)
 
 
-def _measured_sentences(narrativa: str | None, mode: Mode) -> list[str]:
+def _measured_sentences(narrative: str | None, mode: Mode) -> list[str]:
     """Sentences of the measured block of arm ``mode``; ``[]`` if the block is
     missing."""
-    text = narrativa or ""
+    text = narrative or ""
     return [text[a:b] for a, b in _measured_spans(text, mode)]
 
 
@@ -234,7 +234,7 @@ def _assertions(
     text = _m1_text(resp)
     check = resp.istat_check
     istat: set[tuple[int, int]] = (
-        set(check.frasi_istat_m1) if check is not None else set()
+        set(check.istat_m1_sentences) if check is not None else set()
     )
     measured: list[str] = []
     excluded: list[str] = []
@@ -371,36 +371,37 @@ class RiskAnchoring:
 
     Alongside M1, never in its place: for equal narrative, POI names and
     ``risk_models``, same block and same sentences as :func:`_grade`. The sentences that
-    name a risk (``frasi_ancorate_rischio``, with or without a point) are
+    name a risk (``risk_anchored_sentences``, with or without a point) are
     counted apart from those that name only a point
-    (``frasi_ancorate_solo_poi``); ``frasi_ancorate_poi_e_rischio`` are those that
-    name both, the number of the stricter rule "POI and risk in the
-    same sentence" (#264). The anchored sentences of M1 are ``solo_poi +
-    poi_e_rischio``. On records with ISTAT data M1 grades the raw text without the
-    excluded ISTAT sentences, not ``RunRecord.narrativa``: the same text is obtained by
+    (``poi_only_anchored_sentences``); ``poi_and_risk_anchored_sentences`` are those
+    that name both, the number of the stricter rule "POI and risk in the same
+    sentence" (#264). The anchored sentences of M1 are the sum of the POI-only ones
+    and those with POI and risk. On records with ISTAT data M1 grades the raw text
+    without the excluded ISTAT sentences, not ``RunRecord.narrative``: the same text
+    is obtained by
     passing to :func:`risk_anchoring` the raw text and the excluded sentences saved in
-    the record (#377). ``conforme`` is ``False``
+    the record (#377). ``conforming`` is ``False``
     when the narrative is full but the measured block is missing or empty (format
     not respected): in that case all the counts are zero. A block made
-    only of excluded ISTAT sentences is conforme, with zero measured sentences.
+    only of excluded ISTAT sentences is conforming, with zero measured sentences.
     """
 
-    frasi_misurate: int
-    frasi_ancorate_rischio: int
-    frasi_ancorate_solo_poi: int
-    frasi_ancorate_poi_e_rischio: int
-    conforme: bool
+    measured_sentences: int
+    risk_anchored_sentences: int
+    poi_only_anchored_sentences: int
+    poi_and_risk_anchored_sentences: int
+    conforming: bool
 
     @property
     def risk_anchoring_share(self) -> float:
-        """``frasi_ancorate_rischio / frasi_misurate``; 0.0 without measured sentences.
+        """``risk_anchored_sentences / measured_sentences``; 0.0 with none measured.
 
         The zero on the unrespected format follows M1, which on the same case gives
         grounding 0.0 (non-attribution): omitting it must not pay off.
         """
-        if not self.frasi_misurate:
+        if not self.measured_sentences:
             return 0.0
-        return self.frasi_ancorate_rischio / self.frasi_misurate
+        return self.risk_anchored_sentences / self.measured_sentences
 
 
 class InconsistentExcludedSentencesError(ValueError):
@@ -430,7 +431,7 @@ def _without_excluded_sentences(
 
 
 def risk_anchoring(
-    narrativa: str | None,
+    narrative: str | None,
     *,
     mode: Mode,
     poi_names: Iterable[str],
@@ -443,7 +444,7 @@ def risk_anchoring(
     (#264). Here the two families stay separate: a sentence that names at least one
     hazard (identifier or EN/IT label) is anchored by the risk, even if it also names
     a point; one that names no hazard but names a point is anchored only by the
-    POI; one that names both is also counted in ``poi_e_rischio``.
+    POI; one that names both is also counted in ``poi_and_risk_anchored_sentences``.
 
     It takes the data and not an ``AnalyzeResponse`` because it is also computed on
     records already written (``RunRecord``), without redoing runs. On records prior
@@ -451,10 +452,10 @@ def risk_anchoring(
     reading (``RiskItem``) and may differ from those M1 used then.
     Same branches as
     :func:`_grade`: ``None`` (not gradable) on empty narrative or without any
-    POI with a name; full narrative without measured block -> ``conforme=False`` and
+    POI with a name; full narrative without measured block -> ``conforming=False`` and
     counts at zero.
 
-    With ISTAT data in the prompt (#377) ``narrativa`` is the raw model text and
+    With ISTAT data in the prompt (#377) ``narrative`` is the raw model text and
     ``excluded_sentences`` the sentences that M1 excluded
     (:func:`m1_excluded_sentences`, saved in the record): they are removed from the
     block's sentences, so the measured sentences are the M1 assertions.
@@ -463,27 +464,27 @@ def risk_anchoring(
         InconsistentExcludedSentencesError: an excluded sentence is not among the
             block's sentences, i.e. raw text and excluded sentences inconsistent.
     """
-    if not (narrativa or "").strip():
+    if not (narrative or "").strip():
         return None
     poi = _poi_anchors(poi_names)
     hazards = _hazard_anchors(risk_models)
     if not poi:
         return None
-    all_sentences = _measured_sentences(narrativa, mode)
+    all_sentences = _measured_sentences(narrative, mode)
     sentences = _without_excluded_sentences(all_sentences, excluded_sentences)
     if not all_sentences:
-        return RiskAnchoring(0, 0, 0, 0, conforme=False)
+        return RiskAnchoring(0, 0, 0, 0, conforming=False)
     risk_sentences = [f for f in sentences if _names_any(f, hazards)]
     poi_only = [
         f for f in sentences if not _names_any(f, hazards) and _names_any(f, poi)
     ]
     poi_and_risk = [f for f in risk_sentences if _names_any(f, poi)]
     return RiskAnchoring(
-        frasi_misurate=len(sentences),
-        frasi_ancorate_rischio=len(risk_sentences),
-        frasi_ancorate_solo_poi=len(poi_only),
-        frasi_ancorate_poi_e_rischio=len(poi_and_risk),
-        conforme=True,
+        measured_sentences=len(sentences),
+        risk_anchored_sentences=len(risk_sentences),
+        poi_only_anchored_sentences=len(poi_only),
+        poi_and_risk_anchored_sentences=len(poi_and_risk),
+        conforming=True,
     )
 
 
@@ -539,7 +540,7 @@ def compute_metrics(
         grounding=grounding_value,
         hallucination=hallucination_value,
         quality_vacuous=graded is None,
-        versione=METRICS_VERSION,
+        version=METRICS_VERSION,
         latency_ms=latency_ms(resp),
         cost_usd=cost_usd_of(resp),
     )
