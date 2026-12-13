@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import logging
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
 
 from crime_risk_analyzer import zone_context_cache
 from crime_risk_analyzer.context_fingerprint import (
@@ -45,6 +45,7 @@ from crime_risk_analyzer.rag.grounding import ValidatedRisk, ground
 from crime_risk_analyzer.rag.poi_context import nearest_neighbours, zone_composition
 from crime_risk_analyzer.rag.poi_generation import generate_poi_narrative
 from crime_risk_analyzer.rag.retrieval import retrieve
+from crime_risk_analyzer.request_model import StrictRequest
 from crime_risk_analyzer.zone_context_cache import ZoneContext
 
 logger = logging.getLogger(__name__)
@@ -72,7 +73,7 @@ class ContextMismatchError(Exception):
     """
 
 
-class PoiNarrativeRequest(BaseModel):
+class PoiNarrativeRequest(StrictRequest):
     """Body of ``POST /analyze/poi``."""
 
     city: str = Field(

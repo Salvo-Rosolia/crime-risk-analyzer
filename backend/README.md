@@ -33,7 +33,7 @@ mapping OSM→TERMINUS può produrre, ordinate per etichetta italiana. È l'elen
 set attivo della sessione (`X-Session-Id`), lo stesso su cui è validato `poi_type`;
 con header assente o malformato, sessione senza set o scaduta ripiega sul set di
 default. Mai 410 `expired_sources` né 422, e non rinnova il TTL della sessione
-(#463). `GET /geocode`
+(#463). I body delle richieste di `/analyze*` sono rigidi: un campo sconosciuto o col vecchio nome (es. `tipo_poi`) dà 422 `{"error_code": "unknown_field", "message": ...}` con il campo nominato (#572). `GET /geocode`
 è un forward-geocode indipendente dal contratto di ricerca: serve solo la casella
 "vai a un luogo" del frontend (ricentra la mappa, non seleziona un'area da
 analizzare). I moduli di supporto —
