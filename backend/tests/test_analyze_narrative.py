@@ -720,7 +720,7 @@ def test_zone_route_follows_the_switch(
 def test_zone_route_with_model_selection_uses_the_selection_prompt(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """#366: ``istat_scelta_modello`` reaches the prompt, only with ISTAT on."""
+    """#366: ``istat_model_selection`` reaches the prompt, only with ISTAT on."""
     from crime_risk_analyzer.rag.generation import (
         SYSTEM_PROMPT,
         SYSTEM_PROMPT_ISTAT_SELECTION,
@@ -730,7 +730,7 @@ def test_zone_route_with_model_selection_uses_the_selection_prompt(
     llm = _RecordingLLMClient()
     client = _client(
         llm=llm,
-        settings=Settings(istat_context_enabled=True, istat_scelta_modello=True),
+        settings=Settings(istat_context_enabled=True, istat_model_selection=True),
     )
     assert _post_narrative(client, _post_analyze(client)).status_code == 200
     assert llm.calls[0][0] == SYSTEM_PROMPT_ISTAT_SELECTION
@@ -738,7 +738,7 @@ def test_zone_route_with_model_selection_uses_the_selection_prompt(
     llm_off = _RecordingLLMClient()
     disabled = _client(
         llm=llm_off,
-        settings=Settings(istat_context_enabled=False, istat_scelta_modello=True),
+        settings=Settings(istat_context_enabled=False, istat_model_selection=True),
     )
     assert _post_narrative(disabled, _post_analyze(disabled)).status_code == 200
     assert llm_off.calls[0][0] == SYSTEM_PROMPT
@@ -771,7 +771,7 @@ def test_with_model_selection_the_weight_does_not_leave_the_responses(
     )
     client = _client(
         llm=llm,
-        settings=Settings(istat_context_enabled=True, istat_scelta_modello=True),
+        settings=Settings(istat_context_enabled=True, istat_model_selection=True),
     )
     zone_context_cache.clear()
     zone_resp = cast(
